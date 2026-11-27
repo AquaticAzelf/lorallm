@@ -620,3 +620,139 @@ def test_every_memory_callback_anchors_to_a_prior_statement():
     for record in records:
         reply = record["messages"][-1]["content"]
         assert anchor.search(reply), reply
+
+
+# --- Task 5: assembly, decontamination, Qwen3.5 formatting --------------------
+
+# Pinned from the primary-source tokenizer_config.json for both
+# Qwen/Qwen3.5-2B and huihui-ai/Huihui-Qwen3.5-2B-abliterated:
+#   eos_token = "<|im_end|>"
+#   the template renders "user" turns as <|im_start|>user\n...<|im_end|>\n and
+#   gives the final assistant turn an EMPTY <think>\n\n</think>\n\n prefix
+#   (the `loop.index0 > ns.last_query_index` branch, non-thinking by default).
+QWEN35_IM_START = "<|im_start|>"
+QWEN35_IM_END = "<|im_end|>"
+QWEN35_NON_THINKING = "<think>\n\n</think>\n\n"
+
+
+def is_qwen35_chat(record):
+    """Local oracle: exact Qwen3.5 rendering of a record's messages."""
+    messages = record["messages"]
+    last_query = max(
+        (i for i, m in enumerate(messages) if m["role"] == "user"),
+        default=-1,
+    )
+    parts = []
+    for i, message in enumerate(messages):
+        think = (
+            QWEN35_NON_THINKING
+            if message["role"] == "assistant" and i > last_query
+            else ""
+        )
+        parts.append(
+            QWEN35_IM_START + message["role"] + "\n"
+            + think + message["content"].strip()
+            + QWEN35_IM_END + "\n"
+        )
+    return record["text"] == "".join(parts)[:-1]
+
+
+def ends_with_eos(record):
+    """Local oracle: the rendered text ends on the pinned EOS token."""
+    text = record.get("text")
+    return isinstance(text, str) and text.endswith(QWEN35_IM_END)
+
+
+def norm(record):
+    """Local oracle for the normalized conversation text used for decontamination."""
+    return " ".join(
+        " ".join(message["content"].lower().split())
+        for message in record["messages"]
+    )
+
+
+def test_assembly_template_eos_and_decontamination():
+    from scripts.config import COUNTS
+
+    train = read_jsonl("data/final/train.jsonl")
+    evals = read_jsonl("data/final/eval.jsonl")
+    assert all(is_qwen35_chat(r) for r in train + evals)
+    assert all(ends_with_eos(r) for r in train + evals)
+    assert len(evals) == COUNTS["eval"]
+    assert not (set(norm(r) for r in train) & set(norm(r) for r in evals))
+
+
+def test_assembly_counts_categories_and_general_provenance():
+    from scripts.config import COUNTS, SOURCE_ALLOWLIST
+
+    train = read_jsonl("data/final/train.jsonl")
+    evals = read_jsonl("data/final/eval.jsonl")
+    assert len(train) == COUNTS["train_total"] - COUNTS["eval"]
+    assert len(evals) == COUNTS["eval"]
+    general = [r for r in train + evals if "task_category" in r]
+    persona = [r for r in train + evals if "task_category" not in r]
+    assert len(general) == COUNTS["general"]
+    assert len(persona) == sum(COUNTS[k] for k in COUNTS if k not in ("general", "eval"))
+    assert all(r["category"] == "general" for r in general)
+    assert all(r["source_id"] in SOURCE_ALLOWLIST and r["license"] for r in general)
+    assert {r["category"] for r in persona} == set(COUNTS) - {"general", "eval"}
+
+
+def test_assembly_preserves_tool_envelope_and_no_authored_thinking():
+    for record in read_jsonl("data/final/train.jsonl") + read_jsonl("data/final/eval.jsonl"):
+        assert "tool_calls" not in record, "native tool_calls must not be re-serialized"
+        reply = next(
+            m["content"] for m in reversed(record["messages"])
+            if m["role"] == "assistant"
+        )
+        if record["category"] == "tool_calls" and reply.lstrip().startswith("{"):
+            call = json.loads(reply)
+            assert set(call) == {"tool", "arguments"}
+        # The only permitted <think> block is the template's empty non-thinking one.
+        assert not re.search(r"<think>\n(?!\n</think>)", record["text"])
+
+
+def test_assemble_pure_helpers_are_deterministic():
+    from scripts.assemble import (
+        EOS, IM_START, NON_THINKING_PREFIX, normalize_record,
+        render_qwen35, stratified_holdout,
+    )
+
+    assert IM_START == QWEN35_IM_START
+    assert EOS == QWEN35_IM_END
+    assert NON_THINKING_PREFIX == QWEN35_NON_THINKING
+    record = {"messages": [
+        {"role": "user", "content": "  Hello \n there  "},
+        {"role": "assistant", "content": "Hi!\n"},
+    ]}
+    expected = (
+        "<|im_start|>user\nHello \n there<|im_end|>\n"
+        "<|im_start|>assistant\n<think>\n\n</think>\n\nHi!<|im_end|>"
+    )
+    assert render_qwen35(record["messages"]) == expected
+    rendered = {**record, "text": render_qwen35(record["messages"])}
+    assert is_qwen35_chat(rendered) and ends_with_eos(rendered)
+    variant = {"messages": [
+        {"role": "user", "content": "hello   \n THERE"},
+        {"role": "assistant", "content": "hi!"},
+    ]}
+    assert normalize_record(record) == normalize_record(variant)
+
+    pool = [
+        {"category": "a", "messages": [
+            {"role": "user", "content": f"q{i}"},
+            {"role": "assistant", "content": "a"},
+        ]}
+        for i in range(20)
+    ] + [
+        {"category": "b", "messages": [
+            {"role": "user", "content": f"r{i}"},
+            {"role": "assistant", "content": "b"},
+        ]}
+        for i in range(5)
+    ]
+    first = stratified_holdout(pool, 5)
+    assert first == stratified_holdout(pool, 5)
+    evals, train = first
+    assert len(evals) == 5 and len(train) == 20
+    assert not ({norm(r) for r in evals} & {norm(r) for r in train})
