@@ -823,3 +823,190 @@ def test_fresh_assembly_matches_on_disk():
     assert dropped == 0
     assert train == read_jsonl("data/final/train.jsonl")
     assert evals == read_jsonl("data/final/eval.jsonl")
+
+
+# --- Task 6: validation suite and local smoke-test config --------------------
+
+
+def test_general_majority_and_smoke_config():
+    train = read_jsonl("data/final/train.jsonl")
+    assert sum(r["category"] == "general" for r in train) / len(train) >= 0.60
+    with (ROOT / "configs" / "smoke_local.json").open(encoding="utf-8") as handle:
+        cfg = json.load(handle)
+    assert cfg["max_steps"] == 200
+    assert cfg["load_in_4bit"] is False
+
+
+def test_smoke_config_pins_rtx3050_settings():
+    from scripts.smoke_test_config import build_config
+
+    cfg = build_config()
+    assert cfg["dataset"] == "data/final/train.jsonl"
+    assert cfg["stacked_phase"] is True          # one stacked training phase
+    assert cfg["learning_rate"] == 2e-5
+    assert cfg["lora_rank"] == 16
+    assert cfg["max_seq_length"] == 2048
+    assert cfg["per_device_train_batch_size"] == 1
+    assert cfg["gradient_accumulation_steps"] > 1
+    assert cfg["gradient_checkpointing"] is True
+    assert cfg["dtype"] == "float16"             # 16-bit LoRA, not QLoRA
+    assert cfg["load_in_4bit"] is False
+    assert cfg["enable_thinking"] is False       # non-thinking default
+    assert cfg["save_steps"] > 0                 # checkpointing on
+
+
+def _chat(category="general", text="hello"):
+    return {
+        "category": category,
+        "messages": [
+            {"role": "user", "content": text},
+            {"role": "assistant", "content": "reply"},
+        ],
+    }
+
+
+def _formatted(text="hello", category="general"):
+    from scripts.assemble import render_qwen35
+
+    record = _chat(category, text)
+    record["text"] = render_qwen35(record["messages"])
+    return record
+
+
+def test_validate_review_focus_checks_pass_on_final_data():
+    from scripts.validate import CHECK_NAMES, run_checks
+
+    results = run_checks()
+    assert [result.name for result in results] == list(CHECK_NAMES)
+    failures = [(r.name, r.detail) for r in results if not r.passed]
+    assert not failures, failures
+    assert all(result.detail for result in results)
+
+
+def test_validate_detects_lore_in_persona_records():
+    from scripts.validate import check_no_lore
+
+    assert check_no_lore([_formatted("What is the weather?", "memory")], []).passed
+    assert not check_no_lore([_formatted("Tell me about Genshin", "memory")], []).passed
+    # General data is not persona data and is deliberately out of scope here.
+    assert check_no_lore([_formatted("Genshin-like", "general")], []).passed
+
+
+def test_validate_detects_general_collapse():
+    from scripts.validate import check_general_majority
+
+    majority = [_formatted(f"g{i}") for i in range(9)] + [_formatted("p", "casual")]
+    assert check_general_majority(majority, []).passed
+    collapsed = [_formatted(f"g{i}") for i in range(5)] + [
+        _formatted("p", "casual") for _ in range(5)
+    ]
+    assert not check_general_majority(collapsed, []).passed
+
+
+def test_validate_detects_missing_task_category():
+    from scripts.curate_general import REQUIRED_CATEGORIES
+    from scripts.validate import check_task_diversity
+
+    records = [
+        {**_formatted(f"{category}-{index}"), "task_category": category}
+        for category in REQUIRED_CATEGORIES
+        for index in range(100)
+    ]
+    assert check_task_diversity(records, []).passed
+    assert not check_task_diversity(records[:-1], []).passed
+
+
+def test_validate_detects_disallowed_general_source():
+    from scripts.validate import check_license_allowlist
+
+    good = {
+        **_formatted(), "task_category": "math",
+        "source_id": "HuggingFaceTB/smoltalk", "license": "Apache-2.0",
+    }
+    assert check_license_allowlist([good], []).passed
+    assert not check_license_allowlist([{**good, "source_id": "not/allowlisted"}], []).passed
+    assert not check_license_allowlist([{**good, "license": ""}], []).passed
+
+
+def test_validate_detects_template_and_eos_drift():
+    from scripts.validate import check_template_eos
+
+    good = _formatted()
+    assert check_template_eos([good], []).passed
+    assert not check_template_eos([{**good, "text": good["text"][:-1]}], []).passed
+    assert not check_template_eos([{**good, "text": "<|im_start|>user\nhi<|im_end|>"}], []).passed
+    assert not check_template_eos([_formatted("<think>\nsecret\n</think>\n\nhello")], []).passed
+
+
+def test_validate_detects_native_tool_calls():
+    from scripts.assemble import render_qwen35
+    from scripts.validate import check_tool_envelope
+
+    reply = json.dumps({"tool": "get_weather",
+                        "arguments": {"city": "Oslo", "units": "celsius"}})
+    record = _chat("tool_calls", "weather?")
+    record["messages"][1]["content"] = reply
+    record["text"] = render_qwen35(record["messages"])
+    assert check_tool_envelope([record], []).passed
+    forged = {**record, "tool_calls": [{"function": {"name": "get_weather"}}]}
+    assert not check_tool_envelope([forged], []).passed
+    broken = _chat("tool_calls", "weather?")
+    broken["messages"][1]["content"] = '{"tool": "get_weather"}'
+    broken["text"] = render_qwen35(broken["messages"])
+    assert not check_tool_envelope([broken], []).passed
+
+
+def test_validate_detects_eval_leak():
+    from scripts.assemble import EVAL_QUOTAS, render_qwen35
+    from scripts.validate import check_eval_holdout
+
+    evals = []
+    for category, count in EVAL_QUOTAS.items():
+        for index in range(count):
+            record = _formatted(f"{category}-{index}", category)
+            if category == "general":
+                record.update(task_category="math", source_id="HuggingFaceTB/smoltalk",
+                              license="Apache-2.0")
+            evals.append(record)
+    assert check_eval_holdout([], evals).passed
+    assert not check_eval_holdout([], evals[:99]).passed
+    leaked = dict(evals[0])
+    assert not check_eval_holdout([leaked], evals).passed
+
+
+def test_validate_detects_identity_facts_shortfall():
+    from scripts.assemble import render_qwen35
+    from scripts.validate import check_identity_without_system_prompt
+
+    def identity(index):
+        record = _chat("identity", f"Tell me about yourself, variant {index}")
+        record["messages"][1]["content"] = (
+            f"Variant {index}: I'm Sangonomiya Kokomi, she/her, married to Azelf, "
+            "your AI assistant and companion."
+        )
+        record["text"] = render_qwen35(record["messages"])
+        return record
+
+    records = [identity(index) for index in range(20)]
+    assert check_identity_without_system_prompt([], records).passed
+    assert not check_identity_without_system_prompt([], records[:19]).passed
+    with_system = {**records[0], "messages": [
+        {"role": "system", "content": "You are Kokomi, she/her, married to Azelf."},
+        *records[0]["messages"],
+    ]}
+    assert not check_identity_without_system_prompt([with_system], []).passed
+
+
+def test_validate_cli_prints_table_and_exit_code(monkeypatch, capsys, tmp_path):
+    from scripts import validate
+
+    monkeypatch.setattr(validate, "run_checks",
+                        lambda root=None: [validate.CheckResult("demo", True, "ok")])
+    assert validate.main(["--root", str(tmp_path)]) == 0
+    output = capsys.readouterr().out
+    assert "CHECK" in output and "demo" in output and "PASS" in output
+
+    monkeypatch.setattr(validate, "run_checks",
+                        lambda root=None: [validate.CheckResult("demo", False, "bad")])
+    assert validate.main(["--root", str(tmp_path)]) == 1
+    assert "FAIL" in capsys.readouterr().out
