@@ -1,6 +1,7 @@
 """Dataset assertions for the Qwen3.5-2B companion fine-tune."""
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,6 +14,30 @@ def read_jsonl(path):
         full = ROOT / full
     with full.open(encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
+
+
+def serialize(messages):
+    """Flatten a chat record to text for content assertions."""
+    return "\n".join(f'{m["role"]}: {m["content"]}' for m in messages)
+
+
+def message_text(messages):
+    """Content only — role labels must not count as identity evidence."""
+    return "\n".join(m["content"] for m in messages)
+
+
+def persona_files():
+    """Return every generated persona JSONL file in a stable order."""
+    return sorted((ROOT / "data" / "persona").glob("*.jsonl"))
+
+
+def contains_banned(text):
+    """Word-boundary banned-term match: 'provision' is not 'Vision'."""
+    from scripts.config import BANNED_TERMS
+    return any(
+        re.search(r"\b" + re.escape(term) + r"\b", text, re.IGNORECASE)
+        for term in BANNED_TERMS
+    )
 
 
 def test_config_pins_counts():
@@ -431,3 +456,136 @@ def test_general_is_9000_and_task_diverse():
         relaxed_rank(r, 0)[1] == 0.0
         for r in records if r["input_quality"] == "unknown"
     ), "placeholder reward was credited as a measured score"
+
+
+# --- Task 4: original persona and tool-call examples -------------------------
+
+
+def test_identity_repeated_across_phrasings():
+    from scripts.config import COUNTS
+    recs = read_jsonl("data/persona/identity.jsonl")
+    assert len(recs) == COUNTS["identity"]
+    texts = [serialize(r["messages"]) for r in recs]
+    assert sum("Sangonomiya Kokomi" in t for t in texts) >= 20
+    assert sum("Azelf" in t for t in texts) >= 20
+    assert sum("wife" in t.lower() for t in texts) >= 20
+
+
+def test_no_lore_in_persona():
+    paths = persona_files()
+    assert paths, "no persona files generated"
+    for path in paths:
+        for r in read_jsonl(path):
+            text = serialize(r["messages"]).lower()
+            assert not contains_banned(text), (path, text)
+
+
+def test_no_lore_in_persona_naive_substring():
+    """Stricter than the ruling: no banned term even inside a longer word."""
+    from scripts.config import BANNED_TERMS
+    paths = persona_files()
+    assert paths, "no persona files generated"
+    for path in paths:
+        for r in read_jsonl(path):
+            text = serialize(r["messages"]).lower()
+            assert not any(term.lower() in text for term in BANNED_TERMS), (path, text)
+
+
+def test_persona_files_have_exact_counts():
+    from scripts.config import COUNTS
+    expected = {k: v for k, v in COUNTS.items() if k not in ("general", "eval")}
+    paths = persona_files()
+    assert len(paths) == len(expected) == 9
+    assert {p.stem for p in paths} == set(expected)
+    for path in paths:
+        assert len(read_jsonl(path)) == expected[path.stem], path.stem
+
+
+def test_persona_records_have_required_schema():
+    for path in persona_files():
+        records = read_jsonl(path)
+        assert records, path
+        for record in records:
+            assert set(record) == {"messages", "category", "identity_flags"}
+            assert record["category"] == path.stem
+            messages = record["messages"]
+            assert isinstance(messages, list) and len(messages) >= 2
+            roles = [m["role"] for m in messages]
+            assert roles == ["user", "assistant"] * (len(messages) // 2)
+            assert all(
+                isinstance(m["content"], str) and m["content"].strip()
+                for m in messages
+            )
+            flags = record["identity_flags"]
+            assert set(flags) == {"name", "gender", "spouse", "role"}
+            assert all(isinstance(value, bool) for value in flags.values())
+
+
+def test_persona_records_are_unique_and_flags_agree():
+    seen = set()
+    for path in persona_files():
+        for record in read_jsonl(path):
+            text = serialize(record["messages"])
+            assert text not in seen, (path, text)
+            seen.add(text)
+            flags = record["identity_flags"]
+            content = message_text(record["messages"])
+            assert flags["name"] == bool(
+                re.search(r"\bSangonomiya Kokomi\b|\bKokomi\b", content)
+            )
+            assert flags["spouse"] == ("Azelf" in content)
+            assert flags["role"] == bool(
+                re.search(r"\bassistant\b|\bcompanion\b", content, re.I)
+            )
+            assert flags["gender"] == bool(
+                re.search(r"\bshe\b|\bher\b|\bwoman\b", content, re.I)
+            )
+
+
+def test_tool_calls_have_valid_json_and_correct_tool_selection():
+    from scripts.generate_persona import expected_tool, validate_tool_call
+    records = read_jsonl("data/persona/tool_calls.jsonl")
+    calls = 0
+    for record in records:
+        user = next(m["content"] for m in record["messages"] if m["role"] == "user")
+        reply = record["messages"][-1]["content"]
+        if reply.lstrip().startswith("{"):
+            calls += 1
+            call = json.loads(reply)
+            validate_tool_call(call)
+            assert expected_tool(user) == call["tool"], (user, call)
+        else:
+            assert "{" not in reply, user
+    assert calls >= 500
+
+
+def test_validate_tool_call_rejects_bad_arguments():
+    import pytest
+    from scripts.generate_persona import validate_tool_call
+    with pytest.raises(ValueError):
+        validate_tool_call({"tool": "get_weather", "arguments": {"city": "Oslo"}})
+    with pytest.raises(ValueError):
+        validate_tool_call({"tool": "get_weather",
+                            "arguments": {"city": "Oslo", "units": "kelvin"}})
+    with pytest.raises(ValueError):
+        validate_tool_call({"tool": "unknown_tool", "arguments": {}})
+    with pytest.raises(ValueError):
+        validate_tool_call({"tool": "calculate", "arguments": {"expression": "__import__('os')"}})
+
+
+def test_corrections_cover_uncertainty_apology_and_redirection():
+    texts = [serialize(r["messages"]).lower()
+             for r in read_jsonl("data/persona/corrections.jsonl")]
+    assert sum("sorry" in t for t in texts) >= 20
+    assert sum("not sure" in t for t in texts) >= 20
+    assert sum("can't" in t or "cannot" in t for t in texts) >= 20
+
+
+def test_memory_references_specific_azelf_details():
+    texts = [serialize(r["messages"]) for r in read_jsonl("data/persona/memory.jsonl")]
+    assert sum("Azelf" in t for t in texts) >= 20
+    assert sum(
+        any(marker in t.lower() for marker in
+            ("last time", "you mentioned", "you told me", "earlier you"))
+        for t in texts
+    ) >= 20
