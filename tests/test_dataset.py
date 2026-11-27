@@ -1,5 +1,19 @@
 """Dataset assertions for the Qwen3.5-2B companion fine-tune."""
 
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def read_jsonl(path):
+    """Read a workspace-relative JSONL file into a list of records."""
+    full = Path(path)
+    if not full.is_absolute():
+        full = ROOT / full
+    with full.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
 
 def test_config_pins_counts():
     from scripts.config import COUNTS
@@ -89,3 +103,37 @@ def test_snapshot_rejects_unsafe_tag(tmp_path):
     from scripts.snapshot import snapshot
     with pytest.raises(ValueError):
         snapshot("../escape", root=tmp_path)
+
+
+def test_raw_records_have_allowlisted_source():
+    from scripts.config import SOURCE_ALLOWLIST
+    records = read_jsonl("data/general/raw/all.jsonl")
+    assert records, "no raw records fetched"
+    assert all(r["source_id"] in SOURCE_ALLOWLIST for r in records)
+
+
+def test_raw_records_have_required_fields():
+    required = {
+        "source_id", "messages", "task_category", "turn_count",
+        "input_quality", "reward", "license",
+    }
+    records = read_jsonl("data/general/raw/all.jsonl")
+    assert records, "no raw records fetched"
+    assert all(required <= set(r) for r in records)
+    assert all(isinstance(r["messages"], list) and r["messages"] for r in records)
+    assert all(isinstance(r["turn_count"], int) and r["turn_count"] >= 1 for r in records)
+
+
+def test_raw_records_only_use_fine_tuning_permissive_licenses():
+    permitted = {"Apache-2.0", "MIT", "ODC-BY-1.0", "CC-BY-4.0"}
+    records = read_jsonl("data/general/raw/all.jsonl")
+    assert records, "no raw records fetched"
+    assert all(r["license"] in permitted for r in records)
+
+
+def test_license_ledger_lists_sources_and_row_counts():
+    from scripts.config import SOURCE_ALLOWLIST
+    ledger = (ROOT / "docs" / "data_sources.md").read_text(encoding="utf-8")
+    assert all(source_id in ledger for source_id in SOURCE_ALLOWLIST)
+    assert "License" in ledger
+    assert "Rows" in ledger
