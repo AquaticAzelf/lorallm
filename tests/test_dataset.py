@@ -255,8 +255,167 @@ def test_fetch_all_widens_sampling_when_unique_short(monkeypatch):
     assert calls[len(fetcher.CORPORA)][0] > calls[0][0], "sampling budget was not widened"
 
 
+# curate() consumes raw labels, so synthetic fixtures must use a raw label
+# that canonical_category() maps onto the canonical category under test.
+_RAW_FOR_CANONICAL = {
+    "instruction_following": "general",
+    "information_seeking": "Information seeking",
+    "code": "Coding & Debugging",
+    "math": "Math",
+    "creative_writing": "Creative writing",
+    "reasoning": "Reasoning",
+}
+
+
+def _curate_record(
+    category="math", quality="excellent", reward=5.0, turns=1,
+    text="sample", source="HuggingFaceTB/smoltalk",
+):
+    """Minimal well-formed row for exercising scripts.curate_general in isolation."""
+    return {
+        "source_id": source,
+        "subset_id": "smol-magpie-ultra",
+        "messages": [
+            {"role": "user", "content": text},
+            {"role": "assistant", "content": "ok"},
+        ],
+        "task_category": _RAW_FOR_CANONICAL.get(category, category),
+        "turn_count": turns,
+        "input_quality": quality,
+        "reward": reward,
+        "license": "Apache-2.0",
+    }
+
+
+def test_is_primary_applies_measured_quality_rules():
+    from scripts.curate_general import is_primary
+
+    median = 0.0
+    assert is_primary(_curate_record(quality="excellent", reward=5.0, turns=3), median)
+    assert not is_primary(_curate_record(quality="excellent", reward=4.0, turns=3), median)
+    assert not is_primary(_curate_record(quality="good", reward=5.0, turns=3), median)
+    assert is_primary(_curate_record(quality="excellent", reward=0.25, turns=1), median)
+    assert not is_primary(_curate_record(quality="excellent", reward=0.0, turns=1), median)
+    assert not is_primary(_curate_record(quality="unknown", reward=5.0, turns=3), median)
+    # Above-median is strict: a reward equal to the median does not qualify.
+    assert not is_primary(_curate_record(quality="excellent", reward=1.0, turns=1), 1.0)
+
+
+def test_relaxed_rank_never_credits_placeholder_reward():
+    from scripts.curate_general import relaxed_rank
+
+    placeholder = _curate_record(quality="unknown", reward=1e9)
+    poor_measured = _curate_record(quality="poor", reward=0.0)
+    # Unknown quality must rank after every measured quality, however large its
+    # placeholder reward is (tuples sort ascending).
+    assert relaxed_rank(placeholder, 0) > relaxed_rank(poor_measured, 1)
+    same_placeholder = relaxed_rank(
+        _curate_record(quality="unknown", reward=999.0), 1
+    )
+    first_placeholder = relaxed_rank(
+        _curate_record(quality="unknown", reward=0.0), 0
+    )
+    assert first_placeholder[:2] == same_placeholder[:2]
+    assert first_placeholder[2] < same_placeholder[2]
+    # Measured rewards still order measured rows.
+    low = relaxed_rank(_curate_record(quality="good", reward=0.1), 0)
+    high = relaxed_rank(_curate_record(quality="good", reward=0.9), 1)
+    assert high < low  # lower tuple sorts first; higher reward wins
+
+
+def test_largest_remainder_allocates_exact_total():
+    from scripts.curate_general import largest_remainder
+
+    allocation = largest_remainder({"a": 1, "b": 1, "c": 1}, 10)
+    assert sum(allocation.values()) == 10
+    assert all(value >= 3 for value in allocation.values())
+    assert largest_remainder({"a": 5, "b": 0}, 0) == {"a": 0, "b": 0}
+
+
+def test_curate_enforces_per_category_floor():
+    from collections import Counter
+
+    from scripts.curate_general import REQUIRED_CATEGORIES, curate
+
+    pool = []
+    for category in REQUIRED_CATEGORIES:
+        capacity = 100 if category == "instruction_following" else 600
+        pool.extend(
+            _curate_record(
+                category=category, quality="unknown", reward=0.0,
+                text=f"{category}-{index}",
+            )
+            for index in range(capacity)
+        )
+    result = curate(pool, target=600, min_per_category=100)
+    counts = Counter(record["task_category"] for record in result)
+    assert sum(counts.values()) == 600
+    assert all(counts[category] >= 100 for category in REQUIRED_CATEGORIES)
+    # Proportional share alone would be ~19 for this category; the floor is
+    # what keeps it at 100.
+    assert counts["instruction_following"] == 100
+
+
+def test_curate_rejects_category_below_floor():
+    import pytest
+
+    from scripts.curate_general import curate
+
+    pool = [
+        _curate_record(
+            category="instruction_following", quality="unknown", reward=0.0,
+            text=f"if-{index}",
+        )
+        for index in range(5)
+    ]
+    pool.extend(
+        _curate_record(
+            category="math", quality="unknown", reward=0.0, text=f"math-{index}",
+        )
+        for index in range(500)
+    )
+    with pytest.raises(RuntimeError, match="cannot reach 100"):
+        curate(pool, target=100, min_per_category=100)
+
+
+def test_curate_rejects_duplicate_conversations():
+    import pytest
+
+    from scripts.curate_general import REQUIRED_CATEGORIES, curate
+
+    pool = [
+        _curate_record(
+            category=category, quality="unknown", reward=0.0, text="same",
+        )
+        for category in REQUIRED_CATEGORIES
+        for _ in range(100)
+    ]
+    with pytest.raises(RuntimeError, match="duplicate conversations survived curation"):
+        curate(pool, target=600, min_per_category=100)
+
+
+def test_curate_rejects_disallowed_source():
+    import pytest
+
+    from scripts.curate_general import REQUIRED_CATEGORIES, curate
+
+    pool = []
+    for category in REQUIRED_CATEGORIES:
+        for index in range(100):
+            record = _curate_record(
+                category=category, quality="unknown", reward=0.0,
+                text=f"{category}-{index}",
+            )
+            if category == "math" and index == 0:
+                record["source_id"] = "not/allowlisted"
+            pool.append(record)
+    with pytest.raises(RuntimeError, match="outside SOURCE_ALLOWLIST"):
+        curate(pool, target=600, min_per_category=100)
+
+
 def test_general_is_9000_and_task_diverse():
     from scripts.config import SOURCE_ALLOWLIST
+    from scripts.curate_general import REQUIRED_CATEGORIES, relaxed_rank
 
     records = read_jsonl("data/general/curated_general.jsonl")
     assert len(records) == 9000
@@ -264,3 +423,11 @@ def test_general_is_9000_and_task_diverse():
     assert {"instruction_following", "information_seeking", "code",
             "math", "creative_writing", "reasoning"} <= cats
     assert all(r["source_id"] in SOURCE_ALLOWLIST for r in records)
+    assert all(
+        sum(1 for r in records if r["task_category"] == category) >= 100
+        for category in REQUIRED_CATEGORIES
+    ), "a required category fell below the 100-row floor"
+    assert all(
+        relaxed_rank(r, 0)[1] == 0.0
+        for r in records if r["input_quality"] == "unknown"
+    ), "placeholder reward was credited as a measured score"
