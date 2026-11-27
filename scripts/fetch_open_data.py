@@ -14,11 +14,12 @@ Run from the workspace root::
 from __future__ import annotations
 
 import argparse
+import hashlib
 import math
 import os
 import re
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -207,6 +208,15 @@ def license_for(source_id: str, subset_id: str) -> tuple[str | None, str]:
     raise ValueError(f"unexpected source id: {source_id!r}")
 
 
+def license_basis(source_id: str, subset_id: str) -> str:
+    """State where a kept subset's fine-tuning permission was verified."""
+    if source_id == TULUTALK:
+        return "verified upstream subset license (no standalone TuluTalk data license)"
+    if source_id == SMOLTALK:
+        return "explicit dataset license (SmolTalk card)"
+    return "explicit per-subset license (Tulu 3 card)"
+
+
 def _clean_messages(row: dict) -> list[dict]:
     cleaned = []
     for message in row.get("messages") or []:
@@ -235,7 +245,8 @@ def _number(value) -> float:
 def make_record(row: dict, source_id: str, subset_id: str, license_name: str) -> dict | None:
     """Normalise one upstream row, or return None when it fails our filters."""
     if source_id == TULUTALK:
-        guard = str(row.get("llama_guard_2") or "safe").strip().lower()
+        # Fail closed: a missing or empty safety label is NOT assumed safe.
+        guard = str(row.get("llama_guard_2") or "").strip().lower()
         if guard != "safe":
             return None
     messages = _clean_messages(row)
@@ -290,6 +301,7 @@ def fetch_corpus(
     shards: dict[str, list[dict]] = defaultdict(list)
     scanned = 0
     kept = 0
+    per_config_target = max(1, row_target // len(configs)) if config_is_subset else row_target
     for config in configs:
         config_kept = 0
         rows = load_dataset(
@@ -303,9 +315,15 @@ def fetch_corpus(
             scanned += 1
             if scanned > scan_cap or kept >= row_target:
                 break
-            if config_is_subset and config_kept >= subset_cap:
+            if config_is_subset and config_kept >= min(subset_cap, per_config_target):
                 break
-            raw_subset = str(row.get("source") or config or "default")
+            # For config-as-subset corpora the config is authoritative: a
+            # third-party `source` value must not re-slot or re-license a row.
+            raw_subset = (
+                str(config or "default")
+                if config_is_subset
+                else str(row.get("source") or config or "default")
+            )
             license_name, _ = license_for(source_id, raw_subset)
             if license_name is None or license_name not in PERMITTED_LICENSES:
                 continue
@@ -324,6 +342,93 @@ def fetch_corpus(
         )
     print(f"{source_id}: scanned {scanned} rows, kept {kept}")
     return shards
+
+
+CORPORA = (
+    (TULUTALK, (None,)),
+    (SMOLTALK, SMOLTALK_APACHE),
+    (TULU3, (None,)),
+)
+
+
+def dedup_key(record: dict) -> str:
+    """Hash the user/assistant turns; annotation/system prefixes cannot hide a duplicate."""
+    parts = [
+        message["role"] + ":" + " ".join(message["content"].split())
+        for message in record["messages"]
+        if message["role"] in ("user", "assistant")
+    ]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def deduplicate(shards: dict[str, list[dict]]) -> tuple[dict[str, list[dict]], dict]:
+    """Drop cross-corpus duplicates, keeping the first shard in sorted order."""
+    seen: dict[str, str] = {}
+    unique: dict[str, list[dict]] = defaultdict(list)
+    dropped_by_source: Counter = Counter()
+    for filename in sorted(shards):
+        for record in shards[filename]:
+            key = dedup_key(record)
+            if key in seen:
+                dropped_by_source[record["source_id"]] += 1
+                continue
+            seen[key] = filename
+            unique[filename].append(record)
+    return unique, {
+        "dropped": sum(dropped_by_source.values()),
+        "by_source": dict(dropped_by_source),
+    }
+
+
+def fetch_all(
+    target_rows: int,
+    subset_cap: int,
+    scan_cap: int,
+    min_unique: int,
+    max_attempts: int = 6,
+) -> tuple[dict[str, list[dict]], dict]:
+    """Stream every corpus, dedup across them, widen sampling if short."""
+    attempt = 0
+    total_unique = 0
+    while attempt < max_attempts:
+        shards: dict[str, list[dict]] = {}
+        for source_id, configs in CORPORA:
+            for name, records in fetch_corpus(
+                source_id,
+                configs,
+                target_rows,
+                subset_cap,
+                scan_cap,
+                config_is_subset=(source_id == SMOLTALK),
+            ).items():
+                shards.setdefault(name, []).extend(records)
+        raw_rows = sum(len(records) for records in shards.values())
+        unique, dedup_stats = deduplicate(shards)
+        total_unique = sum(len(records) for records in unique.values())
+        print(
+            f"attempt {attempt + 1}: {raw_rows} raw rows, "
+            f"{dedup_stats['dropped']} cross-corpus duplicates dropped, "
+            f"{total_unique} unique rows"
+        )
+        if total_unique >= min_unique:
+            return unique, {
+                "attempts": attempt + 1,
+                "raw_rows": raw_rows,
+                "duplicates_dropped": dedup_stats["dropped"],
+                "duplicates_by_source": dedup_stats["by_source"],
+                "target_rows": target_rows,
+                "subset_cap": subset_cap,
+                "scan_cap": scan_cap,
+                "min_unique": min_unique,
+            }
+        attempt += 1
+        target_rows = int(target_rows * 1.8)
+        subset_cap = int(subset_cap * 1.8)
+        scan_cap = int(scan_cap * 1.5)
+    raise RuntimeError(
+        f"only {total_unique} unique rows after {max_attempts} attempts; "
+        f"need at least {min_unique}"
+    )
 
 
 def write_shards(shards: dict[str, list[dict]]) -> int:
@@ -345,7 +450,9 @@ def write_shards(shards: dict[str, list[dict]]) -> int:
     return len(all_lines)
 
 
-def write_ledger(shards: dict[str, list[dict]], total_rows: int) -> Path:
+def write_ledger(
+    shards: dict[str, list[dict]], total_rows: int, stats: dict | None = None
+) -> Path:
     kept: dict[tuple[str, str], tuple[str, int]] = {}
     counts: dict[tuple[str, str], int] = defaultdict(int)
     for records in shards.values():
@@ -354,31 +461,51 @@ def write_ledger(shards: dict[str, list[dict]], total_rows: int) -> Path:
             counts[key] += 1
             kept[key] = (record["license"], counts[key])
 
+    stats = stats or {}
+    attempts = stats.get("attempts", 1)
+    raw_rows = stats.get("raw_rows", total_rows)
+    duplicates = stats.get("duplicates_dropped", 0)
+    duplicate_sources = stats.get("duplicates_by_source", {})
+    minimum = stats.get("min_unique", 9500)
+
     today = date.today().isoformat()
     lines = [
         "# Data sources and license ledger",
         "",
         f"Generated {today} by `python scripts/fetch_open_data.py` from pinned Hub revisions.",
-        f"Raw rows written: **{total_rows}** (combined: `{PATHS['raw_all']}`).",
+        f"Unique rows written: **{total_rows}** (combined: `{PATHS['raw_all']}`).",
         "",
-        "Only subsets with an explicit license that permits fine-tuning are kept. "
-        "Rows are filtered against `BANNED_TERMS` so no game lore or copied game "
-        "dialogue enters the training pool. This is a bounded streaming sample "
-        "of each corpus, not a full-corpus download; the eval split is never "
-        "drawn from these rows.",
+        "Only subsets with an explicit dataset license OR a verified upstream subset "
+        "license that permits fine-tuning are kept. The `License basis` column records "
+        "which of the two applies to each kept subset; every kept row also carries its "
+        "verified license in the `license` field. Rows are filtered against "
+        "`BANNED_TERMS` so no game lore or copied game dialogue enters the training "
+        "pool. Cross-corpus duplicate conversations are removed before writing. This "
+        "is a bounded streaming sample of each corpus, not a full-corpus download; "
+        "the eval split is never drawn from these rows.",
         "",
         "## Kept subsets",
         "",
-        "| Source ID | Subset ID | License | Rows fetched | Upstream rows |",
-        "| --- | --- | --- | ---: | ---: |",
+        "| Source ID | Subset ID | License | License basis | Rows | Upstream rows |",
+        "| --- | --- | --- | --- | ---: | ---: |",
     ]
     for (source_id, subset_id), (license_name, count) in sorted(kept.items()):
         upstream = UPSTREAM_ROWS.get(source_id, {}).get(subset_id, "not listed")
         lines.append(
             f"| {source_id} | `{subset_id}` | {license_name} {PERMITTED_SUFFIX} "
-            f"| {count:,} | {upstream} |"
+            f"| {license_basis(source_id, subset_id)} | {count:,} | {upstream} |"
         )
     lines += [
+        "",
+        "## Deduplication",
+        "",
+        "- Method: SHA-256 over whitespace-normalised user/assistant turns (system text "
+        "ignored); the first shard in sorted order wins, so every written conversation "
+        "is unique across corpora.",
+        f"- Raw rows considered: {raw_rows:,} over {attempts} sampling attempt(s).",
+        f"- Cross-corpus duplicates dropped: {duplicates:,} "
+        f"(by dropped-from source: {duplicate_sources or 'none'}).",
+        f"- Unique rows written: {total_rows:,} (required minimum: {minimum:,}).",
         "",
         "## Excluded subsets (not fetched into `data/general/raw`)",
         "",
@@ -401,9 +528,12 @@ def write_ledger(shards: dict[str, list[dict]], total_rows: int) -> Path:
         "## Provenance and interpretation notes",
         "",
         f"- `aladinDJ/tulutalk-annotated` @ `{REVISIONS[TULUTALK][:12]}` - the dataset card "
-        "does not declare a standalone data license. Each TuluTalk row inherits the "
-        "license of its upstream subset, which is documented in the Tulu 3 card or "
-        "the SmolTalk card; rows without a verified upstream license are excluded.",
+        "does not declare a standalone data license. TuluTalk rows are deliberately kept "
+        "because the plan allowlists them. Their fine-tuning permission is recorded as "
+        "the **verified upstream subset license** (Tulu 3 card or SmolTalk card), listed "
+        "per kept subset above and on every row's `license` field; this is an explicit "
+        "policy basis, not a claim that TuluTalk itself publishes a dataset license. "
+        "Rows without a verified upstream license are excluded.",
         f"- `HuggingFaceTB/smoltalk` @ `{REVISIONS[SMOLTALK][:12]}` - the card states Apache-2.0 "
         "for the four new subsets (Smol-Magpie-Ultra, Smol-constraints, Smol-rewrite, "
         "Smol-summarize). Imported third-party configs are excluded because their "
@@ -431,34 +561,22 @@ def write_ledger(shards: dict[str, list[dict]], total_rows: int) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target-rows", type=int, default=10200,
-                        help="maximum rows kept per corpus (default: 10200)")
-    parser.add_argument("--subset-cap", type=int, default=3400,
-                        help="maximum rows kept from one subset (default: 3400)")
+    parser.add_argument("--target-rows", type=int, default=4000,
+                        help="upper bound on rows kept per corpus, before dedup (default: 4000)")
+    parser.add_argument("--subset-cap", type=int, default=4000,
+                        help="maximum rows kept from one subset, before dedup (default: 4000)")
     parser.add_argument("--scan-cap", type=int, default=30000,
-                        help="maximum upstream rows scanned per corpus (default: 30000)")
+                        help="maximum upstream rows scanned per corpus per attempt (default: 30000)")
+    parser.add_argument("--min-unique", type=int, default=9500,
+                        help="required unique rows after cross-corpus dedup (default: 9500)")
     args = parser.parse_args()
 
-    shards: dict[str, list[dict]] = {}
-    for source_id, configs in (
-        (TULUTALK, (None,)),
-        (SMOLTALK, SMOLTALK_APACHE),
-        (TULU3, (None,)),
-    ):
-        subset_cap = 850 if source_id == SMOLTALK else args.subset_cap
-        for name, records in fetch_corpus(
-            source_id,
-            configs,
-            args.target_rows // 3,
-            subset_cap,
-            args.scan_cap,
-            config_is_subset=(source_id == SMOLTALK),
-        ).items():
-            shards.setdefault(name, []).extend(records)
-
+    shards, stats = fetch_all(
+        args.target_rows, args.subset_cap, args.scan_cap, args.min_unique
+    )
     total_rows = write_shards(shards)
-    ledger = write_ledger(shards, total_rows)
-    print(f"wrote {total_rows} rows across {len(shards)} shards; ledger: {ledger}")
+    ledger = write_ledger(shards, total_rows, stats)
+    print(f"wrote {total_rows} unique rows across {len(shards)} shards; ledger: {ledger}")
 
 
 if __name__ == "__main__":
