@@ -253,3 +253,14 @@ def test_fetch_all_widens_sampling_when_unique_short(monkeypatch):
     assert stats["duplicates_dropped"] > 0
     assert sum(len(records) for records in shards.values()) == 5
     assert calls[len(fetcher.CORPORA)][0] > calls[0][0], "sampling budget was not widened"
+
+
+def test_general_is_9000_and_task_diverse():
+    from scripts.config import SOURCE_ALLOWLIST
+
+    records = read_jsonl("data/general/curated_general.jsonl")
+    assert len(records) == 9000
+    cats = {r["task_category"] for r in records}
+    assert {"instruction_following", "information_seeking", "code",
+            "math", "creative_writing", "reasoning"} <= cats
+    assert all(r["source_id"] in SOURCE_ALLOWLIST for r in records)
