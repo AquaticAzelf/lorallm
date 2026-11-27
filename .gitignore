@@ -1,3 +1,5 @@
 .kaggle/
 .superpowers/
 snapshots/
+__pycache__/
+.pytest_cache/
