@@ -5,13 +5,19 @@ Template/EOS provenance — verified 2026-11-28 against the primary source:
 * https://huggingface.co/Qwen/Qwen3.5-2B/raw/main/tokenizer_config.json
 * https://huggingface.co/huihui-ai/Huihui-Qwen3.5-2B-abliterated/raw/main/tokenizer_config.json
 
-Both pin ``eos_token = "<|im_end|>"``. The official chat template renders a
-``user`` turn as ``<|im_start|>user\\n{content}<|im_end|>\\n`` and gives the
-final assistant turn an EMPTY ``<think>\\n\\n</think>\\n\\n`` prefix (the
-``loop.index0 > ns.last_query_index`` branch). That empty block is the
-template's non-thinking shape — no reasoning content is authored, and no
-``tool_calls`` are re-serialized: tool calls stay the pinned raw JSON envelope
-inside assistant content.
+Both pin ``eos_token = "<|im_end|>"`` and serve the same 7,755-byte
+``chat_template``, stored verbatim in ``scripts/qwen35_chat_template.jinja``
+and hashed below. Rendering goes through that **full pinned Jinja template**
+(``jinja2`` installed only in the gitignored local venv), not a hand-rolled
+subset, so reasoning_content extraction, the ``<tool_response>`` query-index
+exception, the tool-role branch and the system-first check all behave exactly
+as upstream. No reasoning content is authored and no ``tool_calls`` are
+re-serialized: tool calls stay the pinned raw JSON envelope in assistant
+content. The final assistant turn's empty ``<think>\\n\\n</think>\\n\\n`` prefix
+is the template's non-thinking shape.
+
+The 100 eval cases use pinned per-facet minimums (ruling 1) instead of a
+purely proportional split, so persona consistency can actually be evaluated.
 
 Run from the workspace root::
 
@@ -30,6 +36,8 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from jinja2 import Environment
+
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:  # allow ``python scripts/assemble.py``
     sys.path.insert(0, str(ROOT))
@@ -40,8 +48,26 @@ from scripts.curate_general import largest_remainder  # noqa: E402
 IM_START = "<|im_start|>"
 IM_END = "<|im_end|>"
 EOS = IM_END
-NON_THINKING_PREFIX = "<think>\n\n</think>\n\n"
+NON_THINKING_PREFIX = "<think>\n\n</think>\n\n"  # template's final-turn prefix
 SEED = 20261128
+
+# Full upstream template, fetched verbatim from both pinned primary sources.
+TEMPLATE_SOURCE_URLS = (
+    "https://huggingface.co/Qwen/Qwen3.5-2B/raw/main/tokenizer_config.json",
+    "https://huggingface.co/huihui-ai/Huihui-Qwen3.5-2B-abliterated/raw/main/tokenizer_config.json",
+)
+TEMPLATE_PATH = Path(__file__).with_name("qwen35_chat_template.jinja")
+TEMPLATE_SHA256 = "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80"
+
+# Ruling 1: explicit per-facet minimums inside the fixed 100-case eval set.
+EVAL_MINIMA = {
+    "identity": 8, "memory": 8, "affection": 8, "corrections": 8, "tool_calls": 8,
+    "casual": 6, "ambiguous": 6, "research": 6, "documents": 6,
+}
+EVAL_QUOTAS = {
+    **EVAL_MINIMA,
+    "general": COUNTS["eval"] - sum(EVAL_MINIMA.values()),
+}
 
 _GENERAL_CATEGORIES = {
     "instruction_following", "information_seeking", "code",
@@ -54,6 +80,24 @@ _PERSONA_COUNTS = {
 _AUTHORS_THINKING = re.compile(r"<think>\n(?!\n</think>)")
 
 
+def _raise_jinja_exception(message):
+    """Back the template's ``raise_exception('...')`` calls upstream uses."""
+    raise RuntimeError(message)
+
+
+def _load_template():
+    """Load the byte-pinned upstream template through Jinja, fail-closed on drift."""
+    source = TEMPLATE_PATH.read_text(encoding="utf-8")
+    if hashlib.sha256(source.encode("utf-8")).hexdigest() != TEMPLATE_SHA256:
+        raise RuntimeError("pinned Qwen3.5 chat template changed")
+    env = Environment(autoescape=False)
+    env.globals["raise_exception"] = _raise_jinja_exception
+    return env.from_string(source)
+
+
+_TEMPLATE = _load_template()
+
+
 def read_jsonl(path: Path) -> list[dict]:
     """Read JSONL from disk, ignoring blank lines."""
     with path.open(encoding="utf-8") as handle:
@@ -61,25 +105,20 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def render_qwen35(messages: list[dict]) -> str:
-    """Render messages with the exact pinned Qwen3.5 chat template.
+    """Render messages with the full pinned Qwen3.5 Jinja chat template.
 
-    The final trailing newline emitted by the template is dropped so the
-    rendered text ends on the pinned EOS token itself.
+    ``add_generation_prompt=False`` keeps this a completed conversation;
+    ``enable_thinking=False`` is the project's non-thinking default. The final
+    trailing newline emitted by the template is dropped so the rendered text
+    ends on the pinned EOS token itself.
     """
-    last_query = max(
-        (i for i, message in enumerate(messages) if message["role"] == "user"),
-        default=-1,
+    rendered = _TEMPLATE.render(
+        messages=messages,
+        add_generation_prompt=False,
+        enable_thinking=False,
+        add_vision_id=False,
+        tools=None,
     )
-    parts = []
-    for index, message in enumerate(messages):
-        role = message["role"]
-        if role not in ("system", "user", "assistant"):
-            raise ValueError(f"unsupported message role: {role!r}")
-        think = NON_THINKING_PREFIX if role == "assistant" and index > last_query else ""
-        parts.append(
-            f"{IM_START}{role}\n{think}{message['content'].strip()}{IM_END}\n"
-        )
-    rendered = "".join(parts)
     return rendered[:-1] if rendered.endswith("\n") else rendered
 
 
@@ -109,17 +148,34 @@ def deduplicate(records: list[dict]) -> tuple[list[dict], int]:
 def stratified_holdout(
     records: list[dict],
     total_eval: int,
+    quotas: dict[str, int] | None = None,
     seed: int = SEED,
 ) -> tuple[list[dict], list[dict]]:
-    """Return ``(eval_records, train_records)`` with a deterministic, proportional split."""
+    """Return a deterministic ``(eval_records, train_records)`` split.
+
+    Production passes explicit ``quotas`` (per-facet minimums); without them
+    the original largest-remainder proportional split is retained.
+    """
     if total_eval < 0 or total_eval > len(records):
         raise ValueError("eval count must be between 0 and the pool size")
     groups: dict[str, list[dict]] = defaultdict(list)
     for record in records:
         groups[record["category"]].append(record)
-    quota = largest_remainder(
-        {category: len(group) for category, group in groups.items()}, total_eval
-    )
+    if quotas is None:
+        quota = largest_remainder(
+            {category: len(group) for category, group in groups.items()}, total_eval
+        )
+    else:
+        if sum(quotas.values()) != total_eval:
+            raise ValueError("eval quotas must sum to the eval total")
+        if set(quotas) - set(groups):
+            raise RuntimeError("eval quota names a category with no rows")
+        quota = {category: quotas.get(category, 0) for category in groups}
+        for category, count in quota.items():
+            if count > len(groups[category]):
+                raise RuntimeError(
+                    f"not enough {category} rows for an eval quota of {count}"
+                )
     rng = random.Random(seed)
     evals: list[dict] = []
     train: list[dict] = []
@@ -178,6 +234,9 @@ def validate(train: list[dict], evals: list[dict]) -> None:
     expected_train = COUNTS["train_total"] - COUNTS["eval"]
     if len(train) != expected_train or len(evals) != COUNTS["eval"]:
         raise RuntimeError(f"wrong split sizes: train={len(train)}, eval={len(evals)}")
+    actual_eval = dict(Counter(record["category"] for record in evals))
+    if actual_eval != dict(EVAL_QUOTAS):
+        raise RuntimeError(f"eval quotas not met: {actual_eval}")
     all_records = train + evals
     for record in all_records:
         if render_qwen35(record["messages"]) != record["text"]:
@@ -219,19 +278,25 @@ def write_jsonl(records: list[dict], path: Path) -> None:
             handle.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n")
 
 
-def assemble(root: Path | None = None, check: bool = False) -> dict:
-    """Build, validate, and (unless ``check``) write train/eval JSONL files."""
-    base = ROOT if root is None else Path(root)
-    pool, dropped = deduplicate(load_sources(base))
-    evals, train = stratified_holdout(pool, COUNTS["eval"])
+def build_split(root: Path) -> tuple[list[dict], list[dict], int]:
+    """Build and validate a fresh formatted split without writing it to disk."""
+    pool, dropped = deduplicate(load_sources(root))
+    evals, train = stratified_holdout(pool, COUNTS["eval"], quotas=EVAL_QUOTAS)
     formatted_train = [format_record(record) for record in train]
     formatted_evals = [format_record(record) for record in evals]
     validate(formatted_train, formatted_evals)
+    return formatted_train, formatted_evals, dropped
+
+
+def assemble(root: Path | None = None, check: bool = False) -> dict:
+    """Build, validate, and (unless ``check``) write train/eval JSONL files."""
+    base = ROOT if root is None else Path(root)
+    formatted_train, formatted_evals, dropped = build_split(base)
     if not check:
         write_jsonl(formatted_train, base / PATHS["train"])
         write_jsonl(formatted_evals, base / PATHS["eval"])
     summary = {
-        "sources": len(pool) + dropped,
+        "sources": len(formatted_train) + len(formatted_evals) + dropped,
         "duplicates_dropped": dropped,
         "train": len(formatted_train),
         "eval": len(formatted_evals),

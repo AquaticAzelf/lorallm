@@ -635,26 +635,30 @@ QWEN35_IM_END = "<|im_end|>"
 QWEN35_NON_THINKING = "<think>\n\n</think>\n\n"
 
 
-def is_qwen35_chat(record):
-    """Local oracle: exact Qwen3.5 rendering of a record's messages."""
-    messages = record["messages"]
-    last_query = max(
-        (i for i, m in enumerate(messages) if m["role"] == "user"),
-        default=-1,
+def _pinned_jinja_render(messages):
+    """Independent oracle: render with the pinned primary-source Jinja template."""
+    from jinja2 import Environment
+
+    source = (ROOT / "scripts" / "qwen35_chat_template.jinja").read_text(encoding="utf-8")
+
+    def raise_exception(message):
+        raise RuntimeError(message)
+
+    env = Environment(autoescape=False)
+    env.globals["raise_exception"] = raise_exception
+    rendered = env.from_string(source).render(
+        messages=messages,
+        add_generation_prompt=False,
+        enable_thinking=False,
+        add_vision_id=False,
+        tools=None,
     )
-    parts = []
-    for i, message in enumerate(messages):
-        think = (
-            QWEN35_NON_THINKING
-            if message["role"] == "assistant" and i > last_query
-            else ""
-        )
-        parts.append(
-            QWEN35_IM_START + message["role"] + "\n"
-            + think + message["content"].strip()
-            + QWEN35_IM_END + "\n"
-        )
-    return record["text"] == "".join(parts)[:-1]
+    return rendered[:-1] if rendered.endswith("\n") else rendered
+
+
+def is_qwen35_chat(record):
+    """Local oracle: exact pinned-Jinja rendering of a record's messages."""
+    return record["text"] == _pinned_jinja_render(record["messages"])
 
 
 def ends_with_eos(record):
@@ -756,3 +760,66 @@ def test_assemble_pure_helpers_are_deterministic():
     evals, train = first
     assert len(evals) == 5 and len(train) == 20
     assert not ({norm(r) for r in evals} & {norm(r) for r in train})
+
+
+# --- Task 5 fix round 1 -------------------------------------------------------
+
+
+def test_renderer_uses_full_pinned_jinja_template():
+    import hashlib
+
+    from scripts import assemble
+
+    urls = " ".join(assemble.TEMPLATE_SOURCE_URLS)
+    assert "Qwen/Qwen3.5-2B" in urls
+    assert "huihui-ai/Huihui-Qwen3.5-2B-abliterated" in urls
+    template_bytes = assemble.TEMPLATE_PATH.read_bytes()
+    assert hashlib.sha256(template_bytes).hexdigest() == assemble.TEMPLATE_SHA256
+    template = template_bytes.decode("utf-8")
+    for marker in (
+        "reasoning_content", "tool_response", 'message.role == "tool"',
+        "System message must be at the beginning", "raise_exception",
+    ):
+        assert marker in template, marker
+
+    messages = [
+        {"role": "system", "content": "  Short answers.  "},
+        {"role": "user", "content": " <tool_response>\nprior\n</tool_response> "},
+        {"role": "assistant", "content": " First reply. ",
+         "reasoning_content": "hidden trace"},
+        {"role": "tool", "content": "result"},
+        {"role": "user", "content": "Real query"},
+        {"role": "assistant", "content": "Final answer."},
+    ]
+    expected = _pinned_jinja_render(messages)
+    assert assemble.render_qwen35(messages) == expected
+    assert "<|im_start|>system\nShort answers.<|im_end|>" in expected
+    assert "<|im_start|>user\n<tool_response>\nprior\n</tool_response><|im_end|>" in expected
+    assert "<|im_start|>user\n<tool_response>\nresult\n</tool_response><|im_end|>" in expected
+    assert "<|im_start|>assistant\nFirst reply.<|im_end|>" in expected
+    assert "<|im_start|>assistant\n<think>\n\n</think>\n\nFinal answer.<|im_end|>" in expected
+
+
+def test_eval_has_per_facet_quotas_and_train_stays_general_majority():
+    from collections import Counter
+
+    from scripts.assemble import EVAL_MINIMA, EVAL_QUOTAS
+
+    evals = read_jsonl("data/final/eval.jsonl")
+    train = read_jsonl("data/final/train.jsonl")
+    counts = Counter(r["category"] for r in evals)
+    assert sum(counts.values()) == 100
+    for category, minimum in EVAL_MINIMA.items():
+        assert counts[category] >= minimum, (category, counts[category], minimum)
+    assert counts["general"] == 100 - sum(EVAL_MINIMA.values())
+    assert EVAL_QUOTAS["general"] == counts["general"]
+    assert sum(r["category"] == "general" for r in train) / len(train) >= 0.60
+
+
+def test_fresh_assembly_matches_on_disk():
+    from scripts.assemble import build_split
+
+    train, evals, dropped = build_split(ROOT)
+    assert dropped == 0
+    assert train == read_jsonl("data/final/train.jsonl")
+    assert evals == read_jsonl("data/final/eval.jsonl")
