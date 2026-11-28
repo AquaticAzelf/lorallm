@@ -25,6 +25,15 @@ paths above. Notebook staging (not submitted) is in
 `.superpowers/kaggle-upload/kernel-preflight` and `kernel-full` with kernel ids
 `uxie2000/lorallm-kaggle-preflight` and `uxie2000/lorallm-kaggle-full`.
 
+## Submission log
+
+- 2026-11-28: 20-step preflight notebook pushed to Kaggle as
+  `uxie2000/lorallm-20-step-kaggle-preflight` (kernel URL resolved from the title
+  slug; the metadata id was `uxie2000/lorallm-kaggle-preflight`). Kaggle status at
+  push time: `KernelWorkerStatus.QUEUED`.
+- No full-run notebook has been submitted. Do not submit the full run until the
+  preflight result JSON shows every checklist item green.
+
 ## Artifacts
 
 - `configs/kaggle_preflight.json` — 20-step config derived byte-for-byte from
