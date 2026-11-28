@@ -34,9 +34,11 @@ paths above. Notebook staging (not submitted) is in
   the persona identity bank was regenerated with he/him/his, train/eval were
   reassembled (11,050 / 100), all 80 tests and 9/9 validation checks re-passed,
   and both datasets were **recreated and verified** at the same exact paths.
-- No kernel is currently queued. No full-run notebook has been submitted. Do not
-  submit the full run until the preflight result JSON shows every checklist item
-  green.
+- 2026-11-28: preflight notebook pushed again with the corrected he/him data as
+  `uxie2000/lorallm-20-step-kaggle-preflight` (version 1 after deletion); status
+  `KernelWorkerStatus.QUEUED`.
+- No full-run notebook has been submitted. Do not submit the full run until the
+  preflight result JSON shows every checklist item green.
 
 ## Artifacts
 
