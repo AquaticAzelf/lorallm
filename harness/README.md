@@ -1,22 +1,96 @@
 # Kokomi companion host (Pi)
 
-Run: `./harness/run.ps1` from the repo root. Additional arguments are forwarded to `pi`.
+Stock Pi, configured as a companion host. Identity is **not** in the system prompt;
+it is baked into the LoRA weights. The host enforces all tool permissions.
 
-Prerequisites (installed once):
-- Pi CLI `1.7.0` globally: `npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.7.0`
-- llama.cpp `llama-server` on PATH, serving the Q4 GGUF at `http://127.0.0.1:8080/v1`
+## Run
 
-State and runtime files live in gitignored `.superpowers/kokomi-pi/`:
-- `agent/` — Pi settings, models, sessions, tool audit log
-- `packages/` — pinned web-search/fetch packages and Chromium cache
-- `memory/` — private memory store
-- `models/` — GGUF files
+```powershell
+./harness/run.ps1
+```
 
-The launcher copies `models.template.json` and `settings.template.json` into the
-agent dir only when they are absent. Identity is not in the system prompt; it is
-baked into the LoRA weights.
+Extra arguments are forwarded to `pi`. The launcher creates the gitignored state
+directories and copies `models.template.json` / `settings.template.json` into the
+agent dir only when absent.
 
-Web tools (verified from the pinned package sources): `search_web`,
-`read_url_content`, `find_text_in_url_content`, `summarize_url_content` from
-`pi-web-search`, and `web_fetch` from `pi-web-fetch`. Search is DuckDuckGo HTML
-only; there is no Brave key or SearXNG instance in this phase.
+## Installed globally (only two engines)
+
+```powershell
+npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.7.0
+# llama.cpp: pinned llama-server binary on PATH, serving the Q4 GGUF at
+# http://127.0.0.1:8080/v1  -- not installed yet in this workspace
+```
+
+Node 26.13.0 / npm 11.20.0 and `uv`/`uvx` are already present.
+
+## Pinned local runtime packages
+
+Installed under gitignored `.superpowers/kokomi-pi/packages/`:
+
+- `pi-web-search` — git commit `7162f4db48001284f348cfce0f90338130f763d9`
+  (npm deps installed locally)
+- `pi-web-fetch` — npm `1.1.0`, loaded from
+  `packages/pi-web-fetch/node_modules/pi-web-fetch/index.ts`
+
+Pins live in `harness/packages.json`. Do not install either into global Pi settings.
+
+## State (never committed)
+
+- `.superpowers/kokomi-pi/agent/` — settings, models, sessions, `tools.log`
+- `.superpowers/kokomi-pi/packages/` — pinned packages + Chromium cache
+- `.superpowers/kokomi-pi/memory/` — private memory store
+- `.superpowers/kokomi-pi/models/` — GGUF files
+
+## Tools and gates
+
+| Tool | Source | Gate |
+|---|---|---|
+| `search_web` | pi-web-search | allowed; locally rate-limited |
+| `read_url_content` | pi-web-search | domain allowlist |
+| `find_text_in_url_content` | pi-web-search | domain allowlist |
+| `summarize_url_content` | pi-web-search | confirm; uses local model |
+| `web_fetch` | pi-web-fetch | domain allowlist + confirm |
+| `notes_read` / `notes_write` | ours | path allowlist; write confirms |
+| `memory_recall` / `memory_remember` | ours | read-only / confirm |
+| `current_time` | ours | none |
+
+Built-in `read`, `bash`, `edit`, `write` are disabled. Every `tool_call` is checked
+by `harness/extensions/permissions.ts` and appended to `tools.log`; the gate fails
+closed. Set `KOKOMI_NOTES_ROOT`, `KOKOMI_MEMORY_ROOT`, and
+`KOKOMI_ALLOWED_DOMAINS` to tighten the boundaries.
+
+Search is **DuckDuckGo HTML only** (`pi-web-search` posts to
+`html.duckduckgo.com/html`). There is no Brave key or SearXNG instance in this
+phase. A blocked or rate-limited search returns a bounded error instead of
+hanging; `web_fetch` renders JS-heavy pages with headless Chrome + trafilatura.
+
+Compaction preserves a `## Current state` block via
+`harness/extensions/state.ts`, reading `.superpowers/kokomi-pi/agent/current-state.json`.
+
+## Verification
+
+```powershell
+node --test harness/tests/*.test.mjs          # all stages' unit + Stage 0 tests
+node --test harness/tests/stage0.test.mjs     # mock endpoint + native tool call
+```
+
+- **Stage 0 — done.** Mock llama-server: Pi starts with the harness flags,
+  executes a native `current_time` call, logs `allow`, and returns the final answer.
+- **Stage 1 — pending.** Once a base Q4 GGUF exists, run llama-server and check
+  whether the trained model emits native tool calls and keeps persona without a
+  system prompt.
+- **Stage 2 — pending.** Final FP16-master-derived Q4 GGUF: persona consistency,
+  tool reliability, memory recall, compaction continuity.
+
+## Tool-call decision
+
+Stage 0 proves **native provider tool calls work in Pi**. The training data still
+teaches a raw JSON envelope (`{"tool": ..., "arguments": ...}`) in assistant text;
+`harness/lib/envelope.mjs` can detect and parse it. At Stage 1, check whether the
+trained model emits native calls when Pi supplies tool schemas:
+
+- If yes: native only; a text envelope is repaired by asking the model to retry.
+- If no: add a small `harness/envelope-proxy/` that rewrites envelope text into
+  native `tool_calls`, with Pi pointed at the proxy. Keep it out of this phase.
+
+Do not change the Kaggle data or the queued preflight for this.
