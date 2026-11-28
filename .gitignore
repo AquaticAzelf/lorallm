@@ -4,3 +4,4 @@ snapshots/
 __pycache__/
 .pytest_cache/
 data/
+unsloth_compiled_cache/

@@ -151,7 +151,7 @@ FULL_RECIPE_PINS = {
     "greater_is_better": False,
     "load_best_model_at_end": True,
     "ranked_checkpoint_evaluation": True,
-    "dtype": "float16",
+    "dtype": "bfloat16",
     "trainer": "unsloth",
 }
 

@@ -1,6 +1,6 @@
 {
   "dataset": "data/final/train.jsonl",
-  "dtype": "float16",
+  "dtype": "bfloat16",
   "enable_thinking": false,
   "fail_on_any_error": true,
   "gradient_accumulation_steps": 8,
@@ -12,7 +12,7 @@
   "lora_alpha": 32,
   "lora_dropout": 0.0,
   "lora_rank": 16,
-  "max_seq_length": 2048,
+  "max_seq_length": 1024,
   "max_seq_length_hard_ceiling_multiplier": 4,
   "max_steps": 200,
   "model": "huihui-ai/Huihui-Qwen3.5-2B-abliterated",

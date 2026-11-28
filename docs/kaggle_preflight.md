@@ -4,11 +4,11 @@ Mandatory gate before any full-run submission. **No submission was made while
 creating these artifacts.** The Kaggle API is used only for status checks, and
 any submission requires the user's explicit go-ahead.
 
-**Overall status: NOT CLEARED FOR SUBMISSION.** Static validation of both
-notebooks and local gates 1–3 are green, but the 200-step local smoke test
-(gate 4) is blocked (no `torch`/`unsloth`), and the Kaggle dry-run checklist
-items are inherently pending until a Kaggle run. **Submission stays forbidden
-until `notebooks/kaggle_full.ipynb` exists and validates green.**
+**Overall status: LOCAL GATES GREEN; KAGGLE DRY-RUN PENDING.** Static validation
+of both notebooks and all four local gates are green, including the 200-step
+local smoke test. The Kaggle dry-run checklist items remain pending until a
+notebook actually runs on Kaggle. **No full-run submission without first passing
+the 20-step preflight notebook on Kaggle, and without the user's explicit go-ahead.**
 
 ## Artifacts
 
@@ -99,7 +99,7 @@ missing-file list; the same check is embedded in the static validator report as
    and all train/eval records. The held-out eval set is never trained on.
 5. Render records with the full pinned Qwen3.5 Jinja template, compare against
    the dataset's pre-rendered `text`, and check EOS `<|im_end|>`.
-6. Load `huihui-ai/Huihui-Qwen3.5-2B-abliterated` in FP16 (never QLoRA) and
+6. Load `huihui-ai/Huihui-Qwen3.5-2B-abliterated` in BF16 (never QLoRA) and
    attach a rank-16 LoRA adapter.
 7. Run 20 steps (preflight) or 2073 steps (full run) with batch 2 / grad-accum 8,
    check loss finite and decreasing, save an adapter, and write a JSON result.
@@ -224,29 +224,33 @@ Run in this order:
 All six exit 0; the builders report `NOTEBOOK IN SYNC`, the validators report
 `STATIC VALIDATION OK`, and the layout checks report `INPUT LAYOUT OK`.
 
-### Gate 4 — 200-step local smoke test: **BLOCKED (explicit blocker)**
+### Gate 4 — 200-step local smoke test: **GREEN**
+
+A local isolated training venv (`.superpowers/train-venv`, Python 3.12 managed by
+`uv`) contains CUDA PyTorch 2.11.0+cu128, Unsloth, Transformers v5 and TRL 1.15.
+A CPU-only torch build and a TRL API mismatch (`tokenizer` → `processing_class`,
+trainer args moved to `SFTConfig`, plain lists → `datasets.Dataset`) were found
+and fixed locally before the run. The 3050 lacks a Windows `causal-conv1d` wheel,
+so the pinned local smoke uses **BF16 with 1024-token sequences**; the Kaggle
+configs stay at 2048 tokens. BF16 is supported on this GPU
+(`torch.cuda.is_bf16_supported() == True`).
 
 Command:
 
 ```
-.superpowers/venv/Scripts/python.exe scripts/run_smoke_local.py
+.superpowers/train-venv/Scripts/python.exe scripts/run_smoke_local.py
 ```
 
-An RTX 3050 (6144 MiB) is present, as reported by `nvidia-smi`, but the local
-environment cannot execute the smoke test: `torch` and `unsloth` are absent from
-both the validation venv and the system interpreter
-(`importlib.util.find_spec` returns `None`). A CUDA PyTorch/Unsloth stack and the
-2B base download were not attempted. The runner fails honestly:
+Result: 200/200 steps in ~17 minutes, no OOM, adapter saved. All checks green:
 
 ```
-SMOKE BLOCKED: missing required dependencies: torch, unsloth
-GATE 4 REMAINS CLOSED. No Kaggle submission is permitted.
+SMOKE PASS: data/smoke_local_result.json (steps=200, checks={'no_oom': True,
+'template_parses': True, 'eos_present': True, 'loss_finite': True,
+'loss_decreasing': True, 'adapter_saved': True})
 ```
 
-Exit code 2, no result file written. **Because this gate is not green, no Kaggle
-submission is permitted yet.** The operator must run the same command on a
-prepared local environment and require loss finite/decreasing, no OOM, template
-parses, EOS present, and adapter saved before submitting anything.
+Loss fell from 1.489 to ~1.08 with finite values throughout. Gate 4 is green;
+the remaining blocker is only the Kaggle dry run itself.
 
 ## Submission gate (manual, non-negotiable)
 

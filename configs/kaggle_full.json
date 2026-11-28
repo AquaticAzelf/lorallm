@@ -4,7 +4,7 @@
   "checkpoint_selection_mode": "min",
   "dataset": "data/final/train.jsonl",
   "drop_overlength_rows": false,
-  "dtype": "float16",
+  "dtype": "bfloat16",
   "effective_batch_size": 16,
   "enable_thinking": false,
   "eos_token": "<|im_end|>",

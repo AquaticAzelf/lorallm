@@ -122,7 +122,7 @@ CELLS = [
         require(MAX_STEPS == 2073, 'full run must be exactly 2073 steps')
         require(warmup_steps == 50, 'full-run warmup_steps must be 50')
         require(load_in_4bit is False and load_in_8bit is False, 'QLoRA is forbidden')
-        require(dtype_name == 'float16', 'dtype must be float16')
+        require(dtype_name == 'bfloat16', 'dtype must be bfloat16')
         require(enable_thinking is False, 'non-thinking default required')
         require(truncation is True and truncation_side == 'left', 'left truncation required')
         require(drop_overlength_rows is False, 'over-length rows must be truncated, not dropped')
@@ -236,7 +236,7 @@ CELLS = [
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=model_id,
             max_seq_length=max_seq_length,
-            dtype=torch.float16,
+            dtype=torch.bfloat16,
             load_in_4bit=load_in_4bit,
         )
         model = FastLanguageModel.get_peft_model(
@@ -258,6 +258,7 @@ CELLS = [
         # CELL_KIND: train
         # Run the full 2073 steps with ranked checkpoint evaluation.
         from trl import SFTConfig, SFTTrainer
+        from datasets import Dataset
 
         def loss_is_decreasing(values):
             if len(values) < 2:
@@ -268,8 +269,8 @@ CELLS = [
             return last < first
 
         tokenizer.truncation_side = truncation_side
-        train_dataset = [{'text': text} for text in rendered_texts]
-        eval_dataset = [{'text': text} for text in rendered_eval_texts]
+        train_dataset = Dataset.from_list([{'text': text} for text in rendered_texts])
+        eval_dataset = Dataset.from_list([{'text': text} for text in rendered_eval_texts])
 
         # Above the hard ceiling is a fault, not a silent clip; within it, left-truncate.
         for text in rendered_texts + rendered_eval_texts:
@@ -279,13 +280,13 @@ CELLS = [
 
         trainer = SFTTrainer(
             model=model,
-            tokenizer=tokenizer,
+            processing_class=tokenizer,
             train_dataset=train_dataset,
             eval_dataset=eval_dataset,
-            dataset_text_field='text',
-            max_seq_length=max_seq_length,
-            packing=False,
             args=SFTConfig(
+                dataset_text_field='text',
+                max_length=max_seq_length,
+                packing=False,
                 per_device_train_batch_size=per_device_train_batch_size,
                 gradient_accumulation_steps=gradient_accumulation_steps,
                 warmup_steps=warmup_steps,

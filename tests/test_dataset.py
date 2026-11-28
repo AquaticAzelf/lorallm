@@ -855,11 +855,11 @@ def test_smoke_config_pins_rtx3050_settings():
     assert cfg["stacked_phase"] is True          # one stacked training phase
     assert cfg["learning_rate"] == 2e-5
     assert cfg["lora_rank"] == 16
-    assert cfg["max_seq_length"] == 2048
+    assert cfg["max_seq_length"] == 1024
     assert cfg["per_device_train_batch_size"] == 1
     assert cfg["gradient_accumulation_steps"] > 1
     assert cfg["gradient_checkpointing"] is True
-    assert cfg["dtype"] == "float16"             # 16-bit LoRA, not QLoRA
+    assert cfg["dtype"] == "bfloat16"            # 16-bit LoRA, not QLoRA
     assert cfg["load_in_4bit"] is False
     assert cfg["enable_thinking"] is False       # non-thinking default
     assert cfg["save_steps"] > 0                 # checkpointing on
@@ -1033,10 +1033,10 @@ def test_validate_cli_prints_table_and_exit_code(monkeypatch, capsys, tmp_path):
 
 
 def test_validate_reports_overlength_rows_and_hard_ceiling():
-    from scripts.smoke_test_config import build_config
     from scripts.validate import check_sequence_length
 
-    max_seq_length = build_config()["max_seq_length"]
+    cfg = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    max_seq_length = cfg["max_seq_length"]
     ceiling = 4 * max_seq_length
 
     def sized(chars):
@@ -1147,7 +1147,7 @@ def test_kaggle_config_keeps_stacked_16bit_and_holdout():
     cfg = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
     assert cfg["stacked_phase"] is True
     assert cfg["training_phases"] == 1
-    assert cfg["dtype"] == "float16"
+    assert cfg["dtype"] == "bfloat16"
     assert cfg["load_in_4bit"] is False
     assert cfg["load_in_8bit"] is False
     assert cfg["enable_thinking"] is False

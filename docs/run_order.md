@@ -25,18 +25,21 @@ its builder, and validates green.** No Kaggle submission has been made.
 ## 1. Local smoke test (RTX 3050)
 
 Run `python scripts/smoke_test_config.py` to (re)write `configs/smoke_local.json`,
-then execute `python scripts/run_smoke_local.py` to run 200 steps locally from
-that config. Requirement: loss is finite and decreasing, no OOM, the Qwen3.5
-template parses, EOS is present, and an adapter is saved. The runner fails
-closed (exit 2, no result file) when `torch` or `unsloth` is absent, printing
-`SMOKE BLOCKED` / `GATE 4 REMAINS CLOSED. No Kaggle submission is permitted.`
-It is currently blocked in this environment. Do not proceed on a failed or
-blocked smoke test.
+then execute `python scripts/run_smoke_local.py` from the local training venv
+(`.superpowers/train-venv`) to run 200 steps locally from that config. Requirement:
+loss is finite and decreasing, no OOM, the Qwen3.5 template parses, EOS is present,
+and an adapter is saved. The runner fails closed (exit 2, no result file) when
+`torch` or `unsloth` is absent, printing `SMOKE BLOCKED` / `GATE 4 REMAINS CLOSED`.
+
+**Gate 4 is GREEN on the RTX 3050**: 200/200 steps, no OOM, all checks passed.
+The 3050 has no Windows `causal-conv1d` wheel, so the local smoke uses **BF16
+with 1024-token sequences**; Kaggle configs stay at 2048 tokens. Do not proceed
+on a failed or blocked smoke test.
 
 Truncation policy is pinned and inherited unchanged by the full run:
 `truncation=true`, `truncation_side="left"` (keep the assistant answer at the
-end), `max_seq_length_hard_ceiling_multiplier=4` with `max_seq_length=2048`
-(hard ceiling 8192 tokens). Validation reports **968** rows above the 2048-token
+end), `max_seq_length_hard_ceiling_multiplier=4` with Kaggle `max_seq_length=2048`
+(hard ceiling 8192 tokens; the local smoke uses 1024/4096). Validation reports **968** rows above the 2048-token
 cap by the chars/4 estimate; all of them are left-truncated, **none are dropped**
 (`drop_overlength_rows=false`). A row above the hard ceiling is a hard failure
 (`fail_on_hard_ceiling=true`, with `fail_on_any_error=true` for every other fault),
@@ -86,11 +89,12 @@ python scripts/validate_notebook.py
 python scripts/validate_notebook.py --profile full
 python scripts/check_input_layout.py --profile preflight
 python scripts/check_input_layout.py --profile full
-python scripts/run_smoke_local.py        # BLOCKED here: torch/unsloth absent
+python scripts/run_smoke_local.py        # GREEN locally: BF16, 1024 tokens, 200 steps
 ```
 
 See `docs/kaggle_preflight.md` for exact commands, outputs, and the explicit
-submission gate. No submission is permitted while gate 4 is blocked.
+submission gate. Gate 4 is green; the 20-step Kaggle preflight must still pass
+before the full run is submitted.
 
 ## 3. Evaluate checkpoints
 

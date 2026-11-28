@@ -62,6 +62,7 @@ GRAD_ACCUM = 8
 NUM_GPUS = 1
 EPOCHS = 3
 SAVE_STEPS = 50
+MAX_SEQ_LENGTH = 2048
 
 # Custom/non-Trainer keys that the Kaggle notebook must translate explicitly.
 # Native HF Trainer arguments (learning_rate, max_steps, batch sizes, save/eval
@@ -177,14 +178,17 @@ def self_check(cfg: dict, root: Path | str | None = None) -> bool:
             raise ValueError(
                 f"pinned truncation policy drift: {key}={cfg[key]!r} != {value!r}"
             )
-    if cfg["max_seq_length"] * cfg["max_seq_length_hard_ceiling_multiplier"] != 8192:
-        raise ValueError("hard ceiling must be 8192 tokens (2048 * 4)")
+    if cfg["max_seq_length"] != MAX_SEQ_LENGTH or (
+        cfg["max_seq_length"] * cfg["max_seq_length_hard_ceiling_multiplier"]
+        != MAX_SEQ_LENGTH * 4
+    ):
+        raise ValueError(f"hard ceiling must be {MAX_SEQ_LENGTH * 4} tokens")
     if cfg["drop_overlength_rows"] is not False:
         raise ValueError("over-length rows must be truncated, never dropped")
     if cfg["fail_on_hard_ceiling"] is not True:
         raise ValueError("fail_on_hard_ceiling must be true")
 
-    if cfg["dtype"] != "float16" or (cfg["load_in_4bit"] is not False
+    if cfg["dtype"] != "bfloat16" or (cfg["load_in_4bit"] is not False
                                      or cfg["load_in_8bit"] is not False):
         raise ValueError("QLoRA is forbidden: use 16-bit LoRA on a frozen base")
     if cfg["enable_thinking"] is not False:
@@ -291,7 +295,7 @@ def build_config(root: Path | str | None = None) -> dict:
         "lora_rank": smoke["lora_rank"],
         "lora_alpha": smoke["lora_alpha"],
         "lora_dropout": smoke["lora_dropout"],
-        "max_seq_length": smoke["max_seq_length"],
+        "max_seq_length": MAX_SEQ_LENGTH,
         "truncation": smoke["truncation"],
         "truncation_side": smoke["truncation_side"],
         "max_seq_length_hard_ceiling_multiplier": smoke[

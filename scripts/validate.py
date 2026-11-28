@@ -34,7 +34,6 @@ from scripts.config import BANNED_TERMS, COUNTS, PATHS, SOURCE_ALLOWLIST  # noqa
 from scripts.curate_general import (  # noqa: E402
     MIN_PER_CATEGORY, PERMITTED_LICENSES, REQUIRED_CATEGORIES,
 )
-from scripts.smoke_test_config import build_config  # noqa: E402
 
 MIN_IDENTITY_PHRASES = 20
 GENERAL_FLOOR = 0.60
@@ -130,9 +129,9 @@ def check_sequence_length(train: list[dict], evals: list[dict]) -> CheckResult:
     pinned trainer truncates them from the left, and this suite never drops or
     rewrites dataset rows. Only rows above the hard ceiling are a hard failure.
     """
-    smoke = build_config()
-    max_seq_length = smoke["max_seq_length"]
-    ceiling = smoke["max_seq_length_hard_ceiling_multiplier"] * max_seq_length
+    full = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    max_seq_length = full["max_seq_length"]
+    ceiling = full["max_seq_length_hard_ceiling_multiplier"] * max_seq_length
     lengths = [
         len(record["text"]) / CHARS_PER_TOKEN_ESTIMATE
         for record in train + evals

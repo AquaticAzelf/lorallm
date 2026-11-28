@@ -61,6 +61,7 @@ def run_smoke(cfg: dict) -> dict:
     import torch
     from jinja2 import Environment
     from trl import SFTConfig, SFTTrainer
+    from datasets import Dataset
     from unsloth import FastLanguageModel
 
     eos_token = "<|im_end|>"
@@ -98,7 +99,7 @@ def run_smoke(cfg: dict) -> dict:
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=cfg["model"],
         max_seq_length=cfg["max_seq_length"],
-        dtype=torch.float16,
+        dtype=getattr(torch, cfg["dtype"]),
         load_in_4bit=cfg["load_in_4bit"],
     )
     model = FastLanguageModel.get_peft_model(
@@ -114,15 +115,15 @@ def run_smoke(cfg: dict) -> dict:
     )
 
     tokenizer.truncation_side = cfg["truncation_side"]
-    train_dataset = [{"text": text} for text in rendered]
+    train_dataset = Dataset.from_list([{"text": text} for text in rendered])
     trainer = SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
+        processing_class=tokenizer,
         train_dataset=train_dataset,
-        dataset_text_field="text",
-        max_seq_length=cfg["max_seq_length"],
-        packing=False,
         args=SFTConfig(
+            dataset_text_field="text",
+            max_length=cfg["max_seq_length"],
+            packing=False,
             per_device_train_batch_size=cfg["per_device_train_batch_size"],
             gradient_accumulation_steps=cfg["gradient_accumulation_steps"],
             warmup_steps=cfg["warmup_steps"],
