@@ -10,6 +10,21 @@ local smoke test. The Kaggle dry-run checklist items remain pending until a
 notebook actually runs on Kaggle. **No full-run submission without first passing
 the 20-step preflight notebook on Kaggle, and without the user's explicit go-ahead.**
 
+## Kaggle datasets created (verified)
+
+- `uxie2000/lorallm-preflight` — private; contains `configs/kaggle_preflight.json`,
+  `configs/kaggle_full.json`, `scripts/qwen35_chat_template.jinja`,
+  `data/final/train.jsonl`, `data/final/eval.jsonl` at the exact expected paths.
+- `uxie2000/lorallm-full` — private; contains `configs/kaggle_full.json`,
+  `scripts/qwen35_chat_template.jinja`, `data/final/train.jsonl`,
+  `data/final/eval.jsonl`.
+
+Both were created with the portable local Kaggle CLI in `.superpowers/kaggle-venv`
+using the stored token; Kaggle auto-extracted the uploaded zip archives into the
+paths above. Notebook staging (not submitted) is in
+`.superpowers/kaggle-upload/kernel-preflight` and `kernel-full` with kernel ids
+`uxie2000/lorallm-kaggle-preflight` and `uxie2000/lorallm-kaggle-full`.
+
 ## Artifacts
 
 - `configs/kaggle_preflight.json` — 20-step config derived byte-for-byte from
