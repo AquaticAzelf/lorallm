@@ -111,6 +111,7 @@ CELLS = [
 
         require(fail_on_any_error is True, 'fail_on_any_error must be true')
         require(PREFLIGHT_STEPS == 20, 'preflight must run exactly 20 steps')
+        require(warmup_steps == 2, 'preflight warmup_steps must be 2, below the 20-step cap')
         require(load_in_4bit is False and load_in_8bit is False, 'QLoRA is forbidden')
         require(dtype_name == 'float16', 'dtype must be float16')
         require(enable_thinking is False, 'non-thinking default required')

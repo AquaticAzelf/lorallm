@@ -9,7 +9,13 @@ quote in a code cell and a deprecated CLI flag). It never contacts Kaggle. It:
 * verifies every workspace-relative path referenced by the notebook exists;
 * checks config parity against ``configs/kaggle_preflight.json``, the pinned full
   run config, and the pinned smoke truncation policy;
+* verifies the byte-pinned Qwen3.5 template SHA-256 locally;
 * checks that all 31 custom keys are actually consumed by the notebook.
+
+The canonical report is written only when validating the default notebook, or
+when ``--report`` is explicitly supplied; throwaway ``--path`` copies never
+clobber it. Parity exceptions are ``name``, ``max_steps`` (20), and
+``warmup_steps`` (2); every other key must equal the pinned full config.
 
 CLI flag allowlist — every entry verified against a primary source on 2026-11-28:
 
@@ -71,6 +77,7 @@ REQUIRED_SOURCE_MARKERS = (
     "RESULT_PATH.write_text",
     "raise RuntimeError",
     "PREFLIGHT_STEPS == 20",
+    "warmup_steps == 2",
     "template_path.read_text",
     "eos_token",
 )
@@ -84,6 +91,8 @@ CONFIG_VAR_NAMES = frozenset({"cfg", "config"})
 PINNED_TRUNCATION_KEYS = (
     "truncation", "truncation_side", "max_seq_length_hard_ceiling_multiplier",
 )
+PARITY_EXCEPTIONS = frozenset({"name", "max_steps", "warmup_steps"})
+PREFLIGHT_WARMUP_STEPS = 2
 
 
 def _load_json(path: Path) -> dict:
@@ -126,15 +135,35 @@ def _config_keys(tree: ast.AST) -> set[str]:
     return keys
 
 
+def template_digest_error(cfg: dict, base: Path = ROOT) -> str | None:
+    """Fail closed on Qwen3.5 template drift, using the assembler's pinned hash."""
+    from scripts.assemble import TEMPLATE_SHA256  # primary source, not re-typed
+
+    rel = cfg.get("chat_template_file")
+    if not isinstance(rel, str) or not rel:
+        return "chat_template_file missing from preflight config"
+    path = base / rel
+    if not path.is_file():
+        return f"pinned chat template missing: {rel}"
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != TEMPLATE_SHA256:
+        return (
+            f"pinned Qwen3.5 chat template SHA-256 drift: {digest} "
+            f"!= {TEMPLATE_SHA256}"
+        )
+    return None
+
+
 def _config_parity(preflight: dict, full: dict, smoke: dict) -> tuple[dict, list[str]]:
-    """Preflight must equal the pinned full config except name and max_steps."""
+    """Preflight must equal the pinned full config except name/steps/warmup."""
     errors: list[str] = []
     expected = dict(full)
     expected["name"] = "kaggle_preflight"
     expected["max_steps"] = 20
+    expected["warmup_steps"] = PREFLIGHT_WARMUP_STEPS
 
     for key in sorted(set(expected) | set(preflight)):
-        if key in ("name", "max_steps"):
+        if key in PARITY_EXCEPTIONS:
             continue
         if expected.get(key) != preflight.get(key):
             errors.append(
@@ -145,6 +174,11 @@ def _config_parity(preflight: dict, full: dict, smoke: dict) -> tuple[dict, list
         errors.append("preflight name must be 'kaggle_preflight'")
     if preflight.get("max_steps") != 20:
         errors.append("preflight max_steps must be 20")
+    if preflight.get("warmup_steps") != PREFLIGHT_WARMUP_STEPS:
+        errors.append(
+            f"preflight warmup_steps must be {PREFLIGHT_WARMUP_STEPS}, "
+            "below the 20-step cap"
+        )
     for key in PINNED_TRUNCATION_KEYS:
         if preflight.get(key) != smoke.get(key):
             errors.append(f"truncation pin drift: {key} differs from smoke config")
@@ -169,8 +203,10 @@ def _config_parity(preflight: dict, full: dict, smoke: dict) -> tuple[dict, list
         "dataset": preflight.get("dataset"),
         "chat_template_file": preflight.get("chat_template_file"),
         "eos_token": preflight.get("eos_token"),
+        "warmup_steps": preflight.get("warmup_steps"),
         "translation_keys": len(listed) if isinstance(listed, list) else None,
         "full_recipe": {
+            "warmup_steps": full.get("warmup_steps"),
             "per_device_train_batch_size": full.get("per_device_train_batch_size"),
             "gradient_accumulation_steps": full.get("gradient_accumulation_steps"),
             "num_gpus": full.get("num_gpus"),
@@ -182,11 +218,13 @@ def _config_parity(preflight: dict, full: dict, smoke: dict) -> tuple[dict, list
     return summary, errors
 
 
-def validate_notebook_source(path: str | Path | None = None) -> dict:
-    """Validate the exact notebook at ``path`` and persist a JSON report.
+def validate_notebook_source(path: str | Path | None = None,
+                             report_path: str | Path | None = None) -> dict:
+    """Validate the exact notebook at ``path`` and return a pass/fail report.
 
-    Returns a report dict whose ``ok`` key is true only when every check passes.
-    The report is always written to ``docs/kaggle_preflight_static_report.json``.
+    The canonical report is written only when the default notebook is validated,
+    or when ``report_path`` is explicitly supplied. Throwaway copies passed via
+    ``path`` never overwrite ``docs/kaggle_preflight_static_report.json``.
     """
     notebook_path = _resolve(path if path is not None else NOTEBOOK_PATH)
     errors: list[str] = []
@@ -197,6 +235,8 @@ def validate_notebook_source(path: str | Path | None = None) -> dict:
     consumed_keys: set[str] = set()
     notebook_sha256 = ""
     config_summary: dict = {}
+    template_digest: str | None = None
+    template_error: str | None = None
 
     if not notebook_path.is_file():
         errors.append(f"notebook missing: {notebook_path}")
@@ -288,6 +328,15 @@ def validate_notebook_source(path: str | Path | None = None) -> dict:
             if isinstance(value, str) and value:
                 referenced_paths.add(value)
 
+        # Local byte-pin check: template drift must fail before a queue is spent.
+        template_error = template_digest_error(preflight)
+        if template_error is not None:
+            errors.append(template_error)
+            template_digest = "MISMATCH"
+        else:
+            from scripts.assemble import TEMPLATE_SHA256
+            template_digest = TEMPLATE_SHA256
+
         try:
             from scripts.kaggle_run import self_check
             if self_check(full) is not True:
@@ -310,6 +359,13 @@ def validate_notebook_source(path: str | Path | None = None) -> dict:
         elif not (ROOT / rel).is_file():
             errors.append(f"referenced local path does not exist: {rel}")
 
+    if report_path is not None:
+        destination = _resolve(report_path)
+    elif notebook_path == _resolve(NOTEBOOK_PATH):
+        destination = REPORT_PATH
+    else:
+        destination = None
+
     report = {
         "ok": not errors,
         "notebook": notebook_path.relative_to(ROOT).as_posix()
@@ -322,14 +378,19 @@ def validate_notebook_source(path: str | Path | None = None) -> dict:
         "referenced_paths": sorted(referenced_paths),
         "consumed_config_keys": sorted(consumed_keys),
         "config": config_summary,
+        "template_sha256": template_digest,
+        "template_sha256_ok": template_error is None,
+        "report_written": destination is not None,
         "errors": errors,
     }
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(
-        json.dumps(report, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+
+    if destination is not None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(
+            json.dumps(report, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
     return report
 
 
@@ -337,18 +398,24 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--path", type=Path, default=NOTEBOOK_PATH,
                         help="notebook to statically validate")
+    parser.add_argument("--report", type=Path, default=None,
+                        help="explicit report destination (default: canonical "
+                             "report only for the default notebook)")
     args = parser.parse_args()
-    report = validate_notebook_source(args.path)
+    report = validate_notebook_source(args.path, report_path=args.report)
+    destination = args.report if args.report is not None else (
+        REPORT_PATH if report["report_written"] else "none (copy validation)"
+    )
     if report["ok"]:
         print(f"STATIC VALIDATION OK: {report['notebook']} "
               f"(sha256={report['notebook_sha256'][:12]}, "
-              f"cells={report['code_cells']}, report={REPORT_PATH})")
+              f"cells={report['code_cells']}, report={destination})")
     else:
         print(f"STATIC VALIDATION FAILED ({len(report['errors'])} errors):",
               file=sys.stderr)
         for error in report["errors"]:
             print("  - " + error, file=sys.stderr)
-        print(f"report: {REPORT_PATH}", file=sys.stderr)
+        print(f"report: {destination}", file=sys.stderr)
         raise SystemExit(1)
 
 

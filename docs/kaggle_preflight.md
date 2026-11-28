@@ -23,9 +23,12 @@ the Kaggle dry-run checklist items are inherently pending until a Kaggle run.
   report to `docs/kaggle_preflight_static_report.json`.
 - `docs/kaggle_preflight.md` — this gate/checklist.
 
-Notebook SHA-256: `66e56ee20b25ebfd90961ff6ccbedccaed10bc0049d5de1b0e83fc8c48cadbe2`
+Notebook SHA-256: `8e40a5bb78fe59babf33f5445bfce2f38fe3788f87a82f90abc0751af1fffabd`
 (from the most recent static validation report; re-run the validator after any
-edit and record the new hash).
+edit and record the new hash). Full config keeps `warmup_steps=50`; the preflight
+uses the explicit parity exception `warmup_steps=2` so warmup fits inside the
+20-step dry run. The validator also checks the pinned Qwen3.5 template SHA-256
+locally (`273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80`).
 
 ## What the notebook does
 
@@ -69,8 +72,13 @@ broken quote fails locally rather than after a long Kaggle queue. It also:
   data_copy, template, model, train, result — data copying must precede training.
 - verifies referenced workspace paths exist (`configs/...`, `data/...`,
   `scripts/...`) including config-pinned dataset/template paths.
-- verifies config parity with `kaggle_full.json` (only `name` and `max_steps`
-  differ), the smoke truncation pins, and actual consumption of all 31 keys.
+- verifies config parity with `kaggle_full.json` (only `name`, `max_steps`, and
+  `warmup_steps` differ; warmup is pinned to 2), the smoke truncation pins, the
+  byte-pinned template hash, and actual consumption of all 31 keys.
+- writes the canonical report only for the default notebook or when `--report`
+  is given; validating a throwaway `--path` copy cannot clobber it.
+- is regression-tested: parametrized tests inject a broken quote and a
+  deprecated CLI flag into copied notebooks and assert both are rejected.
 
 Negative checks (local, 2026-11-28):
 
@@ -80,8 +88,10 @@ deprecated_flag ok= False | deprecated CLI flag in notebook source: --use-deprec
 restored ok= True errors= 0
 ```
 
-The real notebook was re-validated after those tests, leaving the committed
-report at `ok: true`.
+Those two defects are now covered by parametrized tests in `tests/test_dataset.py`
+(`test_preflight_static_validation_rejects_queue_loss_defects`), and template
+drift by `test_preflight_validator_checks_template_digest`. The real notebook was
+re-validated afterwards, leaving the committed report at `ok: true`.
 
 ## Local gates (Step 4, run in order from workspace root)
 

@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -1236,7 +1238,84 @@ def test_preflight_config_and_static_validation():
     assert cfg["load_in_4bit"] is False
     assert cfg["fail_on_any_error"] is True
     assert cfg["dataset"] == "data/final/train.jsonl"
+    assert cfg["warmup_steps"] == 2  # explicit preflight parity exception
     assert Path("notebooks/kaggle_preflight.ipynb").exists()
     from scripts.validate_notebook import validate_notebook_source
     report = validate_notebook_source("notebooks/kaggle_preflight.ipynb")
     assert report["ok"] is True
+
+
+def _cell_lines(cell):
+    source = cell.get("source", "")
+    if isinstance(source, list):
+        return source
+    return source.splitlines(keepends=True)
+
+
+def _inject_broken_quote(cells):
+    """Reproduce the queue-losing syntax error in the config cell."""
+    for cell in cells:
+        if cell.get("cell_type") != "code":
+            continue
+        source = "".join(_cell_lines(cell))
+        if "cfg = json.loads(" not in source:
+            continue
+        lines = _cell_lines(cell)
+        for index, line in enumerate(lines):
+            if "cfg = json.loads(" in line:
+                lines[index] = "cfg = json.loads(cfg_path.read_text(encoding='utf-8')\n"
+                cell["source"] = lines
+                return
+    raise AssertionError("config cell not found")
+
+
+def _inject_deprecated_flag(cells):
+    """Reproduce the queue-losing deprecated CLI flag in the install cell."""
+    for cell in cells:
+        if cell.get("cell_type") != "code":
+            continue
+        source = "".join(_cell_lines(cell))
+        if "--no-cache-dir" not in source:
+            continue
+        lines = _cell_lines(cell)
+        for index, line in enumerate(lines):
+            if "--no-cache-dir" in line:
+                lines.insert(index + 1, "            '--use-deprecated', 'legacy-resolver',\n")
+                cell["source"] = lines
+                return
+    raise AssertionError("environment cell not found")
+
+
+@pytest.mark.parametrize("mutator, expected_error", [
+    (_inject_broken_quote, "fails ast.parse"),
+    (_inject_deprecated_flag, "deprecated CLI flag in notebook source: --use-deprecated"),
+])
+def test_preflight_static_validation_rejects_queue_loss_defects(
+        tmp_path, mutator, expected_error):
+    """Both historical 16-hour queue losses must be caught locally, by a test."""
+    from scripts.validate_notebook import REPORT_PATH, validate_notebook_source
+
+    source = ROOT / "notebooks" / "kaggle_preflight.ipynb"
+    document = json.loads(source.read_text(encoding="utf-8"))
+    mutator(document["cells"])
+    copy = tmp_path / "defective_copy.ipynb"
+    copy.write_text(json.dumps(document), encoding="utf-8")
+
+    report_bytes = REPORT_PATH.read_bytes()
+    report = validate_notebook_source(copy)
+    assert report["ok"] is False
+    assert any(expected_error in error for error in report["errors"]), report["errors"]
+    # Throwaway copies must never clobber the committed canonical report.
+    assert REPORT_PATH.read_bytes() == report_bytes
+
+
+def test_preflight_validator_checks_template_digest(tmp_path):
+    """Template drift must fail locally, before a Kaggle queue is spent."""
+    from scripts.validate_notebook import template_digest_error
+
+    cfg = json.loads((ROOT / "configs" / "kaggle_preflight.json").read_text(encoding="utf-8"))
+    target = tmp_path / cfg["chat_template_file"]
+    target.parent.mkdir(parents=True)
+    target.write_text("drifted template", encoding="utf-8")
+    error = template_digest_error(cfg, base=tmp_path)
+    assert "SHA-256 drift" in error

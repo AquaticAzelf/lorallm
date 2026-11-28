@@ -26,11 +26,13 @@
       "gradient_accumulation_steps": 8,
       "max_steps": 2073,
       "num_gpus": 1,
-      "per_device_train_batch_size": 2
+      "per_device_train_batch_size": 2,
+      "warmup_steps": 50
     },
     "max_steps": 20,
     "name": "kaggle_preflight",
-    "translation_keys": 31
+    "translation_keys": 31,
+    "warmup_steps": 2
   },
   "consumed_config_keys": [
     "chat_template_file",
@@ -83,12 +85,15 @@
     "-m"
   ],
   "notebook": "notebooks/kaggle_preflight.ipynb",
-  "notebook_sha256": "66e56ee20b25ebfd90961ff6ccbedccaed10bc0049d5de1b0e83fc8c48cadbe2",
+  "notebook_sha256": "8e40a5bb78fe59babf33f5445bfce2f38fe3788f87a82f90abc0751af1fffabd",
   "ok": true,
   "referenced_paths": [
     "configs/kaggle_preflight.json",
     "data/final/eval.jsonl",
     "data/final/train.jsonl",
     "scripts/qwen35_chat_template.jinja"
-  ]
+  ],
+  "report_written": true,
+  "template_sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80",
+  "template_sha256_ok": true
 }
