@@ -7,6 +7,35 @@ This records decisions and plans; it is not evidence that implementation is comp
 
 ---
 
+## 0. Current state — compaction checkpoint
+
+- **Repo:** private GitHub `AquaticAzelf/kokomi-ai-companion`, branch `master`,
+  fully pushed. All project code, configs, notebooks, docs and tests are tracked.
+- **Dataset:** `data/final/train.jsonl` (11,050) and `data/final/eval.jsonl` (100),
+  exact Qwen3.5 Jinja non-thinking template. 9,000 general-curated + 2,150 original
+  persona/tool rows. Azelf is **he/him/his**; Kokomi is **she/her**.
+- **Local env (no global installs):** `.superpowers/train-venv` = uv-managed Python
+  3.12 with CUDA torch 2.11.0+cu128, Unsloth, Transformers v5, TRL 1.15;
+  `.superpowers/venv` = test/validation venv; `.superpowers/kaggle-venv` = portable
+  Kaggle CLI. Kaggle token is in `.kaggle/access_token` (gitignored).
+- **All local gates green:** 80/80 tests, 9/9 validation checks, Kaggle
+  self-check OK, both notebooks byte-identical to builders, static validation OK.
+  Gate 4 (200-step local smoke) passed on RTX 3050 using **BF16 / 1024 tokens**
+  (FP16 forced float32; no Windows `causal-conv1d` wheel). Kaggle configs stay at
+  2048 tokens.
+- **Kaggle datasets (private, recreated after the he/him data change):**
+  `uxie2000/lorallm-preflight` and `uxie2000/lorallm-full`, with the exact file
+  layout documented in `docs/kaggle_preflight.md`.
+- **Kaggle kernel:** `uxie2000/lorallm-20-step-kaggle-preflight` is **QUEUED**
+  (re-submitted after the earlier queued kernel was deleted). The 2,073-step full
+  notebook is **NOT submitted** and must wait for the preflight result.
+- **Next:** check preflight status → download result JSON → verify every checklist
+  item → only then push the full notebook → evaluate checkpoints → merge adapter
+  into FP16 master → quantize Q4 → benchmark → deploy in the Rust host.
+- **Rust harness:** design discussion just started; nothing approved or built yet.
+
+---
+
 ## 1. Purpose
 
 Build a **local personal AI assistant/companion** for Windows 11 with a consistent
