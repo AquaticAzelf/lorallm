@@ -1,2 +1,5 @@
 # The pinned Qwen3.5 chat template is byte-hashed; never convert its newlines.
 *.jinja text eol=lf
+# Submitted notebooks are byte-hashed and builder --check is byte-exact:
+# keep LF on checkout so a fresh clone still matches the builder output.
+*.ipynb text eol=lf

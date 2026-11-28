@@ -1,7 +1,12 @@
 """Dataset assertions for the Qwen3.5-2B companion fine-tune."""
 
+import hashlib
 import json
+import math
 import re
+import subprocess
+import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -1319,3 +1324,159 @@ def test_preflight_validator_checks_template_digest(tmp_path):
     target.write_text("drifted template", encoding="utf-8")
     error = template_digest_error(cfg, base=tmp_path)
     assert "SHA-256 drift" in error
+
+
+# --- Final whole-branch review fix wave ---------------------------------------
+
+
+def test_preflight_notebook_matches_builder_and_report_hash():
+    """The submitted notebook must be byte-identical to the deterministic builder."""
+    from scripts.build_preflight_notebook import build_notebook
+    from scripts.validate_notebook import REPORT_PATH, validate_notebook_source
+
+    notebook = ROOT / "notebooks" / "kaggle_preflight.ipynb"
+    expected = (json.dumps(build_notebook(), indent=1, ensure_ascii=False) + "\n").encode()
+    assert notebook.read_bytes() == expected
+
+    command = [sys.executable, str(ROOT / "scripts" / "build_preflight_notebook.py"),
+               "--check"]
+    proc = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+    assert "NOTEBOOK IN SYNC" in proc.stdout
+
+    digest = hashlib.sha256(notebook.read_bytes()).hexdigest()
+    report = validate_notebook_source(notebook)
+    assert report["ok"] is True, report["errors"]
+    assert report["notebook_sha256"] == digest
+    on_disk = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    assert on_disk["notebook_sha256"] == digest
+
+
+def test_full_notebook_matches_builder_and_report_hash():
+    """The only submittable full-run artifact must be deterministic and validated."""
+    from scripts.build_full_notebook import build_notebook
+    from scripts.validate_notebook import FULL_REPORT_PATH, validate_notebook_source
+
+    notebook = ROOT / "notebooks" / "kaggle_full.ipynb"
+    assert notebook.is_file()
+    expected = (json.dumps(build_notebook(), indent=1, ensure_ascii=False) + "\n").encode()
+    assert notebook.read_bytes() == expected
+
+    command = [sys.executable, str(ROOT / "scripts" / "build_full_notebook.py"), "--check"]
+    proc = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr
+
+    digest = hashlib.sha256(notebook.read_bytes()).hexdigest()
+    report = validate_notebook_source(notebook, profile="full")
+    assert report["ok"] is True, report["errors"]
+    assert report["profile"] == "full"
+    assert report["notebook_sha256"] == digest
+    on_disk = json.loads(FULL_REPORT_PATH.read_text(encoding="utf-8"))
+    assert on_disk["ok"] is True
+    assert on_disk["notebook_sha256"] == digest
+    assert on_disk["config"]["max_steps"] == 2073
+    assert on_disk["config"]["warmup_steps"] == 50
+
+
+def test_preflight_loss_and_oom_checks_are_honest():
+    """Two-point losses are tolerated; no_oom reflects actual execution."""
+    import ast
+
+    from scripts.build_preflight_notebook import CELLS
+
+    sources = [textwrap.dedent(text).strip("\n") for _, text in CELLS]
+    train = next(source for source in sources if "def loss_is_decreasing" in source)
+    result = next(source for source in sources if "'no_oom'" in source)
+
+    tree = ast.parse(train)
+    function = next(
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "loss_is_decreasing"
+    )
+    module = ast.Module(body=[function], type_ignores=[])
+    ast.fix_missing_locations(module)
+    namespace = {"math": math}
+    exec(compile(module, "<loss_is_decreasing>", "exec"), namespace)
+    decreasing = namespace["loss_is_decreasing"]
+
+    assert decreasing([1.0, 0.5]) is True
+    # Only two log points: a nearly flat pair is tolerated, a real rise is not.
+    assert decreasing([1.0, 1.005]) is True
+    assert decreasing([1.0, 1.05]) is False
+    # Longer windows use a strict first-to-last decrease.
+    assert decreasing([0.5, 0.4, 0.3]) is True
+    assert decreasing([0.5, 0.4, 0.5]) is False
+    assert decreasing([1.0]) is False
+    assert decreasing([float("nan"), 0.5]) is False
+
+    assert "oom_seen = False" in train
+    assert "require(not oom_seen," in train
+    assert "'no_oom': not oom_seen" in result
+    assert "'no_oom': True" not in result
+    assert "'loss_decreasing': loss_is_decreasing(losses)" in result
+
+
+def test_tulu_source_labels_are_canonicalizable():
+    """Every label a wider Tulu 3 re-fetch can emit must survive curation."""
+    from scripts.curate_general import (
+        RAW_TO_CATEGORY, REQUIRED_CATEGORIES, canonical_category,
+    )
+    from scripts.fetch_open_data import CATEGORY_BY_TULU_SOURCE
+
+    emitted = set(CATEGORY_BY_TULU_SOURCE.values())
+    assert {"Instruction following", "Multilingual"} <= emitted
+    for label in sorted(emitted):
+        assert canonical_category(label) in REQUIRED_CATEGORIES
+    assert set(RAW_TO_CATEGORY.values()) <= set(REQUIRED_CATEGORIES)
+
+
+def test_kaggle_input_layout_check_mirrors_notebook_input_root():
+    """The documented Kaggle INPUT_ROOT layout must be checkable locally."""
+    import scripts.check_input_layout as layout
+    from scripts.validate_notebook import validate_notebook_source
+
+    docs = ((ROOT / "docs" / "kaggle_preflight.md").read_text(encoding="utf-8")
+            + (ROOT / "docs" / "run_order.md").read_text(encoding="utf-8"))
+    for profile in ("preflight", "full"):
+        result = layout.check_layout(profile)
+        assert result["ok"] is True, result["missing"]
+        assert result["kaggle_input_root"] == layout.INPUT_ROOTS[profile]
+        assert result["kaggle_input_root"] in docs
+        bad = layout.check_layout(profile, input_root=ROOT / "configs")
+        assert bad["ok"] is False
+        assert "data/final/train.jsonl" in bad["missing"]
+    report = validate_notebook_source()
+    assert report["input_layout"]["ok"] is True
+
+
+def test_smoke_runner_fails_closed_without_torch(monkeypatch, capsys, tmp_path):
+    """Gate 4 must fail honestly when torch/unsloth are absent."""
+    import scripts.run_smoke_local as runner
+
+    monkeypatch.setattr(
+        runner, "dependency_status", lambda: {"torch": False, "unsloth": False}
+    )
+    result_path = tmp_path / "result.json"
+    with pytest.raises(SystemExit) as exc:
+        runner.main(["--result", str(result_path)])
+
+    assert exc.value.code == runner.BLOCKED_EXIT
+    output = capsys.readouterr().out
+    assert "SMOKE BLOCKED" in output
+    assert "torch" in output and "unsloth" in output
+    assert "GATE 4 REMAINS CLOSED" in output
+    assert "No Kaggle submission is permitted" in output
+    assert not result_path.exists()
+
+
+def test_operator_gate_names_only_full_notebook_and_builder_checks():
+    """Submission gate must name the validated full notebook, not the JSON config."""
+    gate = (ROOT / "docs" / "kaggle_preflight.md").read_text(encoding="utf-8")
+    runbook = (ROOT / "docs" / "run_order.md").read_text(encoding="utf-8")
+    for text in (gate, runbook):
+        assert "notebooks/kaggle_full.ipynb" in text
+        assert "only submittable full-run artifact" in text.lower()
+        assert "python scripts/build_preflight_notebook.py --check" in text
+        assert "python scripts/build_full_notebook.py --check" in text
+        assert "scripts/run_smoke_local.py" in text
+

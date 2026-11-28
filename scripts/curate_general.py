@@ -82,6 +82,11 @@ RAW_TO_CATEGORY = {
     "planning": "reasoning",
     "Brainstorming": "reasoning",
     "brainstorming": "reasoning",
+    # Labels emitted by fetch_open_data.CATEGORY_BY_TULU_SOURCE. A wider
+    # re-fetch of Tulu 3 reaches these subsets, so canonical_category() must
+    # accept them or curation would crash on otherwise valid rows.
+    "Instruction following": "instruction_following",
+    "Multilingual": "instruction_following",
 }
 
 # Quality only orders relaxed-threshold candidates. Unknown quality (and the

@@ -7,15 +7,24 @@ quote in a code cell and a deprecated CLI flag). It never contacts Kaggle. It:
 * rejects any CLI flag outside a small allowlist of primary-source-verified flags;
 * verifies cell ordering (config/setup and data-copy cells before training);
 * verifies every workspace-relative path referenced by the notebook exists;
-* checks config parity against ``configs/kaggle_preflight.json``, the pinned full
-  run config, and the pinned smoke truncation policy;
+* checks config parity against the pinned preflight/full config, the pinned full
+  run recipe, and the pinned smoke truncation policy;
 * verifies the byte-pinned Qwen3.5 template SHA-256 locally;
-* checks that all 31 custom keys are actually consumed by the notebook.
+* checks that all 31 custom keys are actually consumed by the notebook;
+* checks the local mirror of the notebook's Kaggle ``INPUT_ROOT`` layout.
 
-The canonical report is written only when validating the default notebook, or
-when ``--report`` is explicitly supplied; throwaway ``--path`` copies never
-clobber it. Parity exceptions are ``name``, ``max_steps`` (20), and
-``warmup_steps`` (2); every other key must equal the pinned full config.
+Two profiles are supported:
+
+* ``preflight``: ``notebooks/kaggle_preflight.ipynb`` vs
+  ``configs/kaggle_preflight.json`` (20 steps, warmup 2);
+* ``full``: ``notebooks/kaggle_full.ipynb`` vs ``configs/kaggle_full.json``
+  (2073 steps, warmup 50). This is the only submittable full-run artifact.
+
+The canonical report is written only when validating the default notebook for a
+profile, or when ``--report`` is explicitly supplied; throwaway ``--path``
+copies never clobber it. Parity exceptions for the preflight profile are
+``name``, ``max_steps`` (20), and ``warmup_steps`` (2); every other key must
+equal the pinned full config.
 
 CLI flag allowlist — every entry verified against a primary source on 2026-11-28:
 
@@ -41,11 +50,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:  # allow ``python scripts/validate_notebook.py``
     sys.path.insert(0, str(ROOT))
+
+from scripts.check_input_layout import check_layout  # noqa: E402
+
 PREFLIGHT_CONFIG_PATH = ROOT / "configs" / "kaggle_preflight.json"
 FULL_CONFIG_PATH = ROOT / "configs" / "kaggle_full.json"
 SMOKE_CONFIG_PATH = ROOT / "configs" / "smoke_local.json"
 NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_preflight.ipynb"
+FULL_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full.ipynb"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
+FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
 ALLOWED_CLI_FLAGS = frozenset({
     "-m",
@@ -62,7 +76,7 @@ EXPECTED_CELL_KINDS = (
 )
 
 # Substrings the submitted source must contain for the operator checklist.
-REQUIRED_SOURCE_MARKERS = (
+BASE_SOURCE_MARKERS = (
     "torch.cuda.get_device_name(0)",
     "torch.cuda.is_bf16_supported()",
     "FastLanguageModel.from_pretrained",
@@ -76,11 +90,36 @@ REQUIRED_SOURCE_MARKERS = (
     "model.save_pretrained",
     "RESULT_PATH.write_text",
     "raise RuntimeError",
-    "PREFLIGHT_STEPS == 20",
-    "warmup_steps == 2",
     "template_path.read_text",
     "eos_token",
+    "loss_is_decreasing",
+    "oom_seen",
+    "not oom_seen",
 )
+
+PROFILES = {
+    "preflight": {
+        "config": PREFLIGHT_CONFIG_PATH,
+        "notebook": NOTEBOOK_PATH,
+        "report": REPORT_PATH,
+        "name": "kaggle_preflight",
+        "max_steps": 20,
+        "warmup_steps": 2,
+        "markers": ("PREFLIGHT_STEPS == 20", "warmup_steps == 2"),
+    },
+    "full": {
+        "config": FULL_CONFIG_PATH,
+        "notebook": FULL_NOTEBOOK_PATH,
+        "report": FULL_REPORT_PATH,
+        "name": "kaggle_full",
+        "max_steps": 2073,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 2073", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+        ),
+    },
+}
 
 FLAG_RE = re.compile(r"(?<![\w/])(--[A-Za-z][A-Za-z0-9-]*|-[A-Za-z])(?![A-Za-z0-9])")
 PATH_RE = re.compile(
@@ -93,6 +132,28 @@ PINNED_TRUNCATION_KEYS = (
 )
 PARITY_EXCEPTIONS = frozenset({"name", "max_steps", "warmup_steps"})
 PREFLIGHT_WARMUP_STEPS = 2
+FULL_WARMUP_STEPS = 50
+
+# Full-run recipe pins checked in addition to scripts/kaggle_run.self_check().
+FULL_RECIPE_PINS = {
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "num_gpus": 1,
+    "epochs": 3,
+    "effective_batch_size": 16,
+    "save_steps": 50,
+    "eval_steps": 50,
+    "save_total_limit": 5,
+    "eval_strategy": "steps",
+    "checkpoint_selection_metric": "eval_loss",
+    "checkpoint_selection_mode": "min",
+    "metric_for_best_model": "eval_loss",
+    "greater_is_better": False,
+    "load_best_model_at_end": True,
+    "ranked_checkpoint_evaluation": True,
+    "dtype": "float16",
+    "trainer": "unsloth",
+}
 
 
 def _load_json(path: Path) -> dict:
@@ -154,56 +215,70 @@ def template_digest_error(cfg: dict, base: Path = ROOT) -> str | None:
     return None
 
 
-def _config_parity(preflight: dict, full: dict, smoke: dict) -> tuple[dict, list[str]]:
-    """Preflight must equal the pinned full config except name/steps/warmup."""
+def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[dict, list[str]]:
+    """Check the profile's config against the pinned full recipe; return summary."""
+    profile_cfg = PROFILES[profile]
     errors: list[str] = []
-    expected = dict(full)
-    expected["name"] = "kaggle_preflight"
-    expected["max_steps"] = 20
-    expected["warmup_steps"] = PREFLIGHT_WARMUP_STEPS
 
-    for key in sorted(set(expected) | set(preflight)):
-        if key in PARITY_EXCEPTIONS:
-            continue
-        if expected.get(key) != preflight.get(key):
-            errors.append(
-                f"config parity drift: {key}={preflight.get(key)!r} "
-                f"!= {expected.get(key)!r}"
-            )
-    if preflight.get("name") != "kaggle_preflight":
-        errors.append("preflight name must be 'kaggle_preflight'")
-    if preflight.get("max_steps") != 20:
-        errors.append("preflight max_steps must be 20")
-    if preflight.get("warmup_steps") != PREFLIGHT_WARMUP_STEPS:
+    if profile == "preflight":
+        # Preflight must equal the pinned full config except name/steps/warmup.
+        expected = dict(full)
+        expected["name"] = "kaggle_preflight"
+        expected["max_steps"] = 20
+        expected["warmup_steps"] = PREFLIGHT_WARMUP_STEPS
+        for key in sorted(set(expected) | set(cfg)):
+            if key in PARITY_EXCEPTIONS:
+                continue
+            if expected.get(key) != cfg.get(key):
+                errors.append(
+                    f"config parity drift: {key}={cfg.get(key)!r} "
+                    f"!= {expected.get(key)!r}"
+                )
+    else:
+        # Full profile: the config IS the canonical spec, so check the recipe
+        # pins directly (not against itself).
+        for key, value in sorted(FULL_RECIPE_PINS.items()):
+            if cfg.get(key) != value:
+                errors.append(
+                    f"full-run recipe drift: {key}={cfg.get(key)!r} != {value!r}"
+                )
+
+    if cfg.get("name") != profile_cfg["name"]:
+        errors.append(f"{profile} name must be {profile_cfg['name']!r}")
+    if cfg.get("max_steps") != profile_cfg["max_steps"]:
+        errors.append(f"{profile} max_steps must be {profile_cfg['max_steps']}")
+    if cfg.get("warmup_steps") != profile_cfg["warmup_steps"]:
         errors.append(
-            f"preflight warmup_steps must be {PREFLIGHT_WARMUP_STEPS}, "
-            "below the 20-step cap"
+            f"{profile} warmup_steps must be {profile_cfg['warmup_steps']}"
         )
     for key in PINNED_TRUNCATION_KEYS:
-        if preflight.get(key) != smoke.get(key):
+        if cfg.get(key) != smoke.get(key):
             errors.append(f"truncation pin drift: {key} differs from smoke config")
-    if preflight.get("load_in_4bit") is not False:
-        errors.append("QLoRA is forbidden: load_in_4bit must be false")
-    if preflight.get("fail_on_any_error") is not True:
+    if cfg.get("load_in_4bit") is not False or cfg.get("load_in_8bit") is not False:
+        errors.append("QLoRA is forbidden: load_in_4bit/load_in_8bit must be false")
+    if cfg.get("fail_on_any_error") is not True:
         errors.append("fail_on_any_error must be true")
-    if preflight.get("dataset") != "data/final/train.jsonl":
-        errors.append("preflight dataset must be data/final/train.jsonl")
+    if cfg.get("dataset") != "data/final/train.jsonl":
+        errors.append("dataset must be data/final/train.jsonl")
+    if (cfg.get("eval_dataset") != "data/final/eval.jsonl"
+            or cfg.get("eval_dataset") == cfg.get("dataset")):
+        errors.append("held-out eval must stay separate from train")
 
-    listed = preflight.get("required_translation_keys")
+    listed = cfg.get("required_translation_keys")
     if not isinstance(listed, list) or len(listed) != 31 or len(set(listed)) != 31:
         errors.append("required_translation_keys must list 31 unique custom keys")
     if set(listed or ()) != set(full.get("required_translation_keys") or ()):
         errors.append("required_translation_keys must match kaggle_full.json exactly")
-    if set(listed or ()) - set(preflight):
+    if set(listed or ()) - set(cfg):
         errors.append("required_translation_keys references keys absent from config")
 
     summary = {
-        "max_steps": preflight.get("max_steps"),
-        "name": preflight.get("name"),
-        "dataset": preflight.get("dataset"),
-        "chat_template_file": preflight.get("chat_template_file"),
-        "eos_token": preflight.get("eos_token"),
-        "warmup_steps": preflight.get("warmup_steps"),
+        "max_steps": cfg.get("max_steps"),
+        "name": cfg.get("name"),
+        "dataset": cfg.get("dataset"),
+        "chat_template_file": cfg.get("chat_template_file"),
+        "eos_token": cfg.get("eos_token"),
+        "warmup_steps": cfg.get("warmup_steps"),
         "translation_keys": len(listed) if isinstance(listed, list) else None,
         "full_recipe": {
             "warmup_steps": full.get("warmup_steps"),
@@ -219,14 +294,18 @@ def _config_parity(preflight: dict, full: dict, smoke: dict) -> tuple[dict, list
 
 
 def validate_notebook_source(path: str | Path | None = None,
-                             report_path: str | Path | None = None) -> dict:
+                             report_path: str | Path | None = None,
+                             profile: str = "preflight") -> dict:
     """Validate the exact notebook at ``path`` and return a pass/fail report.
 
-    The canonical report is written only when the default notebook is validated,
-    or when ``report_path`` is explicitly supplied. Throwaway copies passed via
-    ``path`` never overwrite ``docs/kaggle_preflight_static_report.json``.
+    The canonical report is written only when validating the default notebook
+    for ``profile``, or when ``report_path`` is explicitly supplied. Throwaway
+    copies passed via ``path`` never overwrite the canonical report.
     """
-    notebook_path = _resolve(path if path is not None else NOTEBOOK_PATH)
+    if profile not in PROFILES:
+        raise ValueError(f"unknown validation profile: {profile!r}")
+    profile_cfg = PROFILES[profile]
+    notebook_path = _resolve(path if path is not None else profile_cfg["notebook"])
     errors: list[str] = []
     code_cells = 0
     cell_kinds: dict[str, int] = {}
@@ -309,27 +388,28 @@ def validate_notebook_source(path: str | Path | None = None,
                 if cell_kinds["data_copy"] >= cell_kinds["train"]:
                     errors.append("data-copy cells must precede training cells")
 
-            for marker in REQUIRED_SOURCE_MARKERS:
+            markers = tuple(BASE_SOURCE_MARKERS) + tuple(profile_cfg["markers"])
+            for marker in markers:
                 if marker not in source:
                     errors.append(f"required source marker missing: {marker!r}")
 
     # Config parity is checked even when the notebook itself is broken, so the
     # report always says something useful about the submitted artifacts.
     try:
-        preflight = _load_json(PREFLIGHT_CONFIG_PATH)
+        cfg = _load_json(profile_cfg["config"])
         full = _load_json(FULL_CONFIG_PATH)
         smoke = _load_json(SMOKE_CONFIG_PATH)
-        config_summary, parity_errors = _config_parity(preflight, full, smoke)
+        config_summary, parity_errors = _config_parity(cfg, full, smoke, profile)
         errors.extend(parity_errors)
 
         # Paths pinned by config values are local references too.
         for key in ("dataset", "eval_dataset", "chat_template_file"):
-            value = preflight.get(key)
+            value = cfg.get(key)
             if isinstance(value, str) and value:
                 referenced_paths.add(value)
 
         # Local byte-pin check: template drift must fail before a queue is spent.
-        template_error = template_digest_error(preflight)
+        template_error = template_digest_error(cfg)
         if template_error is not None:
             errors.append(template_error)
             template_digest = "MISMATCH"
@@ -359,15 +439,22 @@ def validate_notebook_source(path: str | Path | None = None,
         elif not (ROOT / rel).is_file():
             errors.append(f"referenced local path does not exist: {rel}")
 
+    # Local mirror of the notebook INPUT_ROOT: a missing attached input must be
+    # caught here, not after a Kaggle queue.
+    layout = check_layout(profile)
+    if not layout["ok"]:
+        errors.append("local input layout missing: " + ", ".join(layout["missing"]))
+
     if report_path is not None:
         destination = _resolve(report_path)
-    elif notebook_path == _resolve(NOTEBOOK_PATH):
-        destination = REPORT_PATH
+    elif notebook_path == _resolve(profile_cfg["notebook"]):
+        destination = profile_cfg["report"]
     else:
         destination = None
 
     report = {
         "ok": not errors,
+        "profile": profile,
         "notebook": notebook_path.relative_to(ROOT).as_posix()
         if notebook_path.is_relative_to(ROOT) else str(notebook_path),
         "notebook_sha256": notebook_sha256,
@@ -380,6 +467,7 @@ def validate_notebook_source(path: str | Path | None = None,
         "config": config_summary,
         "template_sha256": template_digest,
         "template_sha256_ok": template_error is None,
+        "input_layout": layout,
         "report_written": destination is not None,
         "errors": errors,
     }
@@ -396,23 +484,29 @@ def validate_notebook_source(path: str | Path | None = None,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--path", type=Path, default=NOTEBOOK_PATH,
-                        help="notebook to statically validate")
+    parser.add_argument("--profile", choices=sorted(PROFILES), default="preflight",
+                        help="which notebook and config to validate")
+    parser.add_argument("--path", type=Path, default=None,
+                        help="notebook to statically validate "
+                             "(default: profile's notebook)")
     parser.add_argument("--report", type=Path, default=None,
                         help="explicit report destination (default: canonical "
-                             "report only for the default notebook)")
+                             "report only for the profile's default notebook)")
     args = parser.parse_args()
-    report = validate_notebook_source(args.path, report_path=args.report)
+    profile_cfg = PROFILES[args.profile]
+    path = args.path if args.path is not None else profile_cfg["notebook"]
+    report = validate_notebook_source(path, report_path=args.report,
+                                      profile=args.profile)
     destination = args.report if args.report is not None else (
-        REPORT_PATH if report["report_written"] else "none (copy validation)"
+        profile_cfg["report"] if report["report_written"] else "none (copy validation)"
     )
     if report["ok"]:
-        print(f"STATIC VALIDATION OK: {report['notebook']} "
+        print(f"STATIC VALIDATION OK [{args.profile}]: {report['notebook']} "
               f"(sha256={report['notebook_sha256'][:12]}, "
               f"cells={report['code_cells']}, report={destination})")
     else:
-        print(f"STATIC VALIDATION FAILED ({len(report['errors'])} errors):",
-              file=sys.stderr)
+        print(f"STATIC VALIDATION FAILED [{args.profile}] "
+              f"({len(report['errors'])} errors):", file=sys.stderr)
         for error in report["errors"]:
             print("  - " + error, file=sys.stderr)
         print(f"report: {destination}", file=sys.stderr)

@@ -7,6 +7,13 @@ its keys into trainer arguments. Regenerate it any time with
 `python scripts/kaggle_run.py`, and verify it with
 `python scripts/kaggle_run.py --check-only` (exits non-zero on any drift).
 
+**`notebooks/kaggle_full.ipynb` is the only submittable full-run artifact.**
+Kaggle queues notebooks, not JSON configs. It is generated deterministically by
+`python scripts/build_full_notebook.py` (verify with `--check`) and statically
+validated by `python scripts/validate_notebook.py --profile full`.
+**Submission stays forbidden until that notebook exists, is byte-identical to
+its builder, and validates green.** No Kaggle submission has been made.
+
 ## Step-count computation (why `max_steps` is 2073)
 
 - Train rows: **11,050** (`data/final/train.jsonl`; 100 eval rows held out).
@@ -18,9 +25,13 @@ its keys into trainer arguments. Regenerate it any time with
 ## 1. Local smoke test (RTX 3050)
 
 Run `python scripts/smoke_test_config.py` to (re)write `configs/smoke_local.json`,
-then run 200 steps locally with that config. Requirement: loss is finite and
-decreasing, no OOM, the Qwen3.5 template parses, EOS is present, and an adapter
-is saved. Do not proceed on a failed smoke test.
+then execute `python scripts/run_smoke_local.py` to run 200 steps locally from
+that config. Requirement: loss is finite and decreasing, no OOM, the Qwen3.5
+template parses, EOS is present, and an adapter is saved. The runner fails
+closed (exit 2, no result file) when `torch` or `unsloth` is absent, printing
+`SMOKE BLOCKED` / `GATE 4 REMAINS CLOSED. No Kaggle submission is permitted.`
+It is currently blocked in this environment. Do not proceed on a failed or
+blocked smoke test.
 
 Truncation policy is pinned and inherited unchanged by the full run:
 `truncation=true`, `truncation_side="left"` (keep the assistant answer at the
@@ -41,12 +52,45 @@ to every record.
 
 ## 2. Kaggle full run
 
-Before submitting, run the Task 8 preflight notebook if it is available — a
-20-step dry run on Kaggle's own GPU is mandatory insurance against losing a
-full queue slot. Only then submit `configs/kaggle_full.json`: 2073 steps, LR
-2e-5, rank-16 LoRA, checkpoint + evaluate every 50 steps, best checkpoint kept
-(`save_total_limit=5`, `load_best_model_at_end=true`). Do not start a second
-phase or change the LR.
+Before submitting, run the Task 8 preflight notebook
+(`notebooks/kaggle_preflight.ipynb`) — a 20-step dry run on Kaggle's own GPU is
+mandatory insurance against losing a full queue slot. Only then submit the
+validated `notebooks/kaggle_full.ipynb` (never the JSON config alone): 2073
+steps, LR 2e-5, rank-16 LoRA, checkpoint + evaluate every 50 steps, best
+checkpoint kept (`save_total_limit=5`, `load_best_model_at_end=true`). Do not
+start a second phase or change the LR.
+
+### Kaggle input dataset slugs and layout
+
+The notebooks read inputs relative to these exact Kaggle input dataset roots
+(overridable with `LORALLM_KAGGLE_INPUT`):
+
+- Preflight: `/kaggle/input/lorallm-preflight` — `configs/kaggle_preflight.json`,
+  `configs/kaggle_full.json`, `scripts/qwen35_chat_template.jinja`,
+  `data/final/train.jsonl`, `data/final/eval.jsonl` (attached but never trained on).
+- Full run: `/kaggle/input/lorallm-full` — `configs/kaggle_full.json`,
+  `scripts/qwen35_chat_template.jinja`, `data/final/train.jsonl` (all 11050 rows),
+  `data/final/eval.jsonl` (all 100 held-out rows, evaluated only).
+
+Check the local mirror before queueing with
+`python scripts/check_input_layout.py --profile preflight` and
+`python scripts/check_input_layout.py --profile full`; the same check is embedded
+in the static validator's `input_layout` report field.
+
+### Step 4 local gates (all green except gate 4)
+
+```
+python scripts/build_preflight_notebook.py --check
+python scripts/build_full_notebook.py --check
+python scripts/validate_notebook.py
+python scripts/validate_notebook.py --profile full
+python scripts/check_input_layout.py --profile preflight
+python scripts/check_input_layout.py --profile full
+python scripts/run_smoke_local.py        # BLOCKED here: torch/unsloth absent
+```
+
+See `docs/kaggle_preflight.md` for exact commands, outputs, and the explicit
+submission gate. No submission is permitted while gate 4 is blocked.
 
 ## 3. Evaluate checkpoints
 

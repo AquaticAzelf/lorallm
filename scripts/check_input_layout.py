@@ -1,0 +1,95 @@
+"""Local check of the file layout a Kaggle notebook expects under INPUT_ROOT.
+
+Both submitted notebooks read their pinned inputs from a Kaggle input dataset
+mounted at ``/kaggle/input/<slug>``. This module mirrors that root locally (the
+workspace root, or ``LORALLM_KAGGLE_INPUT`` when set) so a missing input is
+caught here rather than after an expensive queue. ``scripts/validate_notebook``
+reuses :func:`check_layout` for the same check inside the static gate.
+
+Run from the workspace root::
+
+    python scripts/check_input_layout.py --profile preflight
+    python scripts/check_input_layout.py --profile full
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Exact Kaggle input dataset slugs. These are the paths the notebooks default
+# to when LORALLM_KAGGLE_INPUT is not overridden.
+INPUT_ROOTS = {
+    "preflight": "/kaggle/input/lorallm-preflight",
+    "full": "/kaggle/input/lorallm-full",
+}
+
+# Files that must be present at the root of the attached Kaggle dataset. The
+# held-out eval file is attached to both datasets but is never copied or trained
+# on by the preflight notebook.
+PROFILE_FILES = {
+    "preflight": (
+        "configs/kaggle_preflight.json",
+        "configs/kaggle_full.json",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final/train.jsonl",
+        "data/final/eval.jsonl",
+    ),
+    "full": (
+        "configs/kaggle_full.json",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final/train.jsonl",
+        "data/final/eval.jsonl",
+    ),
+}
+
+
+def check_layout(profile: str = "preflight", input_root: str | Path | None = None) -> dict:
+    """Return a pass/fail report for a local mirror of the notebook INPUT_ROOT."""
+    if profile not in INPUT_ROOTS:
+        raise ValueError(f"unknown layout profile: {profile!r}")
+    root = Path(input_root) if input_root is not None else Path(
+        os.environ.get("LORALLM_KAGGLE_INPUT", str(ROOT))
+    )
+    required = list(PROFILE_FILES[profile])
+    present = [rel for rel in required if (root / rel).is_file()]
+    missing = [rel for rel in required if rel not in present]
+    return {
+        "profile": profile,
+        "kaggle_input_root": INPUT_ROOTS[profile],
+        "checked_root": str(root),
+        "required": required,
+        "present": present,
+        "missing": missing,
+        "ok": not missing,
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=sorted(INPUT_ROOTS), default="preflight")
+    parser.add_argument(
+        "--input-root", type=Path, default=None,
+        help="local mirror of the Kaggle INPUT_ROOT (default: "
+             "LORALLM_KAGGLE_INPUT or the workspace root)",
+    )
+    args = parser.parse_args(argv)
+    result = check_layout(args.profile, args.input_root)
+    print(f"INPUT LAYOUT {result['profile']}: root={result['checked_root']} "
+          f"(kaggle={result['kaggle_input_root']})")
+    for rel in result["required"]:
+        print(f"  {'OK     ' if rel in result['present'] else 'MISSING'} {rel}")
+    if result["ok"]:
+        print("INPUT LAYOUT OK")
+        return
+    print("INPUT LAYOUT FAILED: missing " + ", ".join(result["missing"]),
+          file=sys.stderr)
+    raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,50 +1,111 @@
 # Kaggle preflight gate (Task 8)
 
-Mandatory gate before any `configs/kaggle_full.json` submission. **No submission
-was made while creating these artifacts.** The Kaggle API is used only for status
-checks, and any submission requires the user's explicit go-ahead.
+Mandatory gate before any full-run submission. **No submission was made while
+creating these artifacts.** The Kaggle API is used only for status checks, and
+any submission requires the user's explicit go-ahead.
 
-**Overall status: NOT CLEARED FOR SUBMISSION.** Static validation and local
-gates 1–3 are green, but the 200-step local smoke test (gate 4) was not run, and
-the Kaggle dry-run checklist items are inherently pending until a Kaggle run.
-
+**Overall status: NOT CLEARED FOR SUBMISSION.** Static validation of both
+notebooks and local gates 1–3 are green, but the 200-step local smoke test
+(gate 4) is blocked (no `torch`/`unsloth`), and the Kaggle dry-run checklist
+items are inherently pending until a Kaggle run. **Submission stays forbidden
+until `notebooks/kaggle_full.ipynb` exists and validates green.**
 
 ## Artifacts
 
 - `configs/kaggle_preflight.json` — 20-step config derived byte-for-byte from
-  the pinned `configs/kaggle_full.json`, changing only `name` and `max_steps`.
-  Its 31 `required_translation_keys`, template, EOS, truncation pins, 16-bit
-  LoRA settings, and full-run recipe (batch 2, grad accum 8, 1 GPU, 3 epochs,
-  2073 steps) are unchanged.
-- `notebooks/kaggle_preflight.ipynb` — the exact source intended for submission.
-  Generated deterministically by `scripts/build_preflight_notebook.py`;
-  `--check` fails on drift.
-- `scripts/validate_notebook.py` — local static validator; writes the pass/fail
-  report to `docs/kaggle_preflight_static_report.json`.
+  the pinned `configs/kaggle_full.json`, changing only `name`, `max_steps`, and
+  `warmup_steps`. Its 31 `required_translation_keys`, template, EOS, truncation
+  pins, 16-bit LoRA settings, and full-run recipe (batch 2, grad accum 8, 1 GPU,
+  3 epochs, 2073 steps) are unchanged.
+- `notebooks/kaggle_preflight.ipynb` — the exact 20-step dry-run source intended
+  for submission. Generated deterministically by
+  `scripts/build_preflight_notebook.py`; `--check` fails on drift.
+- `notebooks/kaggle_full.ipynb` — the **only submittable full-run artifact**.
+  Kaggle queues notebooks, not `configs/kaggle_full.json`; the JSON config is a
+  canonical spec and is never the thing submitted. Generated deterministically
+  by `scripts/build_full_notebook.py`; `--check` fails on drift. Submission is
+  forbidden while this notebook is absent or its static gate is not green.
+- `scripts/validate_notebook.py` — local static validator with `preflight` and
+  `full` profiles; writes `docs/kaggle_preflight_static_report.json` and
+  `docs/kaggle_full_static_report.json` respectively.
+- `scripts/check_input_layout.py` — local mirror of the notebook `INPUT_ROOT`.
+- `scripts/run_smoke_local.py` — executable 200-step local smoke path; fails
+  closed when `torch`/`unsloth` are absent.
 - `docs/kaggle_preflight.md` — this gate/checklist.
 
-Notebook SHA-256: `8e40a5bb78fe59babf33f5445bfce2f38fe3788f87a82f90abc0751af1fffabd`
-(from the most recent static validation report; re-run the validator after any
-edit and record the new hash). Full config keeps `warmup_steps=50`; the preflight
-uses the explicit parity exception `warmup_steps=2` so warmup fits inside the
-20-step dry run. The validator also checks the pinned Qwen3.5 template SHA-256
-locally (`273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80`).
+Current digests (from the most recent static validation reports; re-run the
+validators after any edit and record the new hashes):
 
-## What the notebook does
+| Notebook | SHA-256 | Report |
+| --- | --- | --- |
+| `notebooks/kaggle_preflight.ipynb` | `fe51d9e47c889c34f98075a6cf41898c28de1f7556c7a4bedf6ca4cc063013d3` | `docs/kaggle_preflight_static_report.json` |
+| `notebooks/kaggle_full.ipynb` | `eea2f019a6d304fc2809cef0f4c1c0a5f443cdfced5a55a4eeba995eabc22340` | `docs/kaggle_full_static_report.json` |
 
-1. Reads `configs/kaggle_preflight.json` from the attached Kaggle dataset,
-   translates every custom key, and fails fast on any pinned-value drift.
-2. Installs Transformers v5 + Unsloth using only allowlisted pip/python flags.
-3. Prints `torch.cuda.get_device_name(0)` and
-   `torch.cuda.is_bf16_supported()`; checks `transformers.__version__` major 5.
-4. Copies the config, byte-pinned template, and first 20 train records **before**
-   training. The held-out `data/final/eval.jsonl` is never copied or trained on.
-5. Renders the 20 records with the full pinned Qwen3.5 Jinja template, compares
-   against the dataset's pre-rendered `text`, and checks EOS `<|im_end|>`.
-6. Loads `huihui-ai/Huihui-Qwen3.5-2B-abliterated` in FP16 (never QLoRA) and
-   attaches a rank-16 LoRA adapter.
-7. Runs 20 steps with batch 2 / grad-accum 8, checks loss finite and decreasing,
-   saves a tiny adapter, and writes `kaggle_preflight_result.json`.
+Always read the exact hash from the report before queueing; the table above is
+an audit record, not a substitute for a fresh `--check` + validation. Full
+config keeps `warmup_steps=50`; the preflight uses the explicit parity exception
+`warmup_steps=2` so warmup fits inside the 20-step dry run. The validator also
+checks the pinned Qwen3.5 template SHA-256 locally
+(`273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80`).
+
+## Kaggle input dataset slugs and file layout
+
+The notebooks default to these exact Kaggle input dataset slugs. `LORALLM_KAGGLE_INPUT`
+can override them for a local dry run; `LORALLM_WORKDIR` overrides the working
+directory. The attached dataset root must contain the files below at these
+relative paths — the notebook config cell reads them relative to `INPUT_ROOT`.
+
+- Preflight notebook `/kaggle/input/lorallm-preflight`:
+
+```
+/kaggle/input/lorallm-preflight/
+├── configs/kaggle_preflight.json
+├── configs/kaggle_full.json          # parity input, never submitted
+├── scripts/qwen35_chat_template.jinja
+├── data/final/train.jsonl
+└── data/final/eval.jsonl             # attached but never copied or trained on
+```
+
+- Full-run notebook `/kaggle/input/lorallm-full`:
+
+```
+/kaggle/input/lorallm-full/
+├── configs/kaggle_full.json
+├── scripts/qwen35_chat_template.jinja
+├── data/final/train.jsonl            # all 11050 rows
+└── data/final/eval.jsonl             # all 100 held-out rows, evaluated only
+```
+
+The local mirror of that layout is checked by:
+
+```
+.superpowers/venv/Scripts/python.exe scripts/check_input_layout.py --profile preflight
+.superpowers/venv/Scripts/python.exe scripts/check_input_layout.py --profile full
+```
+
+Both mirror the workspace root (or `LORALLM_KAGGLE_INPUT`) and fail with a
+missing-file list; the same check is embedded in the static validator report as
+`input_layout`.
+
+## What the notebooks do
+
+1. Read the pinned config from the attached Kaggle dataset, translate every
+   custom key, and fail fast on any pinned-value drift.
+2. Install Transformers v5 + Unsloth using only allowlisted pip/python flags.
+3. Print `torch.cuda.get_device_name(0)` and `torch.cuda.is_bf16_supported()`;
+   check `transformers.__version__` major 5.
+4. Copy the pinned inputs **before** training. The preflight takes the config,
+   template and first 20 train records; the full run takes the config, template
+   and all train/eval records. The held-out eval set is never trained on.
+5. Render records with the full pinned Qwen3.5 Jinja template, compare against
+   the dataset's pre-rendered `text`, and check EOS `<|im_end|>`.
+6. Load `huihui-ai/Huihui-Qwen3.5-2B-abliterated` in FP16 (never QLoRA) and
+   attach a rank-16 LoRA adapter.
+7. Run 20 steps (preflight) or 2073 steps (full run) with batch 2 / grad-accum 8,
+   check loss finite and decreasing, save an adapter, and write a JSON result.
+   The preflight tolerates its two loss log points; both derive `no_oom` from
+   the actual execution state rather than a hardcoded `True`. The full run
+   evaluates every 50 steps and loads the best checkpoint by held-out eval_loss.
 
 ## Operator checklist (all must be green on Kaggle before the full run)
 
@@ -52,17 +113,19 @@ locally (`273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80`).
 | --- | --- | --- |
 | GPU detected | notebook stdout + result JSON `gpu_name` | PENDING Kaggle run |
 | BF16 flag recorded | notebook stdout + result JSON `bf16_supported` | PENDING Kaggle run |
-| No OOM | result JSON `checks.no_oom` | PENDING Kaggle run |
-| Template parses and matches 20 records | result JSON `checks.template_parses` | PENDING Kaggle run |
+| No OOM | result JSON `checks.no_oom` (derived from execution) | PENDING Kaggle run |
+| Template parses and matches all records | result JSON `checks.template_parses` | PENDING Kaggle run |
 | EOS present on every record | result JSON `checks.eos_present` | PENDING Kaggle run |
 | Loss finite and decreasing | result JSON `checks.loss_finite`, `checks.loss_decreasing` | PENDING Kaggle run |
 | Adapter saved | result JSON `checks.adapter_saved` | PENDING Kaggle run |
+| Best checkpoint loaded (full run) | result JSON `checks.best_checkpoint_loaded` | PENDING Kaggle run |
 | `fail_on_any_error` true | config + result JSON | GREEN (static) |
 
 ## Static validation defense
 
-`validate_notebook_source(path)` parses every code cell with `ast.parse`, so a
-broken quote fails locally rather than after a long Kaggle queue. It also:
+`validate_notebook_source(path, profile=...)` parses every code cell with
+`ast.parse`, so a broken quote fails locally rather than after a long Kaggle
+queue. For both profiles it:
 
 - rejects every CLI flag not on the pinned allowlist: `-m` (Python docs),
   `--disable-pip-version-check`, `--no-cache-dir` (pip General Options), and
@@ -72,13 +135,21 @@ broken quote fails locally rather than after a long Kaggle queue. It also:
   data_copy, template, model, train, result — data copying must precede training.
 - verifies referenced workspace paths exist (`configs/...`, `data/...`,
   `scripts/...`) including config-pinned dataset/template paths.
-- verifies config parity with `kaggle_full.json` (only `name`, `max_steps`, and
-  `warmup_steps` differ; warmup is pinned to 2), the smoke truncation pins, the
-  byte-pinned template hash, and actual consumption of all 31 keys.
-- writes the canonical report only for the default notebook or when `--report`
-  is given; validating a throwaway `--path` copy cannot clobber it.
+- verifies config parity with `kaggle_full.json`, the smoke truncation pins, the
+  byte-pinned template hash, and actual consumption of all 31 keys. The
+  preflight profile permits only `name`, `max_steps`, and `warmup_steps` to
+  differ; the full profile pins 2073 steps, warmup 50, 50-step eval/save, and
+  `load_best_model_at_end`.
+- verifies the local `INPUT_ROOT` layout via `check_input_layout.check_layout`.
+- writes the canonical report only for a profile's default notebook or when
+  `--report` is given; validating a throwaway `--path` copy cannot clobber it.
 - is regression-tested: parametrized tests inject a broken quote and a
   deprecated CLI flag into copied notebooks and assert both are rejected.
+
+Both notebooks are also checked byte-for-byte against their builders:
+`python scripts/build_preflight_notebook.py --check` and
+`python scripts/build_full_notebook.py --check`. Tests additionally assert the
+report's `notebook_sha256` equals the on-disk file digest for each profile.
 
 Negative checks (local, 2026-11-28):
 
@@ -88,10 +159,10 @@ deprecated_flag ok= False | deprecated CLI flag in notebook source: --use-deprec
 restored ok= True errors= 0
 ```
 
-Those two defects are now covered by parametrized tests in `tests/test_dataset.py`
-(`test_preflight_static_validation_rejects_queue_loss_defects`), and template
-drift by `test_preflight_validator_checks_template_digest`. The real notebook was
-re-validated afterwards, leaving the committed report at `ok: true`.
+Those two defects are covered by
+`test_preflight_static_validation_rejects_queue_loss_defects`, template drift by
+`test_preflight_validator_checks_template_digest`, and copy/report isolation by
+the builder/hash tests in `tests/test_dataset.py`.
 
 ## Local gates (Step 4, run in order from workspace root)
 
@@ -103,11 +174,10 @@ Command:
 .superpowers/venv/Scripts/python.exe -m pytest tests/test_dataset.py -q
 ```
 
-Output (exit 0):
+Output (exit 0, final fix wave):
 
 ```
-......................................................................   [100%]
-70 passed in 256.86s (0:04:16)
+80 passed in 249.06s (0:04:09)
 ```
 
 ### Gate 2 — dataset validator: GREEN
@@ -121,16 +191,6 @@ Command:
 Output (exit 0):
 
 ```
-CHECK                              RESULT DETAIL
-identity_without_system_prompt     PASS   distinct identity phrasings name/spouse/gender/role=[47, 60, 23, 35] (min 20); system-prompt identity rows=0
-no_lore_leakage                    PASS   persona lore hits=0
-template_eos_non_thinking          PASS   rows failing template/EOS/non-thinking=0 of 11150
-sequence_length_ceiling            PASS   max_seq_length=2048, hard_ceiling_tokens=8192, over_length_rows=968, above_hard_ceiling=0 (chars/4 estimate)
-tool_call_envelope                 PASS   assistant_envelopes=540, malformed=0, rows_without_envelope=60 (clarification/refusal replies are valid), native tool_calls keys=0
-general_majority                   PASS   general 8964/11050 = 0.8112 (floor 0.60)
-task_diversity                     PASS   task categories={'code': 1182, 'creative_writing': 1110, 'information_seeking': 737, 'instruction_following': 4398, 'math': 807, 'reasoning': 766}, below 100={}
-license_allowlist                  PASS   general rows=9000, disallowed/unlicensed=0 sample=[]
-eval_holdout                       PASS   eval rows=100 (want 100), quotas_ok=True, train/eval overlap=0
 9/9 checks passed
 ```
 
@@ -148,32 +208,59 @@ Output (exit 0):
 SELF-CHECK OK: C:\Users\Azelf\Documents\lorallm\configs\kaggle_full.json (max_steps=2073, dataset=data/final/train.jsonl)
 ```
 
-### Gate 4 — 200-step local smoke test from `configs/smoke_local.json`: **NOT RUN**
+### Static gates 4a–4d (new in the final fix wave): GREEN
+
+Run in this order:
+
+```
+.superpowers/venv/Scripts/python.exe scripts/build_preflight_notebook.py --check
+.superpowers/venv/Scripts/python.exe scripts/build_full_notebook.py --check
+.superpowers/venv/Scripts/python.exe scripts/validate_notebook.py
+.superpowers/venv/Scripts/python.exe scripts/validate_notebook.py --profile full
+.superpowers/venv/Scripts/python.exe scripts/check_input_layout.py --profile preflight
+.superpowers/venv/Scripts/python.exe scripts/check_input_layout.py --profile full
+```
+
+All six exit 0; the builders report `NOTEBOOK IN SYNC`, the validators report
+`STATIC VALIDATION OK`, and the layout checks report `INPUT LAYOUT OK`.
+
+### Gate 4 — 200-step local smoke test: **BLOCKED (explicit blocker)**
+
+Command:
+
+```
+.superpowers/venv/Scripts/python.exe scripts/run_smoke_local.py
+```
 
 An RTX 3050 (6144 MiB) is present, as reported by `nvidia-smi`, but the local
-environment cannot execute the smoke test:
+environment cannot execute the smoke test: `torch` and `unsloth` are absent from
+both the validation venv and the system interpreter
+(`importlib.util.find_spec` returns `None`). A CUDA PyTorch/Unsloth stack and the
+2B base download were not attempted. The runner fails honestly:
 
-- Neither the gitignored validation venv nor the system interpreter has
-  `torch` or `unsloth` installed (`importlib.util.find_spec('torch')` and
-  `find_spec('unsloth')` both return `None`).
-- `scripts/` contains no training runner — `scripts/smoke_test_config.py` only
-  (re)writes the config; it does not train or save an adapter.
-- Installing a CUDA PyTorch/Unsloth stack and downloading the 2B base was not
-  attempted as part of this static-preflight task.
+```
+SMOKE BLOCKED: missing required dependencies: torch, unsloth
+GATE 4 REMAINS CLOSED. No Kaggle submission is permitted.
+```
 
-No smoke result is fabricated. **Because this gate is not green, no Kaggle
-submission is permitted yet.** The operator must run the 200-step smoke test on
-a prepared local environment (loss finite/decreasing, no OOM, template parses,
-EOS present, adapter saved) before submitting anything.
+Exit code 2, no result file written. **Because this gate is not green, no Kaggle
+submission is permitted yet.** The operator must run the same command on a
+prepared local environment and require loss finite/decreasing, no OOM, template
+parses, EOS present, and adapter saved before submitting anything.
 
 ## Submission gate (manual, non-negotiable)
 
-1. Never submit without all Step 4 local gates green **and**
-   `docs/kaggle_preflight_static_report.json` showing `ok: true` for the exact
-   notebook SHA-256 above.
-2. Submit the 20-step preflight notebook first. Only when every checklist item
-   is green may `configs/kaggle_full.json` be submitted.
-3. After submission, make **no edits** to a queued notebook. If a defect is
+1. Never submit without all Step 4 local gates green, both builders' `--check`
+   green, and both static reports showing `ok: true` for the exact notebook
+   SHA-256 recorded in them.
+2. `notebooks/kaggle_full.ipynb` is the **only submittable full-run artifact**.
+   `configs/kaggle_full.json` is a spec, not a notebook. Submit the 20-step
+   preflight notebook first; only when every checklist item is green may the
+   validated full-run notebook be submitted.
+3. Submission stays forbidden until `notebooks/kaggle_full.ipynb` exists, is
+   byte-identical to its builder, validates green under `--profile full`, and
+   gate 4 is green.
+4. After submission, make **no edits** to a queued notebook. If a defect is
    found, cancel the queued run, fix, statically re-validate, and resubmit from
    scratch — never patch a live queue.
-4. The Kaggle API is used only for status checks until the user says go.
+5. The Kaggle API is used only for status checks until the user says go.

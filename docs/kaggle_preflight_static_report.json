@@ -84,9 +84,31 @@
     "--upgrade",
     "-m"
   ],
+  "input_layout": {
+    "checked_root": "C:\\Users\\Azelf\\Documents\\lorallm",
+    "kaggle_input_root": "/kaggle/input/lorallm-preflight",
+    "missing": [],
+    "ok": true,
+    "present": [
+      "configs/kaggle_preflight.json",
+      "configs/kaggle_full.json",
+      "scripts/qwen35_chat_template.jinja",
+      "data/final/train.jsonl",
+      "data/final/eval.jsonl"
+    ],
+    "profile": "preflight",
+    "required": [
+      "configs/kaggle_preflight.json",
+      "configs/kaggle_full.json",
+      "scripts/qwen35_chat_template.jinja",
+      "data/final/train.jsonl",
+      "data/final/eval.jsonl"
+    ]
+  },
   "notebook": "notebooks/kaggle_preflight.ipynb",
-  "notebook_sha256": "8e40a5bb78fe59babf33f5445bfce2f38fe3788f87a82f90abc0751af1fffabd",
+  "notebook_sha256": "fe51d9e47c889c34f98075a6cf41898c28de1f7556c7a4bedf6ca4cc063013d3",
   "ok": true,
+  "profile": "preflight",
   "referenced_paths": [
     "configs/kaggle_preflight.json",
     "data/final/eval.jsonl",
