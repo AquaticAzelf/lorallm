@@ -15,3 +15,8 @@ State and runtime files live in gitignored `.superpowers/kokomi-pi/`:
 The launcher copies `models.template.json` and `settings.template.json` into the
 agent dir only when they are absent. Identity is not in the system prompt; it is
 baked into the LoRA weights.
+
+Web tools (verified from the pinned package sources): `search_web`,
+`read_url_content`, `find_text_in_url_content`, `summarize_url_content` from
+`pi-web-search`, and `web_fetch` from `pi-web-fetch`. Search is DuckDuckGo HTML
+only; there is no Brave key or SearXNG instance in this phase.
