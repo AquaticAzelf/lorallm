@@ -30,6 +30,8 @@ personal state is local and gitignored.**
 | Extensions, system prompt, skills, persona card, launcher, tests | Repo, tracked | Project source; must version with the project |
 | Kaggle configs, notebooks, scripts, docs | Repo, tracked | Already the case |
 | Pi agent dir (sessions, auth, `models.json`, logs) | Gitignored, per project | Credentials and conversation history |
+| Pi search packages (`pi-web-search`, `pi-web-fetch`) | Gitignored, under `.superpowers/kokomi-pi/packages/`; exact versions pinned in tracked `harness/packages.json` | Runtime dependencies, not our source; `-e` loads them explicitly |
+| Headless Chromium for JS pages | Local runtime cache in the package dir | Large binary, not a global install |
 | Memory store | Gitignored, per project | Private data |
 | GGUF weights | Shared user-level model cache, gitignored | Large; reuse rather than duplicate |
 
@@ -46,15 +48,17 @@ harness/
   README.md                  # operator runbook
   system-prompt.md           # short tool/safety rules ONLY, no identity claims
   run.ps1                    # launcher with all flags
+  packages.json              # pinned third-party Pi package versions/commits
+  settings.template.json     # DDG-only search config, no keys
   persona-card.md            # editable surface traits (tone, hobbies)
   extensions/
     permissions.ts           # tool allowlist, path gates, confirmations, audit log
-    companion-tools.ts       # narrow tools
+    companion-tools.ts       # only the tools we still write ourselves
     state.ts                 # current-state injection on compaction
   lib/
     paths.mjs                # path containment (testable, no Pi dependency)
     gate.mjs                 # tool-call decision (testable, no Pi dependency)
-    tools.mjs                # tool logic (testable, injectable I/O)
+    tools.mjs                # notes/memory/time logic (testable, injectable I/O)
     state.mjs                # current-state block (testable)
     envelope.mjs             # JSON-envelope parse/detect
   skills/
@@ -69,6 +73,7 @@ Gitignored personal state and pinned runtime data:
                                 # tools.log
 .superpowers/kokomi-pi/memory/  # memory store (private data, never committed)
 .superpowers/kokomi-pi/models/  # GGUF files
+.superpowers/kokomi-pi/packages/ # pinned third-party Pi packages + Chromium cache
 ```
 
 `--agent-dir .superpowers/kokomi-pi/agent` keeps Pi's state out of the user's normal
@@ -87,15 +92,18 @@ pi `
   -e <repo>/harness/extensions/permissions.ts `
   -e <repo>/harness/extensions/companion-tools.ts `
   -e <repo>/harness/extensions/state.ts `
+  -e <repo>/.superpowers/kokomi-pi/packages/pi-web-search `
+  -e <repo>/.superpowers/kokomi-pi/packages/pi-web-fetch `
   --no-builtin-tools `
-  --tools web_search,web_fetch,notes_read,notes_write,memory_recall,memory_remember,current_time `
+  --tools search_web,read_url_content,find_text_in_url_content,summarize_url_content,web_fetch,notes_read,notes_write,memory_recall,memory_remember,current_time `
   --model kokomi-local/kokomi-q4
 ```
 
-`-ne` disables discovered/configured/built-in extensions, so only ours load.
+`-ne` disables discovered/configured/built-in extensions, so only the extensions
+named with `-e` load — our three plus the two pinned web packages.
 `--no-builtin-tools` removes `read`, `bash`, `edit`, `write`; `--tools` then declares
-only our tools. The permissions extension re-checks the allowlist on every
-`tool_call` as defense in depth.
+only the ten allowed tools. The permissions extension re-checks the allowlist on
+every `tool_call` as defense in depth.
 
 `models.json` in the agent dir points at llama-server:
 
@@ -136,18 +144,43 @@ entry if it proves easier — to be decided during the spike, not assumed.
 
 ## Initial tool set
 
-| Tool | Purpose | Gate |
-|---|---|---|
-| `web_search` | DuckDuckGo HTML endpoint (`html.duckduckgo.com/html/?q=`) → titles, URLs, snippets | confirm; log query |
-| `web_fetch` | Fetch an allowlisted URL → truncated readable text | domain allowlist; confirm; log |
-| `notes_read` | Read a text note under the notes directory | resolved-path allowlist |
-| `notes_write` | Create/update a note under the notes directory | resolved-path allowlist + confirm |
-| `memory_recall` | Search the private memory store for relevant facts | read-only |
-| `memory_remember` | Append a fact to memory | confirm; timestamped entry |
-| `current_time` | Local date/time/timezone | none |
+| Tool | Source | Purpose | Gate |
+|---|---|---|---|
+| `search_web` | `pi-web-search` | DuckDuckGo HTML discovery, bounded titles/URLs/snippets | no confirm; logged; local rate limit |
+| `read_url_content` | `pi-web-search` | Static HTTP read → bounded Markdown snapshot | domain allowlist; no confirm |
+| `find_text_in_url_content` | `pi-web-search` | Literal search inside a normalized snapshot | domain allowlist |
+| `summarize_url_content` | `pi-web-search` | Focused answer from one static document via local model | confirm; no external provider |
+| `web_fetch` | `pi-web-fetch` | Headless Chrome + trafilatura for JS-heavy pages | domain allowlist; confirm |
+| `notes_read` | ours | Read a text note under the notes directory | resolved-path allowlist |
+| `notes_write` | ours | Create/update a note under the notes directory | resolved-path allowlist + confirm |
+| `memory_recall` | ours | Search the private memory store for relevant facts | read-only |
+| `memory_remember` | ours | Append a fact to memory | confirm; timestamped entry |
+| `current_time` | ours | Local date/time/timezone | none |
 
 Explicitly out of scope: shell execution, arbitrary file access, email, calendar,
 code execution, autonomous actions, MCP servers, image generation.
+
+## Search stack decision
+
+Chosen: **B — `pi-web-search` + `pi-web-fetch`**, both MIT.
+
+- `pi-web-search` (pin commit `7162f4db48001284f348cfce0f90338130f763d9`) sends a
+  form POST to `https://html.duckduckgo.com/html`, no key and no Python needed. It
+  bounds output, rate-limits locally, times out, caches, and classifies
+  `blocked` / `rate_limited` / `parse_failed`. Backend order is explicit
+  `["duckduckgo"]` — Brave is **not** configured; SearXNG is not run.
+- `pi-web-fetch` (pin npm `1.1.0`) renders pages in headless Chrome and extracts
+  with trafilatura via `uvx` (already installed locally). It covers the page types
+  static reads cannot: SPAs, cookie banners, JS-only content.
+- If DDG is blocked, the tool reports a bounded error rather than hanging; the
+  model can retry later or ask. No API key, account, or paid quota in this phase.
+- Chromium may be downloaded into the gitignored package dir; that is a local
+  runtime cache, not a global install. The two Pi CLI packages are the only
+  global installs.
+
+Rejected: one tool doing everything (`pi-web-agent`, heavier black box), and
+hand-writing our own search/fetch (we would reimplement block and rate-limit
+handling that already exists).
 
 ## Main technical risk: tool-call format
 
@@ -184,10 +217,13 @@ or the queued preflight for this.
 
 - `harness/run.ps1` starts a chat against a local endpoint with one command.
 - `system-prompt.md` contains no identity statements.
-- Built-in `read`/`bash`/`edit`/`write` are absent; only the seven tools above are
+- Built-in `read`/`bash`/`edit`/`write` are absent; only the ten tools above are
   declared.
 - A blocked call produces a log entry and no side effect.
-- `web_search` uses the DuckDuckGo HTML endpoint, not a direct guessed URL.
+- `search_web` uses the DuckDuckGo HTML endpoint, not a direct guessed URL, and
+  reports `blocked` / `rate_limited` instead of hanging.
+- `web_fetch` renders a JS-heavy page via headless Chrome when a static read is
+  insufficient.
 - Compaction preserves a current-state section.
 - No personal state, sessions, memory, or models are committed.
 

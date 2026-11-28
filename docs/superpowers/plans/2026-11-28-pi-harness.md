@@ -17,7 +17,8 @@
 - Pi agent dir is `<repo>/.superpowers/kokomi-pi/agent`; the whole `.superpowers/` tree is already gitignored.
 - Identity facts (Sangonomiya Kokomi, she/her, Azelf he/him/his, married) belong in the LoRA weights. `harness/system-prompt.md` must contain **none** of those strings.
 - Built-in tools `read`, `bash`, `edit`, `write` must be absent from every launch.
-- Web search uses exactly `https://html.duckduckgo.com/html/?q=<encoded query>`.
+- Web search uses the DuckDuckGo HTML endpoint via `pi-web-search`, pinned at git commit `7162f4db48001284f348cfce0f90338130f763d9`, with `backends: ["duckduckgo"]` and no API key.
+- `pi-web-fetch` is pinned at npm version `1.1.0`; both packages live in gitignored `.superpowers/kokomi-pi/packages/` and are loaded with explicit `-e` paths.
 - Do not modify Kaggle notebooks, configs, datasets, or the queued preflight kernel.
 - All tool side effects are host-gated: allowlist + path containment + confirmation where marked + an append-only audit log.
 
@@ -39,16 +40,18 @@ harness/
   system-prompt.md              # tool/safety rules only
   run.ps1                       # single-command launcher
   models.template.json          # local llama-server provider template
+  packages.json                 # pinned versions/commits for the two web packages
+  settings.template.json        # DDG-only search config, no keys
   persona-card.md               # editable surface traits
   lib/
     paths.mjs                   # isPathAllowed(root, candidate)
     gate.mjs                    # ALLOWED_TOOLS, CONFIRM_TOOLS, evaluateToolCall()
-    tools.mjs                   # TOOL_NAMES, DDG search, notes, memory, time
+    tools.mjs                   # OUR TOOL_NAMES, notes, memory, time (no web I/O)
     state.mjs                   # buildCurrentStateBlock(), mergeStateIntoSummary()
     envelope.mjs                # parseEnvelope(), looksLikeEnvelope()
   extensions/
     permissions.ts              # tool_call gate + audit log
-    companion-tools.ts          # registers the seven tools
+    companion-tools.ts          # registers only the five tools we still write
     state.ts                    # session_before_compact hook
   skills/persona-card/SKILL.md
   tests/
@@ -70,7 +73,7 @@ harness/
 
 - [ ] **Step 1: Write the failing launch-flag test**
 
-`harness/tests/launch.test.mjs` reads `harness/run.ps1` as text and asserts it contains, literally: `--agent-dir`, `-ne`, `--no-mcp`, `--system-prompt`, `-e` for each of `permissions.ts`, `companion-tools.ts`, `state.ts`, `--no-builtin-tools`, `--tools`, `--model kokomi-local/kokomi-q4`. It also asserts the string `bash` does not appear as an enabled tool in the `--tools` line.
+`harness/tests/launch.test.mjs` reads `harness/run.ps1` as text and asserts it contains, literally: `--agent-dir`, `-ne`, `--no-mcp`, `--system-prompt`, `-e` for each of `permissions.ts`, `companion-tools.ts`, `state.ts`, `pi-web-search`, `pi-web-fetch`, `--no-builtin-tools`, `--tools`, `--model kokomi-local/kokomi-q4`. It asserts the `--tools` line contains each of `search_web`, `read_url_content`, `find_text_in_url_content`, `summarize_url_content`, `web_fetch`, `notes_read`, `notes_write`, `memory_recall`, `memory_remember`, `current_time`, and does **not** contain `bash`, `edit`, or a bare `write`.
 
 - [ ] **Step 2: Run it to verify it fails**
 
@@ -89,7 +92,7 @@ Expected: the flags listed in Step 1 are present in this version. If any flag is
 
 Create `harness/models.template.json` with provider `kokomi-local`, `baseUrl` `http://127.0.0.1:8080/v1`, `api` `openai-completions`, `apiKey` `local`, and one model `kokomi-q4` with `reasoning: false`, `input: ["text"]`, `contextWindow: 8192`, `maxTokens: 1024`.
 
-Create `harness/run.ps1` that resolves the repo root from its own location, creates `.superpowers/kokomi-pi/agent`, copies `models.template.json` to that dir as `models.json` **only if absent**, then invokes `pi` with all Step 1 flags and forwards any extra arguments.
+Create `harness/run.ps1` that resolves the repo root from its own location, creates `.superpowers/kokomi-pi/agent` and `.superpowers/kokomi-pi/packages`, copies `models.template.json` to the agent dir as `models.json` and `settings.template.json` as `settings.json` **only if absent**, then invokes `pi` with all Step 1 flags — including the two `-e` package paths — and forwards any extra arguments.
 
 - [ ] **Step 5: Run the test and verify**
 
@@ -114,8 +117,8 @@ git commit -m "feat(pi-harness): global Pi install, launcher, local provider tem
 - Consumes: nothing from Task 1 except the tool-name list pinned in Task 3.
 - Produces:
   - `isPathAllowed(root: string, candidate: string): boolean`
-  - `ALLOWED_TOOLS: ReadonlySet<string>` — the seven tool names
-  - `CONFIRM_TOOLS: ReadonlySet<string>` — `notes_write`, `memory_remember`, `web_fetch`
+  - `ALLOWED_TOOLS: ReadonlySet<string>` — the ten tool names listed in Task 1
+  - `CONFIRM_TOOLS: ReadonlySet<string>` — `notes_write`, `memory_remember`, `web_fetch`, `summarize_url_content`
   - `evaluateToolCall(input: { toolName: string; args: Record<string, unknown>; roots: { notes: string; memory: string } }): { allowed: boolean; reason: string; needsConfirm: boolean }`
 
 - [ ] **Step 1: Write failing tests for path containment**
@@ -145,8 +148,11 @@ Expected: PASS (5 tests).
 
 `harness/tests/gate.test.mjs` asserts:
 - unknown tool `bash` → `{ allowed: false, needsConfirm: false }`
-- known tool `web_search` with no path arg → `allowed: true`, `needsConfirm: false`
+- known tool `search_web` with no path arg → `allowed: true`, `needsConfirm: false`
+- `read_url_content` with an in-domain `args.url` → `allowed: true`, `needsConfirm: false`
+- `read_url_content` with an out-of-domain `args.url` → `allowed: false`
 - `web_fetch` → `needsConfirm: true`
+- `summarize_url_content` → `needsConfirm: true`
 - `notes_write` with `args.name` resolving inside the notes root → `allowed: true`, `needsConfirm: true`
 - `notes_write` with `args.name` resolving outside the notes root → `allowed: false`
 - `memory_remember` with a memory-root path → `needsConfirm: true`
@@ -158,12 +164,12 @@ Expected: FAIL — module missing.
 
 - [ ] **Step 7: Implement the gate**
 
-In `harness/lib/gate.mjs`, define the two sets and `evaluateToolCall`. Check membership in `ALLOWED_TOOLS` first, then check `args.name` for notes/memory tools (and a generic `args.path` if present) via `isPathAllowed` against the matching root, then `needsConfirm` from `CONFIRM_TOOLS`. Return a human-readable `reason` for every denial.
+In `harness/lib/gate.mjs`, define the two sets and `evaluateToolCall`. Check membership in `ALLOWED_TOOLS` first, then domain-check `args.url` for the four web tools against a configurable allowlist (default: allow any http(s) for `search_web`, restrict reads/fetches to configured domains), then path-check `args.name` for notes/memory tools via `isPathAllowed`, then `needsConfirm` from `CONFIRM_TOOLS`. Return a human-readable `reason` for every denial.
 
 - [ ] **Step 8: Run gate tests**
 
 Run: `node --test harness/tests/gate.test.mjs`
-Expected: PASS (6 tests).
+Expected: PASS (9 tests).
 
 - [ ] **Step 9: Add the Pi extension**
 
@@ -178,64 +184,57 @@ git commit -m "feat(pi-harness): host-enforced tool gates and audit log"
 
 ---
 
-### Task 3: Companion tools
+### Task 3: Pinned search packages and the tools we still write
 
 **Files:**
-- Create: `harness/lib/tools.mjs`, `harness/tests/tools.test.mjs`, `harness/extensions/companion-tools.ts`
+- Create: `harness/packages.json`, `harness/settings.template.json`, `harness/lib/tools.mjs`, `harness/tests/tools.test.mjs`, `harness/tests/search-stack.test.mjs`, `harness/extensions/companion-tools.ts`
 
 **Interfaces:**
-- Consumes: `isPathAllowed` from Task 2.
+- Consumes: `isPathAllowed` from Task 2, `-e` package paths from Task 1.
 - Produces:
-  - `TOOL_NAMES: string[]` — exactly `web_search`, `web_fetch`, `notes_read`, `notes_write`, `memory_recall`, `memory_remember`, `current_time`
-  - `buildSearchUrl(query: string): string`
-  - `parseSearchHtml(html: string, limit = 5): Array<{ title: string; url: string; snippet: string }>`
-  - `webSearch(query: string, fetchImpl?: typeof fetch): Promise<ReturnType<typeof parseSearchHtml>>`
-  - `isDomainAllowed(url: string, allowlist: string[]): boolean`
-  - `notesRead(root: string, name: string, readFile?: Function): Promise<string>`
-  - `notesWrite(root: string, name: string, content: string, writeFile?: Function): Promise<void>`
-  - `memoryRecall(storeDir: string, query: string, deps?: object): Promise<string[]>`
-  - `memoryRemember(storeDir: string, fact: string, now?: Date, appendFile?: Function): Promise<string>`
-  - `currentTime(now?: Date, timeZone?: string): string`
+  - `harness/packages.json` pins `pi-web-search` to git commit `7162f4db48001284f348cfce0f90338130f763d9` and `pi-web-fetch` to npm `1.1.0`.
+  - `harness/settings.template.json` sets `pi-web-search.backends` to `["duckduckgo"]` with no Brave key.
+  - `TOOL_NAMES: string[]` — exactly `notes_read`, `notes_write`, `memory_recall`, `memory_remember`, `current_time` (the five tools we implement).
+  - `notesRead(root, name, readFile?)`, `notesWrite(root, name, content, writeFile?)`, `memoryRecall(storeDir, query, deps?)`, `memoryRemember(storeDir, fact, now?, appendFile?)`, `currentTime(now?, timeZone?)`.
 
-- [ ] **Step 1: Write failing tool tests**
+- [ ] **Step 1: Write the failing pin/config test**
 
-`harness/tests/tools.test.mjs` asserts:
-- `TOOL_NAMES` deep-equals the seven names in order.
-- `buildSearchUrl('pi harness') === 'https://html.duckduckgo.com/html/?q=pi%20harness'`.
-- `parseSearchHtml` on a fixture containing two `result__a` anchors returns two results with title/url/snippet.
-- `webSearch` calls the injected `fetchImpl` exactly once with the DuckDuckGo URL.
-- `isDomainAllowed('https://evil.example/x', ['example.com']) === false`; `isDomainAllowed('https://example.com/x', ['example.com']) === true`.
-- `notesRead` rejects a `../` name via `isPathAllowed` before calling the injected reader; an in-root name is read.
-- `memoryRemember` writes a line containing the fact, an ISO timestamp, and a trailing newline.
-- `currentTime(new Date('2026-11-28T00:00:00Z'), 'UTC')` contains `2026-11-28`.
+`harness/tests/search-stack.test.mjs` reads `harness/packages.json` and asserts the two exact pins above. It reads `harness/settings.template.json` and asserts `["pi-web-search"].backends` deep-equals `["duckduckgo"]` and that neither `braveApiKey` nor `BRAVE_SEARCH_API_KEY` appears anywhere in the file. It reads `harness/extensions/companion-tools.ts` and asserts it registers exactly the five `TOOL_NAMES`.
 
 - [ ] **Step 2: Run to verify it fails**
 
-Run: `node --test harness/tests/tools.test.mjs`
-Expected: FAIL — module missing.
+Run: `node --test harness/tests/search-stack.test.mjs`
+Expected: FAIL — files missing.
 
-- [ ] **Step 3: Implement `harness/lib/tools.mjs`**
+- [ ] **Step 3: Install and pin the two packages locally**
 
-Use `fetch` for DDG HTML with a small regex/HTML parse for `result__a` and `result__snippet`; inject all filesystem and fetch dependencies with defaults. Never perform network or filesystem work at import time. Keep each function under ~20 lines.
+Clone `arcanemachine/pi-web-search` into `.superpowers/kokomi-pi/packages/pi-web-search` and check out commit `7162f4db48001284f348cfce0f90338130f763d9`. Install `pi-web-fetch@1.1.0` into `.superpowers/kokomi-pi/packages/pi-web-fetch` with `npm install --ignore-scripts` into that prefix. Do not add either to global Pi settings; `run.ps1` loads them with explicit `-e` paths. If `pi-web-fetch` needs Chromium, let it download into that gitignored package dir rather than installing a browser globally. `uv`/`uvx` are already on PATH.
 
-- [ ] **Step 4: Run tool tests**
+- [ ] **Step 4: Verify package tool names**
 
-Run: `node --test harness/tests/tools.test.mjs`
-Expected: PASS (8 tests).
+Run: `node --test harness/tests/search-stack.test.mjs`
+Expected: PASS. Then grep the two installed package directories for `registerTool` declarations and confirm they expose `search_web`, `read_url_content`, `find_text_in_url_content`, `summarize_url_content`, and `web_fetch`; record the observed names in `harness/README.md` if they differ from the plan, and update `ALLOWED_TOOLS` and the launcher together.
 
-- [ ] **Step 5: Register the tools in Pi**
+- [ ] **Step 5: Write failing tests for our remaining tools**
 
-`harness/extensions/companion-tools.ts` calls `pi.registerTool()` once per `TOOL_NAMES` entry, with TypeBox `Type.Object` schemas matching each function's parameters, and delegates execution to the matching `lib/tools.mjs` function. It imports `TOOL_NAMES` so the allowlist cannot drift from the implementation.
+`harness/tests/tools.test.mjs` asserts:
+- `TOOL_NAMES` deep-equals the five names in order.
+- `notesRead` rejects a `../` name via `isPathAllowed` before calling the injected reader; an in-root name is read.
+- `notesWrite` creates a file under the notes root via the injected writer.
+- `memoryRecall` returns matching lines from an injected fake store.
+- `memoryRemember` writes a line containing the fact, an ISO timestamp, and a trailing newline.
+- `currentTime(new Date('2026-11-28T00:00:00Z'), 'UTC')` contains `2026-11-28`.
 
-- [ ] **Step 6: Verify registration statically**
+- [ ] **Step 6: Run to verify it fails, then implement**
 
-Add to `harness/tests/tools.test.mjs`: read `harness/extensions/companion-tools.ts` and assert every name in `TOOL_NAMES` appears as a quoted string in the file. Run `node --test harness/tests/tools.test.mjs`; expected PASS.
+Run: `node --test harness/tests/tools.test.mjs` → FAIL (module missing).
+Implement `harness/lib/tools.mjs` with injected I/O, no network or filesystem work at import time. Register the five tools in `harness/extensions/companion-tools.ts` with TypeBox `Type.Object` schemas. Rerun: `node --test harness/tests/tools.test.mjs` → PASS (6 tests).
 
 - [ ] **Step 7: Commit**
 
 ```bash
 git add harness
-git commit -m "feat(pi-harness): seven narrow companion tools with injected I/O"
+git commit -m "feat(pi-harness): pin DDG search + headless fetch packages, keep local tools"
 ```
 
 ---
@@ -333,11 +332,11 @@ git commit -m "feat(pi-harness): current-state block preserved through compactio
 
 **Interfaces:**
 - Consumes: `harness/run.ps1` from Task 1, tool names from Task 3.
-- Produces: `startMockServer(): Promise<{ url: string; close: () => Promise<void> }>`; GET `/v1/models` returns model id `kokomi-q4`; POST `/v1/chat/completions` returns one assistant message with a native `tool_calls` entry for `web_search` and arguments `{"query":"pi harness test"}`.
+- Produces: `startMockServer(): Promise<{ url: string; close: () => Promise<void> }>`; GET `/v1/models` returns model id `kokomi-q4`; POST `/v1/chat/completions` returns one assistant message with a native `tool_calls` entry for `search_web` and arguments `{"query":"pi harness test"}`.
 
 - [ ] **Step 1: Write the failing mock-server test**
 
-`harness/tests/mock-llama-server.test.mjs` starts the mock, asserts `GET /v1/models` includes `kokomi-q4`, posts a chat completion, and asserts the response has `choices[0].message.tool_calls[0].function.name === 'web_search'` and parseable JSON arguments.
+`harness/tests/mock-llama-server.test.mjs` starts the mock, asserts `GET /v1/models` includes `kokomi-q4`, posts a chat completion, and asserts the response has `choices[0].message.tool_calls[0].function.name === 'search_web'` and parseable JSON arguments.
 
 - [ ] **Step 2: Run to verify it fails**
 
@@ -355,7 +354,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Write the Stage 0 integration test**
 
-`harness/tests/stage0.test.mjs` starts the mock, writes a temporary agent dir with `models.json` pointing at the mock URL, then runs Pi in `--print` mode with the Task 1 flags and prompt `Search for pi harness test`. It asserts stdout contains a `web_search` result and does not contain a built-in-tool error. Skip with a clear message if `pi` is not on PATH.
+`harness/tests/stage0.test.mjs` starts the mock, writes a temporary agent dir with `models.json` pointing at the mock URL, then runs Pi in `--print` mode with the Task 1 flags and prompt `Search for pi harness test`. It asserts stdout contains a `search_web` result and does not contain a built-in-tool error. Skip with a clear message if `pi` is not on PATH.
 
 - [ ] **Step 6: Run Stage 0**
 
@@ -406,7 +405,7 @@ Expected: PASS (5 tests).
 
 - [ ] **Step 5: Record the spike decision in `harness/README.md`**
 
-Write sections: install commands (Pi global, llama.cpp pinned), how to run `harness/run.ps1`, Stage 0/1/2 verification commands, the seven tools and their gates, and a **Tool-call decision** section. Stage 0 establishes native tool calls work in Pi; Stage 1 (once a GGUF exists) checks whether the trained model emits native calls. If yes, record "native only — text envelopes are repaired by asking the model to retry". If no, record the plan for `harness/envelope-proxy/` and keep it out of this phase. Do not change Kaggle data either way.
+Write sections: install commands (Pi global, llama.cpp pinned, the two pinned web packages), how to run `harness/run.ps1`, Stage 0/1/2 verification commands, the ten tools and their gates, and the search-stack fallbacks (DDG HTML only; no paid key in this phase), and a **Tool-call decision** section. Stage 0 establishes native tool calls work in Pi; Stage 1 (once a GGUF exists) checks whether the trained model emits native calls. If yes, record "native only — text envelopes are repaired by asking the model to retry". If no, record the plan for `harness/envelope-proxy/` and keep it out of this phase. Do not change Kaggle data either way.
 
 - [ ] **Step 6: Run the full harness test suite**
 
