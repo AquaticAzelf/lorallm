@@ -352,27 +352,32 @@ Run: `python scripts/snapshot.py --tag task-7`
 ### Task 8: Kaggle preflight gate (mandatory before any full run)
 
 **Files:**
-- Create: `configs/kaggle_preflight.json`, `notebooks/kaggle_preflight.ipynb`, `docs/kaggle_preflight.md`
+- Create: `configs/kaggle_preflight.json`, `notebooks/kaggle_preflight.ipynb`, `docs/kaggle_preflight.md`, `scripts/validate_notebook.py`
 - Test: `tests/test_dataset.py`
 
 **Interfaces:**
 - Consumes: `configs/kaggle_full.json`, `configs/smoke_local.json`, `data/final/train.jsonl`.
-- Produces: a 20-step Kaggle dry-run notebook and a pass/fail checklist that must be green before the full run is submitted.
+- Produces: a 20-step Kaggle dry-run notebook, a local static validator, and a pass/fail checklist that must be green before the full run is submitted.
 
 **Rationale:** A prior Kaggle session queued ~24h and died after two minutes from a
 code bug. The full run must never be submitted without a minimal dry run on Kaggle's
-actual GPUs first.
+actual GPUs first. A separate prior attempt burned two 16-hour queues on a notebook
+syntax error and a deprecated CLI flag — so the *exact notebook source* must also be
+statically validated locally before every submission.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-def test_preflight_config_is_strict_and_minimal():
+def test_preflight_config_and_static_validation():
     cfg = json.load(open("configs/kaggle_preflight.json"))
     assert cfg["max_steps"] == 20
     assert cfg["load_in_4bit"] is False
     assert cfg["fail_on_any_error"] is True
     assert cfg["dataset"] == "data/final/train.jsonl"
     assert Path("notebooks/kaggle_preflight.ipynb").exists()
+    from scripts.validate_notebook import validate_notebook_source
+    report = validate_notebook_source("notebooks/kaggle_preflight.ipynb")
+    assert report["ok"] is True
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -389,16 +394,42 @@ and writes a JSON result file. Checklist: GPU detected, BF16 flag recorded, no O
 template parses, EOS present, loss finite and decreasing, adapter saved. `fail_on_any_error`
 must be true so the dry run stops at the first fault.
 
-- [ ] **Step 4: Run test to verify it passes**
+Also implement `scripts/validate_notebook.py` with `validate_notebook_source(path) -> dict`.
+It must statically validate the **exact source that will be submitted**: parse every
+code cell with `ast.parse` (a broken quote fails here), reject CLI flags not on the
+pinned allowlist (deprecated flags fail here), verify cell ordering so data-copy cells
+precede training, verify all referenced local paths exist, and check config parity with
+`configs/kaggle_preflight.json`. Save a pass/fail report to
+`docs/kaggle_preflight_static_report.json`. This is the direct defense against the
+prior two 16-hour queue losses.
 
-Run: `pytest tests/test_dataset.py::test_preflight_config_is_strict_and_minimal -v`
+- [ ] **Step 4: Run local gates before any submission**
+
+Run, in order, from the workspace root:
+1. `.superpowers/venv/Scripts/python.exe -m pytest tests/test_dataset.py -q`
+2. `.superpowers/venv/Scripts/python.exe scripts/validate.py`
+3. `.superpowers/venv/Scripts/python.exe scripts/kaggle_run.py --check-only`
+4. If an RTX 3050 is available: the 200-step local smoke test from `configs/smoke_local.json`.
+
+Record every command and its output in `docs/kaggle_preflight.md`. No submission is
+allowed while any gate is not green.
+
+- [ ] **Step 5: Run test to verify it passes**
+
+Run: `pytest tests/test_dataset.py::test_preflight_config_and_static_validation -v`
 Expected: PASS
 
-- [ ] **Step 5: Snapshot**
+- [ ] **Step 6: Snapshot**
 
 Run: `python scripts/snapshot.py --tag task-8`
 
-**Operator gate (not automated):** after the notebook is reviewed, submit the preflight
-notebook to Kaggle first. Only when every checklist item is green may
-`configs/kaggle_full.json` be submitted. The GPU queue cost of the 20-step dry run is
-deliberate insurance against losing a full queue slot.
+**Operator gate (manual, non-negotiable):**
+1. Never submit anything to Kaggle without all Step 4 local gates green and the
+   static validation report showing `ok: true` for the exact notebook source.
+2. Submit the 20-step preflight notebook first. Only when every checklist item is
+   green may `configs/kaggle_full.json` be submitted.
+3. After submission, make **no edits** to a queued notebook. If a defect is found,
+   cancel the queued run, fix, re-validate statically, and resubmit from scratch —
+   never patch a live queue.
+4. The Kaggle API is used only for status checks. Any submission requires the user's
+   explicit go-ahead.
