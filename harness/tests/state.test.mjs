@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCurrentStateBlock, mergeStateIntoSummary } from "../lib/state.mjs";
+import {
+  buildCurrentStateBlock,
+  mergeStateIntoSummary,
+  appendStateToPrompt,
+  defaultState,
+} from "../lib/state.mjs";
 
 const input = {
   activeProject: "pi harness",
@@ -32,4 +37,18 @@ test("merge appends the block after the existing summary", () => {
   assert.ok(merged.includes("old summary"));
   assert.ok(merged.includes(block));
   assert.ok(merged.indexOf("old summary") < merged.indexOf(block));
+});
+
+test("state block is appended to the system prompt", () => {
+  const block = buildCurrentStateBlock(input);
+  const prompt = appendStateToPrompt("base rules", block);
+  assert.ok(prompt.startsWith("base rules"));
+  assert.ok(prompt.includes(block));
+});
+
+test("default state derives the project from the working directory", () => {
+  assert.deepEqual(defaultState("C:/work/pi-harness", ["facts.jsonl"]), {
+    activeProject: "pi-harness",
+    memoryPointers: ["facts.jsonl"],
+  });
 });

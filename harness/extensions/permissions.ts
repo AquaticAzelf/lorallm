@@ -9,10 +9,10 @@ const agentDir =
 const stateDir = resolve(agentDir, "..");
 
 const roots = {
-  notes: process.env.KOKOMI_NOTES_ROOT ?? resolve(stateDir, "notes"),
-  memory: process.env.KOKOMI_MEMORY_ROOT ?? resolve(stateDir, "memory"),
+  notes: process.env.COMPANION_NOTES_ROOT ?? resolve(stateDir, "notes"),
+  memory: process.env.COMPANION_MEMORY_ROOT ?? resolve(stateDir, "memory"),
 };
-const domains = (process.env.KOKOMI_ALLOWED_DOMAINS ?? "")
+const domains = (process.env.COMPANION_ALLOWED_DOMAINS ?? "duckduckgo.com")
   .split(",")
   .map((d) => d.trim())
   .filter(Boolean);

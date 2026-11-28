@@ -12,3 +12,15 @@ export function mergeStateIntoSummary(summary, block) {
   const head = String(summary ?? "").trim();
   return head ? `${head}\n\n${block}` : block;
 }
+
+export function appendStateToPrompt(prompt, block) {
+  return mergeStateIntoSummary(prompt, block);
+}
+
+export function defaultState(cwd, memoryFiles = []) {
+  const parts = String(cwd ?? "").split(/[\\/]/).filter(Boolean);
+  return {
+    activeProject: parts.at(-1) ?? "(none)",
+    memoryPointers: memoryFiles.map(String),
+  };
+}

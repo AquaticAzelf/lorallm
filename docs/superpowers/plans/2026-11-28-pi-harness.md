@@ -314,7 +314,7 @@ Expected: PASS (4 tests).
 
 - [ ] **Step 5: Add the compaction hook**
 
-`harness/extensions/state.ts` subscribes to `session_before_compact` and returns `{ compaction: { summary: mergeStateIntoSummary('', buildCurrentStateBlock(...)), firstKeptEntryId: event.preparation.firstKeptEntryId, tokensBefore: event.preparation.tokensBefore } }`. Do not depend on an undocumented `preparation.summary` field. Read the active project and memory pointers from a small JSON file in the agent dir; default to `(none)` when absent.
+AMENDED after final review: overriding `session_before_compact` made Pi skip its own summarization and saved only a `(none)` block, destroying conversation continuity. Instead, `harness/extensions/state.ts` subscribes to `before_agent_start` and appends the persona card plus `buildCurrentStateBlock(...)` to `event.systemPrompt`; it also writes `current-state.json` on `session_start` when absent, deriving the project from the working directory and pointers from the memory store. Pi's default compaction stays intact. `mergeStateIntoSummary` remains available as a pure helper and is tested, but is no longer used by the hook.
 
 - [ ] **Step 6: Commit**
 

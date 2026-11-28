@@ -138,9 +138,11 @@ entry if it proves easier — to be decided during the spike, not assumed.
 2. **Default coding tools are gone.** No shell, no unrestricted file write/edit.
 3. **Our tools are narrow** and host-enforced. Confirmations and logging live in
    `permissions.ts`, never in the model's judgment.
-4. **`persona-card.md`** holds only editable surface traits. `state.ts` injects a
-   short current-state block during compaction so long chats keep operational
-   continuity (memory pointers, active project) without restating identity.
+4. **`persona-card.md`** holds only editable surface traits. `state.ts` appends
+   the card and a short current-state block to the system prompt on every run,
+   so edits take effect without retraining and the block survives compaction.
+   Pi's own compaction summary is never overridden — that would discard the
+   conversation.
 
 ## Initial tool set
 

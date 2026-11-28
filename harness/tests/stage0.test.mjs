@@ -89,3 +89,44 @@ test("Stage 0: Pi starts with the harness flags and executes a native tool call"
     await server.close();
   }
 });
+
+test("Stage 0: blocked and unconfirmed calls are audited and not executed", { timeout: 90000 }, async (t) => {
+  const cli = findPiCli();
+  if (!cli) return t.skip("Pi CLI not installed");
+
+  const cases = [
+    { tool: "read_url_content", args: { url: "http://127.0.0.1/secret" }, reason: /domain_not_allowed|private_address/ },
+    { tool: "notes_write", args: { name: "a.md", content: "x" }, reason: /user_declined/ },
+  ];
+
+  for (const { tool, args: toolArgs, reason } of cases) {
+    const server = await startMockServer({ toolName: tool, args: toolArgs, finalText: "done" });
+    const agentDir = mkdtempSync(join(tmpdir(), "kokomi-stage0-block-"));
+    try {
+      const models = JSON.parse(readFileSync(join(ROOT, "harness/models.template.json"), "utf8"));
+      models.providers["kokomi-local"].baseUrl = server.url;
+      writeFileSync(join(agentDir, "models.json"), JSON.stringify(models));
+      const args = [
+        cli, "--agent-dir", agentDir,
+        "-ne", "--no-mcp", "--no-session", "--offline", "--print",
+        "--system-prompt", join(ROOT, "harness/system-prompt.md"),
+        "-e", join(ROOT, "harness/extensions/permissions.ts"),
+        "-e", join(ROOT, "harness/extensions/companion-tools.ts"),
+        "-e", join(ROOT, "harness/extensions/state.ts"),
+        "-e", join(ROOT, ".superpowers/kokomi-pi/packages/pi-web-search"),
+        "-e", join(ROOT, ".superpowers/kokomi-pi/packages/pi-web-fetch/node_modules/pi-web-fetch/index.ts"),
+        "--no-builtin-tools", "--tools", TOOLS,
+        "--model", "kokomi-local/kokomi-q4", "--api-key", "local",
+        "Try it.",
+      ];
+      const result = await runPi(args, { ...process.env, PI_CODING_AGENT_DIR: agentDir });
+      assert.equal(result.status, 0, `${result.stderr.slice(-1000)}`);
+      const audit = readFileSync(join(agentDir, "tools.log"), "utf8");
+      assert.match(audit, new RegExp(`"tool":"${tool}"`));
+      assert.match(audit, /"decision":"block"/);
+      assert.match(audit, reason);
+    } finally {
+      await server.close();
+    }
+  }
+});

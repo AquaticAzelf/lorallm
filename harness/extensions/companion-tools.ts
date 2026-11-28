@@ -15,8 +15,8 @@ const agentDir =
   process.env.PI_CODING_AGENT_DIR ??
   resolve(process.env.USERPROFILE ?? ".", ".pi/agent");
 const stateDir = resolve(agentDir, "..");
-const notesRoot = process.env.KOKOMI_NOTES_ROOT ?? resolve(stateDir, "notes");
-const memoryRoot = process.env.KOKOMI_MEMORY_ROOT ?? resolve(stateDir, "memory");
+const notesRoot = process.env.COMPANION_NOTES_ROOT ?? resolve(stateDir, "notes");
+const memoryRoot = process.env.COMPANION_MEMORY_ROOT ?? resolve(stateDir, "memory");
 
 const text = (value: string) => ({
   content: [{ type: "text" as const, text: value }],
@@ -52,7 +52,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerTool({
     name: "memory_recall",
     label: "Recall memory",
-    description: "Find remembered facts about Azelf in the private memory store.",
+    description: "Find remembered personal facts in the private memory store.",
     parameters: Type.Object({ query: Type.String({ description: "What to look for" }) }),
     async execute(_id, params) {
       await mkdir(memoryRoot, { recursive: true });

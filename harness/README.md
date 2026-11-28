@@ -56,16 +56,23 @@ Pins live in `harness/packages.json`. Do not install either into global Pi setti
 
 Built-in `read`, `bash`, `edit`, `write` are disabled. Every `tool_call` is checked
 by `harness/extensions/permissions.ts` and appended to `tools.log`; the gate fails
-closed. Set `KOKOMI_NOTES_ROOT`, `KOKOMI_MEMORY_ROOT`, and
-`KOKOMI_ALLOWED_DOMAINS` to tighten the boundaries.
+closed. Tool arguments, paths, and domains are required, not optional: the default
+domain allowlist is `duckduckgo.com`, and loopback/private/link-local hosts are
+always blocked even with `COMPANION_ALLOWED_DOMAINS=*`. Set `COMPANION_NOTES_ROOT`,
+`COMPANION_MEMORY_ROOT`, and `COMPANION_ALLOWED_DOMAINS` to change the boundaries.
 
 Search is **DuckDuckGo HTML only** (`pi-web-search` posts to
 `html.duckduckgo.com/html`). There is no Brave key or SearXNG instance in this
 phase. A blocked or rate-limited search returns a bounded error instead of
 hanging; `web_fetch` renders JS-heavy pages with headless Chrome + trafilatura.
 
-Compaction preserves a `## Current state` block via
-`harness/extensions/state.ts`, reading `.superpowers/kokomi-pi/agent/current-state.json`.
+`harness/extensions/state.ts` appends both the editable persona card and a
+`## Current state` block to the system prompt on every run. It writes
+`.superpowers/kokomi-pi/agent/current-state.json` on session start (project from
+the working directory, memory pointers from the memory store) when that file is
+absent; edit it to override. Pi's own compaction summary is left untouched, so
+conversation continuity is preserved and the state block is re-injected after
+compaction.
 
 ## Verification
 

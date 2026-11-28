@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { appendPersonaCard } from "../lib/persona.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (p) => readFileSync(resolve(ROOT, p), "utf8");
@@ -31,4 +32,30 @@ test("persona-card skill has valid frontmatter", () => {
   assert.match(skill, /^---\r?\n/);
   assert.match(skill, /name:\s*persona-card/);
   assert.match(skill, /description:\s*\S+/);
+});
+
+test("no model-visible harness file contains identity facts", () => {
+  const files = [
+    "harness/system-prompt.md",
+    "harness/persona-card.md",
+    ...readdirSync(resolve(ROOT, "harness/extensions"))
+      .filter((f) => f.endsWith(".ts"))
+      .map((f) => `harness/extensions/${f}`),
+    ...readdirSync(resolve(ROOT, "harness/lib"))
+      .filter((f) => f.endsWith(".mjs"))
+      .map((f) => `harness/lib/${f}`),
+  ];
+  for (const file of files) {
+    const text = read(file).toLowerCase();
+    for (const word of FORBIDDEN) {
+      assert.ok(!text.includes(word.toLowerCase()), `${file} contains ${word}`);
+    }
+  }
+});
+
+test("persona card is appended to the system prompt", () => {
+  const card = read("harness/persona-card.md");
+  const prompt = appendPersonaCard("base rules", card);
+  assert.ok(prompt.startsWith("base rules"));
+  assert.ok(prompt.includes("## Tone"));
 });

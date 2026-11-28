@@ -36,16 +36,28 @@ const PATH_TOOLS = new Set([
 
 const deny = (reason) => ({ allowed: false, reason, needsConfirm: false });
 
+export const DEFAULT_DOMAINS = Object.freeze(["duckduckgo.com"]);
+
+function isPrivateHost(host) {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h === "::1" || h === "0.0.0.0") return true;
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h)) return true;
+  if (/^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)) return true;
+  return false;
+}
+
 function domainAllowed(hostname, domains) {
-  if (!domains || domains.length === 0) return true;
+  if (isPrivateHost(hostname)) return false;
+  const list = domains && domains.length ? domains : DEFAULT_DOMAINS;
+  if (list.includes("*")) return true;
   const host = hostname.toLowerCase();
-  return domains.some((d) => {
+  return list.some((d) => {
     const domain = String(d).toLowerCase();
     return host === domain || host.endsWith("." + domain);
   });
 }
 
-export function evaluateToolCall({ toolName, args = {}, roots = {}, domains = [] }) {
+export function evaluateToolCall({ toolName, args = {}, roots = {}, domains = DEFAULT_DOMAINS }) {
   if (!ALLOWED_TOOLS.has(toolName)) return deny("tool_not_allowed");
 
   if (URL_TOOLS.has(toolName)) {
@@ -59,9 +71,10 @@ export function evaluateToolCall({ toolName, args = {}, roots = {}, domains = []
     if (!domainAllowed(url.hostname, domains)) return deny("domain_not_allowed");
   }
 
-  if (PATH_TOOLS.has(toolName) && args.name !== undefined) {
+  if (PATH_TOOLS.has(toolName)) {
+    if (typeof args.name !== "string" || args.name.length === 0) return deny("path_not_allowed");
     const root = toolName.startsWith("memory_") ? roots.memory : roots.notes;
-    if (!root || !isPathAllowed(root, String(args.name))) return deny("path_not_allowed");
+    if (!root || !isPathAllowed(root, args.name)) return deny("path_not_allowed");
   }
 
   return {

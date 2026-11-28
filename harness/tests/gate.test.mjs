@@ -70,3 +70,36 @@ test("memory_remember inside the memory root requires confirmation", () => {
   assert.equal(r.allowed, true);
   assert.equal(r.needsConfirm, true);
 });
+
+test("default configuration blocks unknown domains", () => {
+  const r = evaluateToolCall({
+    toolName: "read_url_content",
+    args: { url: "https://evil.test/x" },
+    roots,
+  });
+  assert.equal(r.allowed, false);
+  assert.match(r.reason, /domain/i);
+});
+
+test("default configuration allows the DuckDuckGo HTML endpoint", () => {
+  const r = evaluateToolCall({
+    toolName: "read_url_content",
+    args: { url: "https://html.duckduckgo.com/html/?q=test" },
+    roots,
+  });
+  assert.equal(r.allowed, true);
+});
+
+test("loopback and link-local addresses are always blocked", () => {
+  for (const url of ["http://127.0.0.1/secret", "http://169.254.169.254/latest", "http://localhost/admin"]) {
+    const r = evaluateToolCall({ toolName: "web_fetch", args: { url }, roots, domains: ["*"] });
+    assert.equal(r.allowed, false, url);
+    assert.match(r.reason, /private|domain/i);
+  }
+});
+
+test("notes tools require a non-empty name", () => {
+  const r = call("notes_read", {});
+  assert.equal(r.allowed, false);
+  assert.match(r.reason, /path/i);
+});
