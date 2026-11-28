@@ -27,12 +27,16 @@ paths above. Notebook staging (not submitted) is in
 
 ## Submission log
 
-- 2026-11-28: 20-step preflight notebook pushed to Kaggle as
-  `uxie2000/lorallm-20-step-kaggle-preflight` (kernel URL resolved from the title
-  slug; the metadata id was `uxie2000/lorallm-kaggle-preflight`). Kaggle status at
-  push time: `KernelWorkerStatus.QUEUED`.
-- No full-run notebook has been submitted. Do not submit the full run until the
-  preflight result JSON shows every checklist item green.
+- 2026-11-28: 20-step preflight notebook was pushed as
+  `uxie2000/lorallm-20-step-kaggle-preflight` and reached `QUEUED`.
+- 2026-11-28: user requested Azelf be specified as **he/him**. The queued kernel
+  was **deleted** (Kaggle has no `cancel` command), both datasets were **deleted**,
+  the persona identity bank was regenerated with he/him/his, train/eval were
+  reassembled (11,050 / 100), all 80 tests and 9/9 validation checks re-passed,
+  and both datasets were **recreated and verified** at the same exact paths.
+- No kernel is currently queued. No full-run notebook has been submitted. Do not
+  submit the full run until the preflight result JSON shows every checklist item
+  green.
 
 ## Artifacts
 

@@ -601,13 +601,18 @@ def test_memory_references_specific_azelf_details():
 # --- Task 4 fix round 1 ------------------------------------------------------
 
 
-def test_identity_never_uses_third_person_pronouns_for_azelf():
-    """Azelf is referred to by name or in second person, never he/him/they."""
-    third_person = re.compile(r"\b(?:he|him|his|they|them|their|theirs)\b",
-                              re.IGNORECASE)
-    for record in read_jsonl("data/persona/identity.jsonl"):
+def test_identity_specifies_azelf_as_he_him():
+    """Azelf is consistently he/him/his; never they/them."""
+    masculine = re.compile(r"\b(?:he|him|his)\b", re.IGNORECASE)
+    neutral = re.compile(r"\b(?:they|them|their|theirs)\b", re.IGNORECASE)
+    records = read_jsonl("data/persona/identity.jsonl")
+    azelf_texts = [message_text(r["messages"]) for r in records
+                   if "Azelf" in message_text(r["messages"])]
+    assert len(azelf_texts) >= 15
+    assert sum(bool(masculine.search(text)) for text in azelf_texts) >= 15
+    for record in records:
         text = message_text(record["messages"])
-        assert not third_person.search(text), text
+        assert not neutral.search(text), text
 
 
 def test_tool_call_envelope_contract_is_documented():
