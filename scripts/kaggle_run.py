@@ -17,9 +17,15 @@ config: ``truncation=True``, ``truncation_side="left"`` (keep the assistant
 answer), ``max_seq_length_hard_ceiling_multiplier=4`` (hard ceiling 8192
 tokens). Rows between 2048 and 8192 tokens are left-truncated; the 968 rows
 flagged by the validator are truncated, never dropped. A row above the hard
-ceiling is a hard failure because ``fail_on_any_error`` is pinned true.
+ceiling is a hard failure because ``fail_on_hard_ceiling`` is pinned true.
 Tool-call records keep their pinned raw JSON envelope in assistant content;
 the runner never re-serializes those messages.
+
+``self_check()`` compares config values against the pinned recipe constants,
+not against values derived from the config itself, so self-consistent drift
+(epochs 2 with a recomputed max_steps) still fails. Custom/non-Trainer keys are
+enumerated in ``required_translation_keys`` and must be documented in the
+runbook; Task 8's notebook validator enforces their actual consumption.
 """
 
 from __future__ import annotations
@@ -27,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +42,7 @@ FULL_CONFIG_PATH = ROOT / "configs" / "kaggle_full.json"
 
 TRAIN_REL = "data/final/train.jsonl"
 EVAL_REL = "data/final/eval.jsonl"
+RUNBOOK_REL = "docs/run_order.md"
 EXPECTED_TRAIN_ROWS = 11050
 EXPECTED_EVAL_ROWS = 100
 
@@ -54,6 +62,36 @@ GRAD_ACCUM = 8
 NUM_GPUS = 1
 EPOCHS = 3
 SAVE_STEPS = 50
+
+# Custom/non-Trainer keys that the Kaggle notebook must translate explicitly.
+# Native HF Trainer arguments (learning_rate, max_steps, batch sizes, save/eval
+# cadence, seed, ...) are intentionally absent. Task 8's validator checks that
+# the notebook consumes every key listed here.
+REQUIRED_TRANSLATION_KEYS = (
+    "name", "dataset", "eval_dataset", "model", "trainer",
+    "stacked_phase", "training_phases", "epochs", "num_gpus",
+    "effective_batch_size", "lora_rank", "lora_alpha", "lora_dropout",
+    "max_seq_length", "truncation", "truncation_side",
+    "max_seq_length_hard_ceiling_multiplier", "drop_overlength_rows",
+    "fail_on_hard_ceiling", "dtype", "load_in_4bit", "load_in_8bit",
+    "enable_thinking", "fail_on_any_error", "ranked_checkpoint_evaluation",
+    "checkpoint_selection_metric", "checkpoint_selection_mode",
+    "preserve_tool_call_envelope", "chat_template_file", "eos_token",
+    "required_translation_keys",
+)
+
+
+def pinned_template_contract() -> tuple[str, str]:
+    """Return the chat-template path and EOS pinned by ``scripts/assemble.py``.
+
+    Importing the assembler (rather than re-typing literals) keeps the run
+    config tied to the exact template and EOS the dataset was rendered with.
+    """
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from scripts.assemble import EOS, TEMPLATE_PATH  # noqa: E402
+
+    return TEMPLATE_PATH.relative_to(ROOT).as_posix(), EOS
 
 
 def load_smoke_config(root: Path | str | None = None) -> dict:
@@ -89,14 +127,20 @@ def compute_max_steps(rows: int, per_device_batch: int, grad_accum: int,
 
 def self_check(cfg: dict, root: Path | str | None = None) -> bool:
     """Fail fast on any config drift that would waste a Kaggle queue slot."""
+    base = Path(root) if root is not None else ROOT
     required = {
         "stacked_phase", "training_phases", "learning_rate", "save_steps",
         "dataset", "eval_dataset", "dtype", "load_in_4bit", "load_in_8bit",
-        "enable_thinking", "fail_on_any_error", "truncation", "truncation_side",
+        "enable_thinking", "fail_on_any_error", "fail_on_hard_ceiling",
+        "truncation", "truncation_side",
         "max_seq_length_hard_ceiling_multiplier", "max_seq_length",
-        "drop_overlength_rows", "ranked_checkpoint_evaluation",
-        "checkpoint_selection_metric", "max_steps", "epochs",
+        "drop_overlength_rows", "preserve_tool_call_envelope",
+        "ranked_checkpoint_evaluation", "checkpoint_selection_metric",
+        "checkpoint_selection_mode", "metric_for_best_model",
+        "greater_is_better", "load_best_model_at_end", "save_total_limit",
+        "eval_strategy", "eval_steps", "max_steps", "epochs",
         "per_device_train_batch_size", "gradient_accumulation_steps", "num_gpus",
+        "chat_template_file", "eos_token", "required_translation_keys",
     }
     missing = sorted(required - set(cfg))
     if missing:
@@ -113,6 +157,21 @@ def self_check(cfg: dict, root: Path | str | None = None) -> bool:
     if cfg["eval_dataset"] != EVAL_REL or cfg["eval_dataset"] == cfg["dataset"]:
         raise ValueError("held-out eval set must stay separate from train holdout")
 
+    # Recipe constants are authoritative: self-consistent drift (e.g. 2 epochs
+    # with a recomputed max_steps) must still fail.
+    for key, value in (
+        ("per_device_train_batch_size", PER_DEVICE_BATCH),
+        ("gradient_accumulation_steps", GRAD_ACCUM),
+        ("num_gpus", NUM_GPUS),
+        ("epochs", EPOCHS),
+    ):
+        if cfg[key] != value:
+            raise ValueError(f"pinned recipe drift: {key}={cfg[key]!r} != {value!r}")
+    if cfg.get("effective_batch_size") != effective_batch_size(
+        PER_DEVICE_BATCH, GRAD_ACCUM, NUM_GPUS
+    ):
+        raise ValueError("effective_batch_size must be 16 for the pinned recipe")
+
     for key, value in PINNED_VALUES.items():
         if cfg[key] != value:
             raise ValueError(
@@ -122,6 +181,8 @@ def self_check(cfg: dict, root: Path | str | None = None) -> bool:
         raise ValueError("hard ceiling must be 8192 tokens (2048 * 4)")
     if cfg["drop_overlength_rows"] is not False:
         raise ValueError("over-length rows must be truncated, never dropped")
+    if cfg["fail_on_hard_ceiling"] is not True:
+        raise ValueError("fail_on_hard_ceiling must be true")
 
     if cfg["dtype"] != "float16" or (cfg["load_in_4bit"] is not False
                                      or cfg["load_in_8bit"] is not False):
@@ -130,18 +191,59 @@ def self_check(cfg: dict, root: Path | str | None = None) -> bool:
         raise ValueError("non-thinking default is required")
     if cfg["fail_on_any_error"] is not True:
         raise ValueError("fail_on_any_error must be true for a fail-fast run")
+    if cfg["preserve_tool_call_envelope"] is not True:
+        raise ValueError(
+            "preserve_tool_call_envelope must be true: raw tool JSON must not be re-serialized"
+        )
 
+    # Checkpoint-ranking keys must agree with one another.
     if cfg["ranked_checkpoint_evaluation"] is not True:
         raise ValueError("ranked checkpoint evaluation is required")
     if cfg["checkpoint_selection_metric"] != "eval_loss":
         raise ValueError("checkpoints must be ranked on held-out eval_loss")
+    if cfg["checkpoint_selection_mode"] != "min":
+        raise ValueError("checkpoint_selection_mode must be 'min' for eval_loss")
+    if cfg["metric_for_best_model"] != cfg["checkpoint_selection_metric"]:
+        raise ValueError("metric_for_best_model must match checkpoint_selection_metric")
+    if cfg["greater_is_better"] is not False:
+        raise ValueError("greater_is_better must be false when ranking by min eval_loss")
+    if cfg["load_best_model_at_end"] is not True:
+        raise ValueError("load_best_model_at_end must be true for ranked checkpoint evaluation")
+    if not isinstance(cfg["save_total_limit"], int) or cfg["save_total_limit"] <= 0:
+        raise ValueError("save_total_limit must be a positive integer")
+    if cfg["eval_strategy"] != "steps" or cfg["eval_steps"] != cfg["save_steps"]:
+        raise ValueError("eval_steps must equal save_steps for ranked checkpoint evaluation")
+
+    # Template/EOS must match the pinned dataset renderer, not re-typed literals.
+    template_rel, eos = pinned_template_contract()
+    if cfg["chat_template_file"] != template_rel:
+        raise ValueError(f"chat_template_file must be {template_rel!r}")
+    if cfg["eos_token"] != eos:
+        raise ValueError(f"eos_token must be {eos!r} from scripts/assemble.py")
+    if not (base / cfg["chat_template_file"]).is_file():
+        raise ValueError(f"pinned chat template missing: {cfg['chat_template_file']}")
+
+    # Custom keys must be enumerated and documented for notebook translation.
+    listed = cfg["required_translation_keys"]
+    if (not isinstance(listed, (list, tuple))
+            or len(listed) != len(REQUIRED_TRANSLATION_KEYS)
+            or set(listed) != set(REQUIRED_TRANSLATION_KEYS)):
+        raise ValueError("required_translation_keys must list every custom key exactly once")
+    absent = sorted(set(listed) - set(cfg))
+    if absent:
+        raise ValueError(f"required_translation_keys references absent config keys: {absent}")
+    runbook = base / RUNBOOK_REL
+    if not runbook.is_file():
+        raise ValueError(f"runbook missing: {RUNBOOK_REL}")
+    documented = runbook.read_text(encoding="utf-8")
+    undocumented = [key for key in REQUIRED_TRANSLATION_KEYS if key not in documented]
+    if undocumented:
+        raise ValueError(
+            f"required_translation_keys undocumented in {RUNBOOK_REL}: {undocumented}"
+        )
 
     expected_steps = compute_max_steps(
-        EXPECTED_TRAIN_ROWS,
-        cfg["per_device_train_batch_size"],
-        cfg["gradient_accumulation_steps"],
-        cfg["epochs"],
-        cfg["num_gpus"],
+        EXPECTED_TRAIN_ROWS, PER_DEVICE_BATCH, GRAD_ACCUM, EPOCHS, NUM_GPUS
     )
     if cfg["max_steps"] != expected_steps:
         raise ValueError(
@@ -171,6 +273,7 @@ def build_config(root: Path | str | None = None) -> dict:
     max_steps = compute_max_steps(
         train_rows, PER_DEVICE_BATCH, GRAD_ACCUM, EPOCHS, NUM_GPUS
     )
+    template_rel, eos = pinned_template_contract()
     cfg = {
         "name": "kaggle_full",
         "dataset": TRAIN_REL,
@@ -218,6 +321,9 @@ def build_config(root: Path | str | None = None) -> dict:
         "metric_for_best_model": "eval_loss",
         "greater_is_better": False,
         "preserve_tool_call_envelope": True,
+        "chat_template_file": template_rel,
+        "eos_token": eos,
+        "required_translation_keys": list(REQUIRED_TRANSLATION_KEYS),
     }
     self_check(cfg, base)
     return cfg

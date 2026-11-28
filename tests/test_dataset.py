@@ -1107,6 +1107,33 @@ def test_kaggle_config_consumes_pinned_truncation_policy():
     assert cfg["max_seq_length_hard_ceiling_multiplier"] == 4
     assert cfg["max_seq_length"] * cfg["max_seq_length_hard_ceiling_multiplier"] == 8192
     assert cfg["drop_overlength_rows"] is False
+    assert cfg["fail_on_hard_ceiling"] is True
+
+
+def test_kaggle_config_pins_template_eos_and_envelope():
+    from scripts.assemble import EOS, TEMPLATE_PATH
+
+    cfg = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    assert cfg["chat_template_file"] == TEMPLATE_PATH.relative_to(ROOT).as_posix()
+    assert cfg["eos_token"] == EOS == "<|im_end|>"
+    assert cfg["preserve_tool_call_envelope"] is True
+    assert cfg["checkpoint_selection_metric"] == cfg["metric_for_best_model"] == "eval_loss"
+    assert cfg["checkpoint_selection_mode"] == "min"
+    assert cfg["greater_is_better"] is False
+    assert cfg["load_best_model_at_end"] is True
+    assert cfg["save_total_limit"] > 0
+
+
+def test_kaggle_translation_keys_are_complete_and_documented():
+    from scripts.kaggle_run import REQUIRED_TRANSLATION_KEYS
+
+    cfg = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    listed = cfg["required_translation_keys"]
+    assert len(listed) == len(set(listed))
+    assert set(listed) == set(REQUIRED_TRANSLATION_KEYS)
+    assert set(listed) <= set(cfg)
+    docs = (ROOT / "docs" / "run_order.md").read_text(encoding="utf-8")
+    assert all(key in docs for key in REQUIRED_TRANSLATION_KEYS)
 
 
 def test_kaggle_config_keeps_stacked_16bit_and_holdout():
@@ -1147,3 +1174,54 @@ def test_kaggle_self_check_fail_fast_on_drift():
         self_check({**cfg, "load_in_4bit": True})
     with pytest.raises(ValueError, match="holdout"):
         self_check({**cfg, "eval_dataset": cfg["dataset"]})
+    # Self-consistent drift must still fail: the recipe constants are authoritative.
+    with pytest.raises(ValueError, match="pinned recipe drift"):
+        self_check({**cfg, "epochs": 2, "max_steps": 1382})
+    with pytest.raises(ValueError, match="fail_on_hard_ceiling"):
+        self_check({**cfg, "fail_on_hard_ceiling": False})
+    with pytest.raises(ValueError, match="preserve_tool_call_envelope"):
+        self_check({**cfg, "preserve_tool_call_envelope": False})
+    with pytest.raises(ValueError, match="greater_is_better"):
+        self_check({**cfg, "greater_is_better": True})
+
+
+def test_kaggle_check_only_rejects_on_disk_drift(tmp_path):
+    """Exercise the real --check-only CLI path on a hand-edited config copy."""
+    import subprocess
+    import sys
+
+    source = ROOT / "configs" / "kaggle_full.json"
+    cfg = json.loads(source.read_text(encoding="utf-8"))
+    script = ROOT / "scripts" / "kaggle_run.py"
+    target = tmp_path / "kaggle_full.json"
+
+    def rejects(mutate, expected):
+        drifted = dict(cfg)
+        mutate(drifted)
+        target.write_text(
+            json.dumps(drifted, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        result = subprocess.run(
+            [sys.executable, str(script), "--check-only", "--output", str(target)],
+            capture_output=True, text=True,
+        )
+        assert result.returncode != 0, (expected, result.stdout, result.stderr)
+        assert expected in result.stderr + result.stdout, result.stderr
+
+    rejects(lambda c: c.update(per_device_train_batch_size=4), "pinned recipe drift")
+    rejects(lambda c: c.update(gradient_accumulation_steps=16), "pinned recipe drift")
+    rejects(lambda c: c.update(epochs=2, max_steps=1382), "pinned recipe drift")
+    rejects(lambda c: c.update(fail_on_hard_ceiling=False), "fail_on_hard_ceiling")
+    rejects(lambda c: c.update(greater_is_better=True), "greater_is_better")
+
+
+def test_kaggle_check_only_accepts_pristine_config(tmp_path):
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "kaggle_run.py"), "--check-only"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "SELF-CHECK OK" in result.stdout

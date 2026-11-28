@@ -28,9 +28,16 @@ end), `max_seq_length_hard_ceiling_multiplier=4` with `max_seq_length=2048`
 (hard ceiling 8192 tokens). Validation reports **968** rows above the 2048-token
 cap by the chars/4 estimate; all of them are left-truncated, **none are dropped**
 (`drop_overlength_rows=false`). A row above the hard ceiling is a hard failure
-(`fail_on_any_error=true`), not a silent clip. Tool-call records keep the pinned
-raw JSON envelope in assistant content verbatim (`preserve_tool_call_envelope=true`);
-nothing re-serializes those messages.
+(`fail_on_hard_ceiling=true`, with `fail_on_any_error=true` for every other fault),
+not a silent clip. Tool-call records keep the pinned raw JSON envelope in
+assistant content verbatim (`preserve_tool_call_envelope=true`); nothing
+re-serializes those messages.
+
+The dataset renderer pin is carried into the run spec unchanged:
+`chat_template_file="scripts/qwen35_chat_template.jinja"` and
+`eos_token="<|im_end|>"` (both read from `scripts/assemble.py` when the config is
+generated, never re-typed). The notebook must apply that exact template and EOS
+to every record.
 
 ## 2. Kaggle full run
 
@@ -67,3 +74,52 @@ If either regresses, return to step 3 with the next-best checkpoint.
 
 Ship the benchmarked Q4 artifact with the Kokomi/Azelf companion identity and
 non-thinking default; keep the FP16 master as the rollback source.
+
+## Required translation keys (Kaggle notebook contract)
+
+`configs/kaggle_full.json` is a canonical spec, not a ready-made Trainer call.
+The following custom/non-Trainer keys must be translated explicitly by the
+Kaggle notebook; native Trainer arguments (learning rate, `max_steps`, batch
+sizes, save/eval cadence, seed) are deliberately not in this list.
+`python scripts/kaggle_run.py --check-only` fails if the list is missing,
+incomplete, undocumented here, or if any listed key is absent from the config.
+Task 8's notebook validator enforces actual consumption of every key.
+
+```
+name
+dataset
+eval_dataset
+model
+trainer
+stacked_phase
+training_phases
+epochs
+num_gpus
+effective_batch_size
+lora_rank
+lora_alpha
+lora_dropout
+max_seq_length
+truncation
+truncation_side
+max_seq_length_hard_ceiling_multiplier
+drop_overlength_rows
+fail_on_hard_ceiling
+dtype
+load_in_4bit
+load_in_8bit
+enable_thinking
+fail_on_any_error
+ranked_checkpoint_evaluation
+checkpoint_selection_metric
+checkpoint_selection_mode
+preserve_tool_call_envelope
+chat_template_file
+eos_token
+required_translation_keys
+```
+
+Ranking keys must stay consistent: `checkpoint_selection_mode=min` with
+`metric_for_best_model=checkpoint_selection_metric=eval_loss`,
+`greater_is_better=false`, `load_best_model_at_end=true`, and a positive
+`save_total_limit` keep the best five checkpoints by held-out `eval_loss`.
