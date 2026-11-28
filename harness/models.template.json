@@ -1,0 +1,19 @@
+{
+  "providers": {
+    "kokomi-local": {
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "models": [
+        {
+          "id": "kokomi-q4",
+          "api": "openai-completions",
+          "reasoning": false,
+          "input": ["text"],
+          "contextWindow": 8192,
+          "maxTokens": 1024
+        }
+      ]
+    }
+  }
+}
