@@ -1084,3 +1084,66 @@ def test_validate_checks_every_assistant_turn_envelope():
     brace_prose = _chat("tool_calls", "weather?")
     brace_prose["messages"][1]["content"] = 'Sure: {"tool": "get_weather"}'
     assert not check_tool_envelope([brace_prose], []).passed
+
+
+# --- Task 7: Kaggle run package ----------------------------------------------
+
+
+def test_kaggle_config_matches_spec():
+    cfg = json.load(open("configs/kaggle_full.json"))
+    assert cfg["stacked_phase"] is True
+    assert cfg["learning_rate"] == 2e-5
+    assert cfg["save_steps"] > 0
+    assert cfg["dataset"] == "data/final/train.jsonl"
+
+
+def test_kaggle_config_consumes_pinned_truncation_policy():
+    smoke = json.loads((ROOT / "configs" / "smoke_local.json").read_text(encoding="utf-8"))
+    cfg = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    for key in ("truncation", "truncation_side", "max_seq_length_hard_ceiling_multiplier"):
+        assert cfg[key] == smoke[key], key
+    assert cfg["truncation"] is True
+    assert cfg["truncation_side"] == "left"
+    assert cfg["max_seq_length_hard_ceiling_multiplier"] == 4
+    assert cfg["max_seq_length"] * cfg["max_seq_length_hard_ceiling_multiplier"] == 8192
+    assert cfg["drop_overlength_rows"] is False
+
+
+def test_kaggle_config_keeps_stacked_16bit_and_holdout():
+    cfg = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    assert cfg["stacked_phase"] is True
+    assert cfg["training_phases"] == 1
+    assert cfg["dtype"] == "float16"
+    assert cfg["load_in_4bit"] is False
+    assert cfg["load_in_8bit"] is False
+    assert cfg["enable_thinking"] is False
+    assert cfg["fail_on_any_error"] is True
+    assert cfg["eval_dataset"] == "data/final/eval.jsonl"
+    assert cfg["dataset"] != cfg["eval_dataset"]
+    assert cfg["ranked_checkpoint_evaluation"] is True
+    assert cfg["checkpoint_selection_metric"] == "eval_loss"
+
+
+def test_kaggle_runner_step_count_and_config_round_trip():
+    from scripts.kaggle_run import build_config, compute_max_steps, self_check
+
+    assert compute_max_steps(11050, 2, 8, 3) == 2073
+    assert compute_max_steps(11050, 2, 8, 2) == 1382
+    cfg = build_config()
+    on_disk = json.loads((ROOT / "configs" / "kaggle_full.json").read_text(encoding="utf-8"))
+    assert cfg == on_disk
+    assert cfg["max_steps"] == 2073
+    assert self_check(cfg) is True
+
+
+def test_kaggle_self_check_fail_fast_on_drift():
+    import pytest
+    from scripts.kaggle_run import build_config, self_check
+
+    cfg = build_config()
+    with pytest.raises(ValueError, match="truncation_side"):
+        self_check({**cfg, "truncation_side": "right"})
+    with pytest.raises(ValueError, match="QLoRA"):
+        self_check({**cfg, "load_in_4bit": True})
+    with pytest.raises(ValueError, match="holdout"):
+        self_check({**cfg, "eval_dataset": cfg["dataset"]})
