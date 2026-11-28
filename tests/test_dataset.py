@@ -1225,3 +1225,18 @@ def test_kaggle_check_only_accepts_pristine_config(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "SELF-CHECK OK" in result.stdout
+
+
+# --- Task 8: Kaggle preflight gate -------------------------------------------
+
+
+def test_preflight_config_and_static_validation():
+    cfg = json.load(open("configs/kaggle_preflight.json"))
+    assert cfg["max_steps"] == 20
+    assert cfg["load_in_4bit"] is False
+    assert cfg["fail_on_any_error"] is True
+    assert cfg["dataset"] == "data/final/train.jsonl"
+    assert Path("notebooks/kaggle_preflight.ipynb").exists()
+    from scripts.validate_notebook import validate_notebook_source
+    report = validate_notebook_source("notebooks/kaggle_preflight.ipynb")
+    assert report["ok"] is True
