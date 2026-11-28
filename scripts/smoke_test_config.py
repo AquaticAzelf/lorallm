@@ -16,8 +16,14 @@ def build_config() -> dict:
     The 2B base stays in FP16 (never 4-bit/QLoRA). Blue-gradient memory on a
     6 GB RTX 3050 is tight: batch 1, gradient checkpointing, an 8-bit AdamW
     optimizer state and Unsloth's memory-efficient trainer are all part of the
-    pinned recipe. The 2048-token cap is the brief's value; see the Task 6
-    report for the truncation/VRAM concerns it raises.
+    pinned recipe.
+
+    Truncation policy (Task 6 fix round 1): rows estimated above 2048 tokens
+    are truncated from the LEFT so the assistant answer at the end survives;
+    rows estimated above 4x the cap are a hard failure, not silently clipped.
+    The validator reports how many rows exceed the cap; it never drops or
+    rewrites dataset rows. Token estimate is chars/4 when no tokenizer is
+    available, which is the case in the local validation suite.
     """
     return {
         "name": "smoke_local",
@@ -30,6 +36,9 @@ def build_config() -> dict:
         "lora_alpha": 32,
         "lora_dropout": 0.0,
         "max_seq_length": 2048,
+        "truncation": True,
+        "truncation_side": "left",
+        "max_seq_length_hard_ceiling_multiplier": 4,
         "per_device_train_batch_size": 1,
         "gradient_accumulation_steps": 8,
         "gradient_checkpointing": True,

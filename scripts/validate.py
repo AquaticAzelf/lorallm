@@ -31,10 +31,14 @@ from scripts.assemble import (  # noqa: E402
     EVAL_QUOTAS, EOS, normalize_record, read_jsonl, render_qwen35,
 )
 from scripts.config import BANNED_TERMS, COUNTS, PATHS, SOURCE_ALLOWLIST  # noqa: E402
-from scripts.curate_general import MIN_PER_CATEGORY, REQUIRED_CATEGORIES  # noqa: E402
+from scripts.curate_general import (  # noqa: E402
+    MIN_PER_CATEGORY, PERMITTED_LICENSES, REQUIRED_CATEGORIES,
+)
+from scripts.smoke_test_config import build_config  # noqa: E402
 
 MIN_IDENTITY_PHRASES = 20
 GENERAL_FLOOR = 0.60
+CHARS_PER_TOKEN_ESTIMATE = 4  # used when no tokenizer is available
 _AUTHORS_THINKING = re.compile(r"<think>\n(?!\n</think>)")
 _IDENTITY_FACTS = (
     re.compile("Sangonomiya Kokomi", re.IGNORECASE),
@@ -118,29 +122,74 @@ def check_template_eos(train: list[dict], evals: list[dict]) -> CheckResult:
     )
 
 
+def check_sequence_length(train: list[dict], evals: list[dict]) -> CheckResult:
+    """Report rows over max_seq_length; fail only above the 4x hard ceiling.
+
+    Token length is estimated as chars/4 because the validation suite has no
+    tokenizer dependency. Rows under the ceiling are left untouched here: the
+    pinned trainer truncates them from the left, and this suite never drops or
+    rewrites dataset rows. Only rows above the hard ceiling are a hard failure.
+    """
+    smoke = build_config()
+    max_seq_length = smoke["max_seq_length"]
+    ceiling = smoke["max_seq_length_hard_ceiling_multiplier"] * max_seq_length
+    lengths = [
+        len(record["text"]) / CHARS_PER_TOKEN_ESTIMATE
+        for record in train + evals
+        if isinstance(record.get("text"), str)
+    ]
+    over = sum(length > max_seq_length for length in lengths)
+    above = sum(length > ceiling for length in lengths)
+    detail = (
+        f"max_seq_length={max_seq_length}, hard_ceiling_tokens={ceiling}, "
+        f"over_length_rows={over}, above_hard_ceiling={above} "
+        f"(chars/{CHARS_PER_TOKEN_ESTIMATE} estimate)"
+    )
+    return CheckResult("sequence_length_ceiling", above == 0, detail)
+
+
 def check_tool_envelope(train: list[dict], evals: list[dict]) -> CheckResult:
-    """Tool calls stay a raw JSON envelope in assistant content, never native fields."""
+    """Validate every assistant turn's envelope; report rows with none.
+
+    A tool_calls row may legitimately end with a clarification or refusal
+    instead of a call (the generator pins these), so a row with no envelope
+    anywhere is counted in the detail but does not fail. Any brace-bearing
+    assistant turn that is not a well-formed pinned envelope does fail, in
+    whichever position it appears.
+    """
     native = sum("tool_calls" in record for record in train + evals)
     malformed = 0
-    calls = 0
+    envelopes = 0
+    without_envelope = 0
     for record in train + evals:
         if record.get("category") != "tool_calls":
             continue
-        reply = next(
-            (m["content"] for m in reversed(record["messages"]) if m["role"] == "assistant"),
-            "",
-        )
-        if not reply.lstrip().startswith("{"):
-            continue
-        calls += 1
-        try:
-            call = json.loads(reply)
-        except (TypeError, ValueError):
-            malformed += 1
-            continue
-        if not isinstance(call, dict) or set(call) != {"tool", "arguments"}:
-            malformed += 1
-    detail = f"raw envelopes={calls}, malformed={malformed}, native tool_calls keys={native}"
+        row_envelopes = 0
+        for message in record["messages"]:
+            if message.get("role") != "assistant":
+                continue
+            content = message.get("content", "")
+            if not isinstance(content, str) or "{" not in content:
+                continue
+            if not content.lstrip().startswith("{"):
+                malformed += 1  # envelope-shaped text inside prose
+                continue
+            row_envelopes += 1
+            envelopes += 1
+            try:
+                call = json.loads(content)
+            except (TypeError, ValueError):
+                malformed += 1
+                continue
+            if not isinstance(call, dict) or set(call) != {"tool", "arguments"}:
+                malformed += 1
+        if row_envelopes == 0:
+            without_envelope += 1
+    detail = (
+        f"assistant_envelopes={envelopes}, malformed={malformed}, "
+        f"rows_without_envelope={without_envelope} (clarification/refusal replies are valid), "
+        f"native tool_calls keys={native}"
+    )
     return CheckResult("tool_call_envelope", native == 0 and malformed == 0, detail)
 
 
@@ -172,13 +221,13 @@ def check_task_diversity(train: list[dict], evals: list[dict]) -> CheckResult:
 
 
 def check_license_allowlist(train: list[dict], evals: list[dict]) -> CheckResult:
-    """Every general row needs an allowlisted source id and a non-empty license."""
+    """Every general row needs an allowlisted source and a fine-tuning-permitted license."""
     general = [record for record in train + evals if record.get("category") == "general"]
     bad = [
         (record.get("source_id"), record.get("license"))
         for record in general
         if record.get("source_id") not in SOURCE_ALLOWLIST
-        or not str(record.get("license", "")).strip()
+        or str(record.get("license", "")).strip() not in PERMITTED_LICENSES
     ]
     return CheckResult(
         "license_allowlist",
@@ -206,6 +255,7 @@ CHECKS = (
     check_identity_without_system_prompt,
     check_no_lore,
     check_template_eos,
+    check_sequence_length,
     check_tool_envelope,
     check_general_majority,
     check_task_diversity,
@@ -216,6 +266,7 @@ CHECK_NAMES = (
     "identity_without_system_prompt",
     "no_lore_leakage",
     "template_eos_non_thinking",
+    "sequence_length_ceiling",
     "tool_call_envelope",
     "general_majority",
     "task_diversity",

@@ -835,6 +835,9 @@ def test_general_majority_and_smoke_config():
         cfg = json.load(handle)
     assert cfg["max_steps"] == 200
     assert cfg["load_in_4bit"] is False
+    assert cfg["truncation"] is True
+    assert cfg["truncation_side"] == "left"
+    assert cfg["max_seq_length_hard_ceiling_multiplier"] == 4
 
 
 def test_smoke_config_pins_rtx3050_settings():
@@ -853,6 +856,9 @@ def test_smoke_config_pins_rtx3050_settings():
     assert cfg["load_in_4bit"] is False
     assert cfg["enable_thinking"] is False       # non-thinking default
     assert cfg["save_steps"] > 0                 # checkpointing on
+    assert cfg["truncation"] is True             # explicit truncation policy
+    assert cfg["truncation_side"] == "left"      # keep the assistant answer
+    assert cfg["max_seq_length_hard_ceiling_multiplier"] == 4
 
 
 def _chat(category="general", text="hello"):
@@ -917,6 +923,7 @@ def test_validate_detects_missing_task_category():
 
 
 def test_validate_detects_disallowed_general_source():
+    from scripts.curate_general import PERMITTED_LICENSES
     from scripts.validate import check_license_allowlist
 
     good = {
@@ -924,8 +931,14 @@ def test_validate_detects_disallowed_general_source():
         "source_id": "HuggingFaceTB/smoltalk", "license": "Apache-2.0",
     }
     assert check_license_allowlist([good], []).passed
+    assert all(
+        check_license_allowlist([{**good, "license": license}], []).passed
+        for license in PERMITTED_LICENSES
+    )
     assert not check_license_allowlist([{**good, "source_id": "not/allowlisted"}], []).passed
     assert not check_license_allowlist([{**good, "license": ""}], []).passed
+    assert not check_license_allowlist([{**good, "license": "GPL-3.0"}], []).passed
+    assert not check_license_allowlist([{**good, "license": "Proprietary"}], []).passed
 
 
 def test_validate_detects_template_and_eos_drift():
@@ -1010,3 +1023,64 @@ def test_validate_cli_prints_table_and_exit_code(monkeypatch, capsys, tmp_path):
                         lambda root=None: [validate.CheckResult("demo", False, "bad")])
     assert validate.main(["--root", str(tmp_path)]) == 1
     assert "FAIL" in capsys.readouterr().out
+
+
+def test_validate_reports_overlength_rows_and_hard_ceiling():
+    from scripts.smoke_test_config import build_config
+    from scripts.validate import check_sequence_length
+
+    max_seq_length = build_config()["max_seq_length"]
+    ceiling = 4 * max_seq_length
+
+    def sized(chars):
+        return {"text": "x" * chars}
+
+    at_limit = check_sequence_length([sized(max_seq_length * 4)], [])
+    assert at_limit.passed
+    assert "over_length_rows=0" in at_limit.detail
+
+    over = check_sequence_length([sized(max_seq_length * 4 + 4)], [])
+    assert over.passed
+    assert "over_length_rows=1" in over.detail
+    assert f"max_seq_length={max_seq_length}" in over.detail
+    assert f"hard_ceiling_tokens={ceiling}" in over.detail
+
+    above_ceiling = check_sequence_length([sized(max_seq_length * 16 + 4)], [])
+    assert not above_ceiling.passed
+    assert "above_hard_ceiling=1" in above_ceiling.detail
+
+
+def test_validate_checks_every_assistant_turn_envelope():
+    from scripts.validate import check_tool_envelope
+
+    call = json.dumps({"tool": "get_weather",
+                       "arguments": {"city": "Oslo", "units": "celsius"}})
+    multi = {
+        "category": "tool_calls",
+        "messages": [
+            {"role": "user", "content": "weather?"},
+            {"role": "assistant", "content": call},
+            {"role": "user", "content": "and tomorrow?"},
+            {"role": "assistant", "content": call},
+        ],
+    }
+    result = check_tool_envelope([multi], [])
+    assert result.passed
+    assert "assistant_envelopes=2" in result.detail
+
+    broken_early = {**multi, "messages": [
+        multi["messages"][0],
+        {"role": "assistant", "content": '{"tool": "get_weather"}'},
+        multi["messages"][2],
+        multi["messages"][3],
+    ]}
+    assert not check_tool_envelope([broken_early], []).passed
+
+    clarification = _chat("tool_calls", "weather?")
+    no_envelope = check_tool_envelope([clarification], [])
+    assert no_envelope.passed
+    assert "rows_without_envelope=1" in no_envelope.detail
+
+    brace_prose = _chat("tool_calls", "weather?")
+    brace_prose["messages"][1]["content"] = 'Sure: {"tool": "get_weather"}'
+    assert not check_tool_envelope([brace_prose], []).passed

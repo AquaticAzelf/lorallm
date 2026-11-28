@@ -13,6 +13,7 @@
   "lora_dropout": 0.0,
   "lora_rank": 16,
   "max_seq_length": 2048,
+  "max_seq_length_hard_ceiling_multiplier": 4,
   "max_steps": 200,
   "model": "huihui-ai/Huihui-Qwen3.5-2B-abliterated",
   "name": "smoke_local",
@@ -23,5 +24,7 @@
   "seed": 20261128,
   "stacked_phase": true,
   "trainer": "unsloth",
+  "truncation": true,
+  "truncation_side": "left",
   "warmup_steps": 10
 }
