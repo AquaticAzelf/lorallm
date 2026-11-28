@@ -27,8 +27,9 @@ if ((Test-Path $settingsTemplate) -and -not (Test-Path $settingsDest)) {
   -e (Join-Path $PSScriptRoot "extensions/companion-tools.ts") `
   -e (Join-Path $PSScriptRoot "extensions/state.ts") `
   -e (Join-Path $packageDir "pi-web-search") `
-  -e (Join-Path $packageDir "pi-web-fetch") `
+  -e (Join-Path $packageDir "pi-web-fetch/node_modules/pi-web-fetch/index.ts") `
   --no-builtin-tools `
   --tools search_web,read_url_content,find_text_in_url_content,summarize_url_content,web_fetch,notes_read,notes_write,memory_recall,memory_remember,current_time `
   --model kokomi-local/kokomi-q4 `
+  --api-key local `
   @args
