@@ -383,3 +383,7 @@ boundary**, never the model.
 7. Benchmark before and after merging and quantization.
 8. Test the exact architecture in the exact runtime.
 9. Build in stages: working inference, then data, then adapter, then tools, then app.
+10. For web searches, use DuckDuckGo's HTML endpoint
+    (`https://html.duckduckgo.com/html/?q=...`) via `webfetch`. Do not substitute the
+    `websearch` tool or guessed direct URLs for a search; fetch a specific page only
+    after a search has identified it.
