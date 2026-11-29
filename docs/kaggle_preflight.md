@@ -1,14 +1,15 @@
 # Kaggle preflight gate (Task 8)
 
-Mandatory gate before any full-run submission. **No submission was made while
-creating these artifacts.** The Kaggle API is used only for status checks, and
-any submission requires the user's explicit go-ahead.
+Mandatory gate before any full-run submission. The 20-step preflight notebook **was
+submitted** and has been **QUEUED ~28 hours**. Do **not** cancel or edit it. The
+full 2,073-step notebook is **NOT submitted**. The Kaggle API is used for status
+checks only; any new submission requires the user's explicit go-ahead.
 
-**Overall status: LOCAL GATES GREEN; KAGGLE DRY-RUN PENDING.** Static validation
-of both notebooks and all four local gates are green, including the 200-step
-local smoke test. The Kaggle dry-run checklist items remain pending until a
-notebook actually runs on Kaggle. **No full-run submission without first passing
-the 20-step preflight notebook on Kaggle, and without the user's explicit go-ahead.**
+**Overall status: LOCAL GATES GREEN; PREFLIGHT QUEUED ON KAGGLE (~28h); FULL RUN NOT
+SUBMITTED.** Static validation of both notebooks and all four local gates are green,
+including the 200-step local smoke test. The Kaggle checklist items remain pending
+until the queued notebook actually runs. **No full-run submission without first
+passing the preflight, and without the user's explicit go-ahead.**
 
 ## Kaggle datasets created (verified)
 
@@ -294,7 +295,7 @@ the remaining blocker is only the Kaggle dry run itself.
 3. Submission stays forbidden until `notebooks/kaggle_full.ipynb` exists, is
    byte-identical to its builder, validates green under `--profile full`, and
    gate 4 is green.
-4. After submission, make **no edits** to a queued notebook. If a defect is
-   found, cancel the queued run, fix, statically re-validate, and resubmit from
-   scratch — never patch a live queue.
+4. After submission, make **no edits** to a queued notebook and do **not cancel**
+   it. Any defect is handled in a later run or upgrade, never by patching or killing
+   the live queue.
 5. The Kaggle API is used only for status checks until the user says go.

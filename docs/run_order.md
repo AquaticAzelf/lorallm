@@ -12,7 +12,8 @@ Kaggle queues notebooks, not JSON configs. It is generated deterministically by
 `python scripts/build_full_notebook.py` (verify with `--check`) and statically
 validated by `python scripts/validate_notebook.py --profile full`.
 **Submission stays forbidden until that notebook exists, is byte-identical to
-its builder, and validates green.** No Kaggle submission has been made.
+its builder, and validates green.** The 20-step preflight **is queued (~28h)**;
+the full run is **NOT submitted**. Do not cancel or edit the queued preflight.
 
 ## Step-count computation (why `max_steps` is 2073)
 
@@ -80,7 +81,7 @@ Check the local mirror before queueing with
 `python scripts/check_input_layout.py --profile full`; the same check is embedded
 in the static validator's `input_layout` report field.
 
-### Step 4 local gates (all green except gate 4)
+### Step 4 local gates (all green, including gate 4)
 
 ```
 python scripts/build_preflight_notebook.py --check
@@ -116,7 +117,12 @@ Convert the FP16 master to a Q4 (e.g. Q4_K_M) artifact for deployment.
 ## 6. Benchmark
 
 Measure quality on the held-out eval set and latency/memory on the target host.
-If either regresses, return to step 3 with the next-best checkpoint.
+Test **everything** the user asked for: web research (Reddit/YouTube freshness and
+source quality), file generation, general assistant capability, tool calling,
+persona/voice, "new thing doesn't exist" false denial (e.g. Qwen3.8-style questions
+answered from older data), and compaction continuity at 8K/16K/32K. Compare base,
+adapter, FP16 master and Q4. No distillation before this. If either quality or
+latency regresses, return to step 3 with the next-best checkpoint.
 
 ## 7. Deploy
 

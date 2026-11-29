@@ -31,8 +31,9 @@ This records decisions and plans; it is not evidence that implementation is comp
   notebook is **NOT submitted** and must wait for the preflight result.
 - **Next:** check preflight status → download result JSON → verify every checklist
   item → only then push the full notebook → evaluate checkpoints → merge adapter
-  into FP16 master → quantize Q4 → benchmark → deploy in the Rust host.
-- **Rust harness:** design discussion just started; nothing approved or built yet.
+  into FP16 master → quantize Q4 → benchmark → deploy in the Pi harness.
+- **Pi harness:** designed and largely implemented under `harness/`; Stage 0 passed.
+  Pending: selective MCP enablement, reach-mcp, context size.
 
 ---
 
@@ -59,7 +60,7 @@ These are settled. Do not silently reopen them.
 | Master checkpoint | Merge the adapter into a **copy** of the abliterated base in FP16. |
 | Deployment | **Q4 GGUF** via llama.cpp (start with Q4_K_M; compare a current UD-Q4_K_XL / Q5_K_M fallback). Benchmark against the FP16 master. |
 | Checkpoint safety | Original abliterated base, adapter, FP16 master, and GGUFs are all kept as separate artifacts. Never overwrite the only copy. |
-| Host application | Rust desktop app on Windows 11, with an inference-backend abstraction (llama.cpp first). |
+| Host application | Stock Pi 1.7.0 harness with local host-gated extensions (`docs/pi_harness_design.md`); Rust desktop app deferred. |
 | Identity | Kokomi / Sangonomiya Kokomi; she/her; married to **Azelf** (the user); an AI assistant/companion, **not** an autonomous agent. Baked into the LoRA weights. |
 
 ---
@@ -237,7 +238,7 @@ Two layers:
 8. Benchmark the master on the held-out set.
 9. Quantize a copy of the master to Q4_K_M; compare UD-Q4_K_XL / Q5_K_M fallback.
    Benchmark each against the master, especially tool calls and persona consistency.
-10. Deploy the best Q4 GGUF in the Rust host via llama.cpp.
+10. Deploy the best Q4 GGUF in the Pi harness via llama.cpp.
 11. Retain: abliterated base, adapter(s), FP16 master, GGUFs, eval logs, config.
 
 ---
@@ -314,8 +315,9 @@ ability while adding persona — not by trying to memorize facts.
 1. Keep multi-turn samples with excellent input quality and reward score 5.
 2. Keep single-turn samples with excellent input quality and above-median reward.
 3. Add back underrepresented task categories (advice seeking, information seeking,
-   creative writing, instruction following, code) with slightly relaxed thresholds so
-   diversity survives. Do **not** filter on quality alone.
+   creative writing, instruction following) with slightly relaxed thresholds so
+   diversity survives. Do **not** add code: no coding tasks are planned; drop the
+   ~1,182 code rows in the next dataset upgrade. Do **not** filter on quality alone.
 4. Subsample to ~9,000 general examples, stratified across task types and turn structure.
 5. Decontaminate against the held-out eval set and deduplicate.
 
@@ -326,8 +328,9 @@ gradient accumulation, frequent checkpoints. Local 200-step smoke test before Ka
 
 ## 9. Deployment and inference settings
 
-- Runtime: llama.cpp / `llama-server`, OpenAI-compatible endpoint for the Rust host.
-- Thinking **off**. Context 8K–16K for daily use (not 256K) to save memory.
+- Runtime: llama.cpp / `llama-server`, OpenAI-compatible endpoint for the Pi harness.
+- Thinking **off**. Context **32K minimum**, 64K if measured to work. Measure with
+  KV-cache quantization off before assuming a limit; keep retrieval/compaction regardless.
 - Sampling: `temp=1.0, top_p=1.0, top_k=20, presence_penalty=1.5–2.0,
   repetition_penalty=1.0`.
 - Host-side safeguards: max token cap, stop-token handling, repetition detection,
@@ -338,7 +341,7 @@ gradient accumulation, frequent checkpoints. Local 200-step smoke test before Ka
 
 ## 10. Safety and permissions
 
-The abliterated base has reduced safety filtering, so **the Rust host is the security
+The abliterated base has reduced safety filtering, so **the Pi host is the security
 boundary**, never the model.
 
 - Narrow, explicit tool schemas; validate arguments before execution.
@@ -368,7 +371,7 @@ boundary**, never the model.
 - Define the editable persona card fields with the user.
 - Verify the Kaggle GPU and precision support at runtime when training starts.
 - Author the dataset and held-out eval set (next major step).
-- Later phases: RAG/memory store, additional narrow tools, Rust UI framework choice.
+- Later phases: RAG/memory store, additional narrow tools, post-benchmark harness upgrades.
 - 2026-11-29 decision: **do not cancel or change the queued preflight** (it had been
   waiting ~28 hours). The 41 explicit "I can't" rows stay in this run. They were a
   mistake given the abliterated base; **strip them in the next upgrade**, accepting
@@ -398,43 +401,33 @@ boundary**, never the model.
 - 2026-11-29: images are **not needed now**; drop vision/mmproj from the near-term
   plan. Qwen3.5 supports images via a separate `mmproj` GGUF, but the LoRA is
   text-only.
-- 2026-11-29 web research (DuckDuckGo HTML): free/self-hosted X+Reddit scraper
-  APIs exist (e.g. `S17S17/X-Reddit-Scraper-API-V2`, no paid keys, but X needs the
-  user's own session cookies — avoid that for now); YouTube works via `yt-dlp` /
-  hidden endpoints with no key; Nitter is mostly dead after X's cease-and-desist;
-  Reddit's `.json` endpoint closed in 2026 and its free API is 100 queries/min
-  with commercial use paid. Pi can use MCP servers (`pi-mcp-extension` / built-in
-  since 0.99), and `firecrawl/pi-firecrawl` exists but is an external service.
-  For "new thing doesn't exist" errors, the standard fix is search-first behavior
-  plus a host rule to verify before denying — not memorizing new facts.
-- 2026-11-29 Agent-Reach research: `Panniantong/Agent-Reach` (MIT, ~116k stars) is
-  a real read-only CLI for 16 platforms. Default channels: GitHub, YouTube
-  (subtitles/transcript), web, Bilibili, V2EX. Reddit is optional and X is
-  experimental — both need login; it copies that site's browser session into a
-  private browser and recommends an alternate account. It is not a Pi plugin, but
-  any agent can call its CLI or MCP/skill wrappers.
-- 2026-11-29 `reach-mcp` (PyPI, MIT, by xyonium) is a separate MCP server with 33
-  sources. Free core: Reddit (RSS + scrape, no key), YouTube (yt-dlp, no key),
-  HN, GitHub, arXiv, web via Searxng, Jina `read_url`. X is gated off by default
-  and needs `AUTH_TOKEN`/`CT0` cookies. Per-call `sources`, time window, raw rows
-  or synthesized brief, polite pacing, honest per-source failure summary. Other
-  options found: Firecrawl MCP (external service), Crawl4AI (open-source/self-host
-  or hosted free credits), Apify ($5 free/mo), ScrapeCreators (100 one-time).
-  Recommendation: try `reach-mcp` free core + keep our `pi-web-search` for DDG
-  HTML + keep `pi-web-fetch` for JS pages; leave X off unless the user later
-  chooses an alternate account. Pi has built-in MCP since 0.99, but our launcher
-  passes `--no-mcp` and the permission gate allowlist must be extended for MCP
-  tool names before enabling it.
-- 2026-11-29: vision is wanted. Qwen3.5 is natively multimodal and llama.cpp can
-  use images via a separate `mmproj` GGUF sidecar. Our LoRA is text-only, so the
-  base vision can work at inference if conversion keeps `mmproj`, but no image
-  behavior was trained.
-- 2026-11-29 web goal: current information from real sources (Reddit, X, YouTube,
-  live product/market pages) rather than stale blog rankings. "Scrape any site"
-  is not realistic: Reddit's free API is 100 queries/min but commercial use needs
-  a paid contract and its `.json` endpoint closed in 2026; X API is paid; many
-  sites block bots. Use search + fetch + headless rendering + site-specific
-  handlers, and choose a small set of trusted sources with the user.
+- 2026-11-29 web research (DuckDuckGo HTML): free/self-hosted scraper projects exist,
+  but Reddit's free API is 100 queries/min and its `.json` endpoint closed in 2026;
+  YouTube works via `yt-dlp` with no key; Nitter is mostly dead. Web research claims
+  here came from search results and are not independently verified in this repo.
+  For "new thing doesn't exist" errors, the fix is search-first behavior plus a host
+  rule to verify before denying — not memorizing new facts.
+- 2026-11-29 Agent Reach (`Panniantong/Agent-Reach`, MIT, ~116k stars) is a real
+  read-only CLI for 16 platforms: GitHub, YouTube subtitles, web, Bilibili, V2EX by
+  default; Reddit optional, X experimental, both requiring login. It is **backup only**;
+  it is not a Pi plugin.
+- 2026-11-29 **APPROVED fresh-source tool: `reach-mcp`** (PyPI, MIT, by xyonium).
+  Reddit (RSS + scrape) and YouTube (yt-dlp) are the priority and need no keys;
+  other sources are bonus. **X is dropped entirely** — no cookies, no login, no
+  alternate account. Keep `pi-web-search` for DDG HTML discovery and `pi-web-fetch`
+  for JS-heavy pages. Pi MCP must be enabled selectively, the gate allowlist extended
+  to the exact exported MCP tool names, and MCP tools kept read-only.
+- 2026-11-29 web goal: current information from real sources (Reddit, YouTube, live
+  product/market pages) rather than stale blog rankings. "Scrape any site" is not
+  realistic. Choose a small set of trusted sources with the user.
+- 2026-11-29 benchmark scope (user: "test everything"): web research, file
+  generation, general assistant capability, tool calling, persona/voice, "new thing
+  doesn't exist" false denial (e.g. Qwen3.8-style questions answered with older
+  Qwen3.5 data), and compaction continuity at 8K/16K/32K. Benchmarks happen **after**
+  the trained model exists, before distillation or new data.
+- 2026-11-29 standing rule: the **only hard rule is "no paid services without asking."**
+  Do not add other hard rules silently — if a capability is unavailable, say so out
+  loud and explain why, rather than quietly dropping it. Preferences are not rules.
 
 ---
 
@@ -453,3 +446,8 @@ boundary**, never the model.
     (`https://html.duckduckgo.com/html/?q=...`) via `webfetch`. Do not substitute the
     `websearch` tool or guessed direct URLs for a search; fetch a specific page only
     after a search has identified it.
+11. Measure, do not assume: verify flags, memory, context length and tool names in
+    the exact runtime before treating them as settled.
+12. Never silently hard-rule a capability away. State the limitation and why. The only
+    hard rule is "no paid services without explicit approval"; everything else is a
+    preference that can be revisited.
