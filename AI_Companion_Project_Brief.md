@@ -369,6 +369,18 @@ boundary**, never the model.
 - Verify the Kaggle GPU and precision support at runtime when training starts.
 - Author the dataset and held-out eval set (next major step).
 - Later phases: RAG/memory store, additional narrow tools, Rust UI framework choice.
+- 2026-11-29 decision: **do not cancel or change the queued preflight** (it had been
+  waiting ~28 hours). The 41 explicit "I can't" rows stay in this run. They were a
+  mistake given the abliterated base; **strip them in the next upgrade**, accepting
+  that a later run may need the full dataset rebuilt.
+- 2026-11-29 decision: benchmark the trained model before any distillation or new
+  data. Kaggle API key can list Kaggle Models (e.g. Gemini API entries) but `kaggle
+  quota` shows only GPU/TPU — the $10/day / $100/month AI credits are not visible
+  from the CLI and were **not used**. No distillation from this agent (already
+  distilled); a stronger teacher would be needed, subject to output-use terms.
+- 2026-11-29 target: research use needs a **longer context than 8K** (32K–64K
+  desired). Test 8K/16K/32K after the model exists; use KV-cache quantization and
+  retrieval/compaction rather than relying on raw context length alone.
 
 ---
 
