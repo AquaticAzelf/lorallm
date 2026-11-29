@@ -407,6 +407,24 @@ boundary**, never the model.
   since 0.99), and `firecrawl/pi-firecrawl` exists but is an external service.
   For "new thing doesn't exist" errors, the standard fix is search-first behavior
   plus a host rule to verify before denying — not memorizing new facts.
+- 2026-11-29 Agent-Reach research: `Panniantong/Agent-Reach` (MIT, ~116k stars) is
+  a real read-only CLI for 16 platforms. Default channels: GitHub, YouTube
+  (subtitles/transcript), web, Bilibili, V2EX. Reddit is optional and X is
+  experimental — both need login; it copies that site's browser session into a
+  private browser and recommends an alternate account. It is not a Pi plugin, but
+  any agent can call its CLI or MCP/skill wrappers.
+- 2026-11-29 `reach-mcp` (PyPI, MIT, by xyonium) is a separate MCP server with 33
+  sources. Free core: Reddit (RSS + scrape, no key), YouTube (yt-dlp, no key),
+  HN, GitHub, arXiv, web via Searxng, Jina `read_url`. X is gated off by default
+  and needs `AUTH_TOKEN`/`CT0` cookies. Per-call `sources`, time window, raw rows
+  or synthesized brief, polite pacing, honest per-source failure summary. Other
+  options found: Firecrawl MCP (external service), Crawl4AI (open-source/self-host
+  or hosted free credits), Apify ($5 free/mo), ScrapeCreators (100 one-time).
+  Recommendation: try `reach-mcp` free core + keep our `pi-web-search` for DDG
+  HTML + keep `pi-web-fetch` for JS pages; leave X off unless the user later
+  chooses an alternate account. Pi has built-in MCP since 0.99, but our launcher
+  passes `--no-mcp` and the permission gate allowlist must be extended for MCP
+  tool names before enabling it.
 - 2026-11-29: vision is wanted. Qwen3.5 is natively multimodal and llama.cpp can
   use images via a separate `mmproj` GGUF sidecar. Our LoRA is text-only, so the
   base vision can work at inference if conversion keeps `mmproj`, but no image
