@@ -384,10 +384,29 @@ boundary**, never the model.
   strong. Qwen3.5 uses a 3:1 hybrid Gated DeltaNet / attention stack, so its KV
   cache is much smaller than a normal model's. Measure 32K/64K **without** KV
   quantization once the GGUF exists; keep retrieval/compaction regardless.
-- 2026-11-29: first dataset had other weaknesses besides refusals — most tool-call
-  rows teach a fake `get_weather` tool that the host does not have, only 200 rows
-  are research-synthesis examples, and ~1,182 code rows exist despite no coding
-  tasks being planned. Fix these in the **next** upgrade, not the queued run.
+- 2026-11-29: first dataset had other weaknesses besides refusals. Audit of
+  `data/final/train.jsonl`: 533 assistant JSON envelopes teach **12 invented tool
+  names** (`get_weather`, `add_reminder`, `lookup_word`, `get_recipe`,
+  `search_notes`, `draft_message`, `list_calendar`, `convert_units`,
+  `summarize_text`, `translate`, `set_timer`, `calculate`, ~44–45 rows each) —
+  **none** exists in the host. Only 194 research rows and 194 document rows exist,
+  and ~1,182 code rows exist despite no coding tasks being planned. Also 41 of
+  200 `corrections` rows are explicit "I can't" refusals. A separate "does not
+  exist" string count (234) was checked: the hits are mostly code text, not
+  false-denial answers. Fix the real weaknesses in the **next** upgrade, not the
+  queued run.
+- 2026-11-29: images are **not needed now**; drop vision/mmproj from the near-term
+  plan. Qwen3.5 supports images via a separate `mmproj` GGUF, but the LoRA is
+  text-only.
+- 2026-11-29 web research (DuckDuckGo HTML): free/self-hosted X+Reddit scraper
+  APIs exist (e.g. `S17S17/X-Reddit-Scraper-API-V2`, no paid keys, but X needs the
+  user's own session cookies — avoid that for now); YouTube works via `yt-dlp` /
+  hidden endpoints with no key; Nitter is mostly dead after X's cease-and-desist;
+  Reddit's `.json` endpoint closed in 2026 and its free API is 100 queries/min
+  with commercial use paid. Pi can use MCP servers (`pi-mcp-extension` / built-in
+  since 0.99), and `firecrawl/pi-firecrawl` exists but is an external service.
+  For "new thing doesn't exist" errors, the standard fix is search-first behavior
+  plus a host rule to verify before denying — not memorizing new facts.
 - 2026-11-29: vision is wanted. Qwen3.5 is natively multimodal and llama.cpp can
   use images via a separate `mmproj` GGUF sidecar. Our LoRA is text-only, so the
   base vision can work at inference if conversion keeps `mmproj`, but no image
