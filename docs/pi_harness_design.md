@@ -38,7 +38,7 @@ personal state is local and gitignored.**
 | Kaggle configs, notebooks, scripts, docs | Repo, tracked | Already the case |
 | Pi agent dir (`models.json`, `mcp.json`, sessions, `tools.log`) | Gitignored, per project | Credentials and conversation history |
 | `pi-web-search`, `pi-web-fetch` | Gitignored under `.superpowers/kokomi-pi/packages/`; pins in tracked `harness/packages.json` | Runtime dependencies, not our source |
-| `reach-mcp` | Launched by `uvx` as a child process; **no global install, no account, no keys** | Free core works keyless; X is off |
+| `reach-mcp` (pinned `0.7.7`) | Launched by `uvx` as a child process; **no global install, no account, no keys** | Free core works keyless; X is off |
 | Headless Chromium for JS pages | Local runtime cache in the package dir | Large binary, not a global install |
 | Memory store | Gitignored, per project | Private data |
 | GGUF weights | Shared user-level model cache, gitignored | Large; reuse rather than duplicate |
@@ -196,7 +196,11 @@ autonomous actions, image generation, and Rust/GUI work.
 - **Stage 2 — after final Q4 GGUF.** Benchmark everything: web research (Reddit,
   YouTube, live pages), file generation, general assistant capability, tool calling,
   persona/voice, "new thing doesn't exist" false denial, compaction continuity.
-  Compare base vs adapter vs merged vs quantized. No distillation before this.
+  Fresh-info pass rule: a current correct answer grounded in real sources (Reddit,
+  YouTube, other sites), sources mentioned preferably but not mandatorily, plus her
+  own reasoning — do not over-trust reasoning from a 2B model; reward agreement across
+  real sources and honest uncertainty when they conflict. Compare base vs adapter vs
+  merged vs quantized. No distillation before this.
 - **Stage 3 — planned harness upgrades.** Fix `memory_recall` gate bug, enable
   read-only reach-mcp, expand MCP allowlist, set context target, document llama.cpp
   pin. Only after user approval.

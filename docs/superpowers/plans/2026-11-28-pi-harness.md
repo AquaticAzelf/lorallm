@@ -447,8 +447,9 @@ git commit -m "docs(pi-harness): envelope parsing, spike decision, operator runb
 
 ## Deferred work (post-benchmark, requires user approval)
 
-These tasks are **not implemented**. Order: benchmark first, then harness upgrades.
-No Kaggle changes at any point.
+These tasks are **not implemented**. Order (user decision): **Task 8 gate fix before
+the benchmark**, then Task 11 benchmark, then Tasks 9/10/12. No Kaggle changes at any
+point.
 
 ### Task 8: Fix the `memory_recall` gate bug
 
@@ -475,7 +476,7 @@ No Kaggle changes at any point.
   `__synthesize`, and must block MCP resource tools and every X/login source.
 - [ ] **Step 2: Run and confirm RED.**
 - [ ] **Step 3: Add `harness/mcp.template.json` with a single `reach` server entry:**
-  `uvx reach-mcp --transport stdio`, `--exposure direct`. Copy it to
+  `uvx reach-mcp@0.7.7 --transport stdio` (user-approved pin), `--exposure direct`. Copy it to
   `<agent-dir>/mcp.json` only when absent. Verify with `pi --agent-dir <dir> mcp list --json`.
 - [ ] **Step 4: Update the launcher flags from the design doc. Keep `-ne`; add
   `-e builtin:mcp`; add `mcp__reach__*` to the `--tools` allowlist; keep
@@ -507,7 +508,12 @@ No Kaggle changes at any point.
   (e.g. Qwen3.8-style questions answered from older Qwen3.5 data), and compaction
   continuity at 8K/16K/32K.
 - [ ] **Step 2: Run the same cases against base model, adapter, FP16 master, and Q4 GGUF.**
-- [ ] **Step 3: Record pass/fail and regressions. Only then consider distillation or
+- [ ] **Step 3: Pass rule for fresh-info cases (user decision):** a mix of both — a
+  current, correct answer grounded in real sources (Reddit, YouTube, other relevant
+  sites) with source mentions preferred but not mandatory, **plus her own reasoning**.
+  Do not over-trust that reasoning: she is a very small model. Reward agreement across
+  real sources and honest uncertainty when sources conflict.
+- [ ] **Step 4: Record pass/fail and regressions. Only then consider distillation or
   new dataset work. Never distill from this agent.**
 
 ### Task 12: Next dataset upgrade (after benchmark, separate Kaggle run)

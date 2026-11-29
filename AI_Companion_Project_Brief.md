@@ -425,6 +425,13 @@ boundary**, never the model.
   doesn't exist" false denial (e.g. Qwen3.8-style questions answered with older
   Qwen3.5 data), and compaction continuity at 8K/16K/32K. Benchmarks happen **after**
   the trained model exists, before distillation or new data.
+- 2026-11-29 user answers: fix the `memory_recall` gate bug **before** the benchmark so
+  tool calling is measured fairly; pin `reach-mcp` to **PyPI 0.7.7**. A "fresh info"
+  benchmark pass is a **mix**: a current, correct answer grounded in real sources
+  (Reddit, YouTube, other relevant sites), with source mentions preferred but not
+  mandatory, **plus her own reasoning**. Do not over-trust her reasoning — she is a
+  very small model — so the test rewards agreement across real sources and honest
+  uncertainty when sources conflict.
 - 2026-11-29 standing rule: the **only hard rule is "no paid services without asking."**
   Do not add other hard rules silently — if a capability is unavailable, say so out
   loud and explain why, rather than quietly dropping it. Preferences are not rules.
