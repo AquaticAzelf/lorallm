@@ -378,9 +378,26 @@ boundary**, never the model.
   quota` shows only GPU/TPU — the $10/day / $100/month AI credits are not visible
   from the CLI and were **not used**. No distillation from this agent (already
   distilled); a stronger teacher would be needed, subject to output-use terms.
-- 2026-11-29 target: research use needs a **longer context than 8K** (32K–64K
-  desired). Test 8K/16K/32K after the model exists; use KV-cache quantization and
-  retrieval/compaction rather than relying on raw context length alone.
+- 2026-11-29 target: research use needs a **longer context than 8K**. **32K is the
+  minimum we want**, 64K if it works. User's real-world test: Qwen3.5 4B Q4 ran
+  128K with 8-bit KV cache, so the earlier "we must quantize KV" warning was too
+  strong. Qwen3.5 uses a 3:1 hybrid Gated DeltaNet / attention stack, so its KV
+  cache is much smaller than a normal model's. Measure 32K/64K **without** KV
+  quantization once the GGUF exists; keep retrieval/compaction regardless.
+- 2026-11-29: first dataset had other weaknesses besides refusals — most tool-call
+  rows teach a fake `get_weather` tool that the host does not have, only 200 rows
+  are research-synthesis examples, and ~1,182 code rows exist despite no coding
+  tasks being planned. Fix these in the **next** upgrade, not the queued run.
+- 2026-11-29: vision is wanted. Qwen3.5 is natively multimodal and llama.cpp can
+  use images via a separate `mmproj` GGUF sidecar. Our LoRA is text-only, so the
+  base vision can work at inference if conversion keeps `mmproj`, but no image
+  behavior was trained.
+- 2026-11-29 web goal: current information from real sources (Reddit, X, YouTube,
+  live product/market pages) rather than stale blog rankings. "Scrape any site"
+  is not realistic: Reddit's free API is 100 queries/min but commercial use needs
+  a paid contract and its `.json` endpoint closed in 2026; X API is paid; many
+  sites block bots. Use search + fetch + headless rendering + site-specific
+  handlers, and choose a small set of trusted sources with the user.
 
 ---
 
