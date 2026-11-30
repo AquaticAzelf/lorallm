@@ -1,16 +1,13 @@
 # Kaggle preflight gate (Task 8)
 
-Mandatory gate before any full-run submission. The 20-step preflight notebook ran
-after ~2 days in queue and **FAILED** in cell 1: `PREFLIGHT FAIL: attached Kaggle
-dataset is missing configs/kaggle_preflight.json`. No GPU work ran (failure at ~9s).
-The full 2,073-step notebook is **NOT submitted**. Any resubmission requires the
-user's explicit go-ahead.
+The 20-step preflight failed in cell 1 after ~2 days queued (hard-coded input path).
+Per the user's 2026-11-30 decision, the **full 2,073-step run was submitted directly**
+with the upgraded dataset and input-path auto-discovery. Status: **QUEUED** at
+`uxie2000/lorallm-2073-step-full-training-run`. No preflight resubmission is planned.
 
-**Overall status: LOCAL GATES GREEN; PREFLIGHT ERROR ON KAGGLE; FULL RUN NOT
-SUBMITTED.** Static validation of both notebooks and all four local gates are green,
-including the 200-step local smoke test. The attached dataset *currently contains*
-the config file and the pulled kernel metadata lists the dataset as attached, so the
-runtime input path is the unresolved cause. See the investigation note below.
+**Overall status: LOCAL GATES GREEN (83/83 tests, 9/9 checks); FULL RUN QUEUED ON
+KAGGLE.** Both notebooks are byte-identical to their builders and pass static
+validation. No further submission without explicit user approval.
 
 ## Kaggle datasets created (verified)
 
@@ -49,8 +46,14 @@ paths above. Notebook staging (not submitted) is in
   dataset and metadata are correct, but the runtime path check failed. The exact
   mounted path is not visible in CLI logs; it must be discovered by printing
   `/kaggle/input` from inside the notebook. Do not guess a new hard-coded path.
-- No full-run notebook has been submitted. Do not submit the full run until the
-  preflight result JSON shows every checklist item green.
+- 2026-11-30: user decided to submit the **full run directly** with all upgrades.
+  Both datasets were deleted/recreated with the upgraded data (train.jsonl now
+  59,508,633 bytes); both notebooks were rebuilt with input-tree logging and config
+  auto-discovery under `/kaggle/input`; kernel metadata id corrected to the
+  title-derived slug. Pushed `uxie2000/lorallm-2073-step-full-training-run` version 1;
+  status `KernelWorkerStatus.QUEUED`.
+- The failed preflight kernel remains as a record. Do not submit anything further
+  without explicit user approval.
 
 ## Artifacts
 

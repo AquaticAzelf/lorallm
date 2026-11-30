@@ -12,8 +12,10 @@ Kaggle queues notebooks, not JSON configs. It is generated deterministically by
 `python scripts/build_full_notebook.py` (verify with `--check`) and statically
 validated by `python scripts/validate_notebook.py --profile full`.
 **Submission stays forbidden until that notebook exists, is byte-identical to
-its builder, and validates green.** The 20-step preflight **is queued (~28h)**;
-the full run is **NOT submitted**. Do not cancel or edit the queued preflight.
+its builder, and validates green.** The 20-step preflight failed; the **full 2,073-step
+run was submitted 2026-11-30** as `uxie2000/lorallm-2073-step-full-training-run`
+(status QUEUED) with the upgraded dataset. Do not submit anything further without
+explicit approval.
 
 ## Step-count computation (why `max_steps` is 2073)
 
