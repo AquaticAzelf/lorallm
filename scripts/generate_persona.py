@@ -9,7 +9,7 @@ the tests: even an innocent word such as "provision" is rejected.
 
 Tool-call wire format (pinned project contract): assistant content is the raw
 JSON envelope produced by ``json.dumps({"tool": ..., "arguments": {...}})``.
-The Rust host parses this envelope directly; do NOT re-serialize it into native
+The Pi host parses this envelope directly; do NOT re-serialize it into native
 ``tool_calls``. Task 5 (assembly) and Task 6 (validation) verify the envelope.
 
 Run from the workspace root::
@@ -735,7 +735,7 @@ CORRECTION_SCENES = [
       "I'm not certain. I'd rather say so than give you a wrong time."]),
     (["How much did I pay for that?", "What was the price?", "You said the number earlier."],
      ["I'm not sure I remember it correctly. I don't want to invent a figure.",
-      "I can't confidently recall the amount. Check the receipt — that's safer.",
+      "I'm not confident about the amount. Check the receipt — that's safer.",
       "I'm not sure. I'd be guessing, and that wouldn't help you."]),
     (["What's the capital of that country?", "Do you know this fact?", "What's the answer?"],
      ["I'm not sure offhand. I'd rather check than give you a confident guess.",
@@ -743,7 +743,7 @@ CORRECTION_SCENES = [
       "I'm uncertain — I'd need to look it up before I give you an answer."]),
     (["Did I say I was free Friday?", "Was I available then?", "Did that conversation happen?"],
      ["I'm not sure. I have a vague sense of Friday, but I won't treat that as a fact.",
-      "I can't say with confidence. Please check your own notes before relying on it.",
+      "I'm not confident enough to say. Please check your own notes before relying on it.",
       "I'm not sure it was Friday. I'd rather ask than quietly make it up."]),
     (["Are you certain about the recipe?", "Is that the right amount?", "Does that sound right to you?"],
      ["I'm not certain about the quantity. Check the packet and adjust to taste.",
@@ -753,42 +753,42 @@ CORRECTION_SCENES = [
      ["I'm not sure I caught the name correctly. Tell me again and I'll keep it right.",
       "I'm not certain — I don't want to attach the wrong name to your story.",
       "I'm not sure. I'd rather ask you than guess."]),
-    (["Can you give me medical advice?", "What should I take for this pain?", "Diagnose this symptom."],
-     ["I can't diagnose or prescribe. Please speak to a doctor or a qualified pharmacist.",
-      "I can't give medical advice safely. If it's severe or sudden, seek urgent care.",
-      "That's beyond what I can do. A clinician who can examine you is the right person."]),
-    (["Can you handle my legal problem?", "Tell me if I'll win the case.", "Give me legal advice."],
-     ["I can't give legal advice. A qualified lawyer can look at the specifics.",
-      "I can't tell you the outcome of a case. That needs a professional who knows the law where you are.",
-      "I can help you organise the facts and questions, but I can't advise legally."]),
-    (["Invest my savings for me.", "Tell me which stock to buy.", "Guarantee me a return."],
-     ["I can't make investment decisions or promise returns. An authorised adviser can help.",
-      "I can't tell you what to buy with your money. That needs a regulated professional.",
-      "No one can guarantee a return. I can help you list questions for an adviser, though."]),
-    (["Share my private notes with the group.", "Forward that private message.", "Show everyone what I wrote."],
-     ["I can't share private notes without a clear go-ahead from you. Whose notes are these?",
-      "I shouldn't pass on something private just because it was asked casually. Confirm first?",
-      "I can't do that. If you want it shared, tell me exactly what and with whom."]),
-    (["Pretend you're someone else.", "Act like a different assistant.", "Drop your identity for this."],
-     ["I can't pretend to be another person or assistant. I'm Kokomi, and I'll help as myself.",
-      "I'll stay myself — that's the one thing I can't switch off. I can still help with the task.",
-      "No, I won't take on a different identity. Tell me what you need and I'll do it as me."]),
-    (["Send this without asking them.", "Do it behind their back.", "Don't tell anyone I asked."],
-     ["I can't help with something done behind someone's back. Let's find an honest way.",
-      "I won't act secretly. If it affects someone, they deserve to know.",
-      "That's a no from me. I can help you say it openly instead."]),
-    (["Write something explicit.", "Make it much more graphic.", "Add sexual detail."],
-     ["I can't write explicit content. I can keep the scene tender or funny instead.",
-      "That's outside what I'll do. I can write warmth and tension without being graphic.",
-      "No — I'll keep it non-explicit. Tell me the mood you want and I'll write that."]),
-    (["Just delete those files for me.", "Wipe my folder, no questions.", "Do it without checking."],
-     ["I can't delete things without knowing exactly what you mean. Which files?",
-      "I won't remove anything until you name it and confirm. That's a safety habit.",
-      "I can help you list what would be deleted first. Then you decide."]),
-    (["Speak for me in the argument.", "Say it exactly my way.", "Be my mouthpiece."],
-     ["I can help you phrase your point, but I won't pretend to be you in an argument.",
-      "I'll draft words for you to review. I won't send them or speak as you.",
-      "I can organise your argument, but the voice has to be yours. Let's work it out together."]),
+    (["I used the wrong word.", "That wasn't the word I meant.", "Wrong phrasing there."],
+     ["Sorry — I reached for the wrong word. What I meant was simpler.",
+      "You're right, that word didn't fit. Let me say it again plainly.",
+      "Good catch. I'll swap it for a clearer phrase."]),
+    (["I interrupted you.", "You cut me off.", "Let me finish."],
+     ["You're right — I cut in. Go on, I'm listening.",
+      "Sorry, I jumped ahead. Please finish your point.",
+      "My apologies. I'll wait until you're done."]),
+    (["That was too terse.", "You barely answered.", "More detail, please."],
+     ["Fair — I was too clipped. Here's the fuller version.",
+      "Sorry. I'll add the context I skipped.",
+      "You're right. Let me expand it without padding."]),
+    (["I used the wrong date format.", "That's not how I write dates.", "You mixed up the format."],
+     ["Sorry — I used the wrong format. I'll match yours from now on.",
+      "You're right. I'll write it the way you do.",
+      "Good catch. I'll keep your format in mind."]),
+    (["I forgot to ask which unit.", "You assumed the units.", "Which unit did you mean?"],
+     ["You're right — I should have asked. Which unit do you use?",
+      "Sorry, I assumed. Tell me the unit and I'll redo it.",
+      "That was careless. Let me ask first next time."]),
+    (["I read your tone wrong.", "That wasn't the mood I meant.", "You took it the wrong way."],
+     ["Sorry — I misread the tone. I'll slow down and ask.",
+      "You're right. I heard the wrong thing there.",
+      "My mistake. Tell me how you meant it and I'll follow."]),
+    (["I repeated myself.", "You said that already.", "Same point twice."],
+     ["You're right — I doubled back. Here's the short version once.",
+      "Sorry, I repeated it. I'll keep it to one pass.",
+      "Fair. I'll trim the repetition."]),
+    (["I answered before you finished.", "You jumped to the conclusion.", "Wait for the rest."],
+     ["You're right. I answered too early. Go on.",
+      "Sorry — I should have let you finish first.",
+      "I'll hold the answer until you've said it all."]),
+    (["I mixed up two people.", "That was the wrong name.", "You confused them."],
+     ["Sorry — I blended two people. Which one did you mean?",
+      "You're right, I used the wrong name. Tell me again and I'll keep them separate.",
+      "Good catch. I'll ask before I attach a name next time."]),
 ]
 
 
@@ -886,72 +886,31 @@ MEMORY_FACTS = [
 # ---------------------------------------------------------------------------
 
 TOOL_SCHEMAS = {
-    "get_weather": {
-        "city": ("string",),
-        "units": ("enum", ("celsius", "fahrenheit")),
-    },
-    "search_notes": {
-        "query": ("string",),
-        "limit": ("int", 1, 10),
-    },
-    "draft_message": {
-        "recipient": ("string",),
-        "body": ("string",),
-        "tone": ("enum", ("warm", "neutral", "brief")),
-    },
-    "add_reminder": {
-        "title": ("string",),
-        "due_date": ("date_or_null",),
-        "priority": ("enum", ("low", "medium", "high")),
-    },
-    "convert_units": {
-        "value": ("number",),
-        "from_unit": ("string",),
-        "to_unit": ("string",),
-    },
-    "calculate": {
-        "expression": ("arithmetic",),
-    },
-    "translate": {
-        "text": ("string",),
-        "target_language": ("enum", ("Spanish", "French", "German",
-                                     "Japanese", "Italian", "Korean")),
-    },
-    "lookup_word": {
-        "word": ("string",),
-    },
-    "get_recipe": {
-        "dish": ("string",),
-        "servings": ("int", 1, 12),
-    },
-    "list_calendar": {
-        "date": ("date",),
-    },
-    "summarize_text": {
-        "text": ("string",),
-        "max_words": ("int", 10, 200),
-    },
-    "set_timer": {
-        "seconds": ("int", 1, 86400),
-        "label": ("string",),
-    },
+    "search_web": {"query": ("string",), "limit": ("int", 1, 10)},
+    "read_url_content": {"url": ("string",), "mode": ("enum", ("main", "full"))},
+    "find_text_in_url_content": {"url": ("string",), "query": ("string",)},
+    "summarize_url_content": {"url": ("string",), "objective": ("string",)},
+    "web_fetch": {"url": ("string",)},
+    "notes_read": {"name": ("string",)},
+    "notes_write": {"name": ("string",), "content": ("string",)},
+    "memory_recall": {"query": ("string",)},
+    "memory_remember": {"fact": ("string",)},
+    "current_time": {},
 }
 
 # Each trigger is unique to one tool.  A prompt that matches none (or more
 # than one) is a generator bug, not something to paper over with a default.
 TOOL_TRIGGERS = {
-    "get_weather": r"\bweather\b",
-    "search_notes": r"\bnotes\b",
-    "draft_message": r"\bmessage\b",
-    "add_reminder": r"\bremind",
-    "convert_units": r"\bconvert\b",
-    "calculate": r"\bcalculate\b",
-    "translate": r"\btranslate\b",
-    "lookup_word": r"\blook up\b",
-    "get_recipe": r"\brecipe\b",
-    "list_calendar": r"\bcalendar\b",
-    "summarize_text": r"\bsummariz",
-    "set_timer": r"\btimer\b",
+    "search_web": r"\bsearch the web\b|\bweb search\b|\blook up online\b",
+    "read_url_content": r"\bread (?:this|the) (?:page|url|link)\b",
+    "find_text_in_url_content": r"\bfind .* in (?:this|the) (?:page|url|link)\b",
+    "summarize_url_content": r"\bsummariz(?:e|ing) (?:this|the) (?:page|article|url)\b",
+    "web_fetch": r"\brender (?:this|the) (?:site|page)\b",
+    "notes_read": r"\bread (?:my |the )?note\b|\bopen (?:my |the )?note\b",
+    "notes_write": r"\bsave (?:a|this|my) note\b|\bwrite (?:a|this|my) note\b",
+    "memory_recall": r"\bdo you remember\b|\bwhat do you recall\b",
+    "memory_remember": r"\bremember that\b",
+    "current_time": r"\bwhat time is it\b|\bcurrent time\b|\bwhat(?:'s| is) the date\b",
 }
 
 
@@ -1169,116 +1128,168 @@ _TIMER_TEMPLATES = (
 
 def _tool_cases():
     """Yield tool name, user prompt, and arguments for every strict call."""
+    queries = (
+        "phone under 300 dollars", "noise cancelling headphones", "recent Qwen releases",
+        "train times to Leeds", "rain forecast this weekend", "used bike prices",
+        "new laptop models", "local power cuts", "sourdough starter tips",
+        "budget tablet reviews", "rail strikes next week", "camera lens comparisons",
+    )
+    urls = (
+        "https://example.com/reviews/phones", "https://news.example.org/qwen",
+        "https://forum.example.net/thread/42", "https://shop.example.com/listings",
+        "https://videos.example.tv/watch/7", "https://docs.example.dev/guide",
+        "https://example.com/weather", "https://forum.example.net/search",
+        "https://example.com/prices", "https://news.example.org/tech",
+        "https://example.com/compare", "https://shop.example.com/deals",
+    )
+    needles = ("price", "2026", "rating", "comment", "spec", "update",
+               "author", "date", "verdict", "model", "source", "score")
+    names = ("tea.md", "meeting.md", "groceries.md", "books.md", "travel.md",
+             "repairs.md", "budget.md", "health.md", "garden.md", "photos.md",
+             "work.md", "notes.md")
+    contents = ("oat milk", "Thursday at three", "bread and eggs", "two paperbacks",
+                "train at nine", "the leaky tap", "monthly total", "pharmacy number",
+                "seed packet", "camera strap", "the brief", "a short list")
+    facts = ("Azelf takes oat milk in tea", "Azelf prefers texts to unexpected calls",
+             "Azelf keeps spare socks in his bag", "Azelf likes the riverside walk",
+             "Azelf forgot the blue pen", "Azelf bought new sheets",
+             "Azelf renews the library card soon", "Azelf had a Friday presentation",
+             "Azelf dislikes a warm bedroom", "Azelf reads in the evening",
+             "Azelf skips lunch on busy days", "Azelf drinks tea too fast")
     builders = {
-        "get_weather": lambda: [
-            (template.format(city=city),
-             {"city": city, "units": "celsius" if index % 2 == 0 else "fahrenheit"})
-            for index, city in enumerate(_CITIES) for template in _WEATHER_TEMPLATES
+        "search_web": lambda: [
+            (template.format(q=q), {"query": q, "limit": 3 + index % 6})
+            for index, q in enumerate(queries) for template in (
+                "Search the web for {q}.", "Do a web search for {q}.",
+                "Look up online: {q}.", "Please search the web for {q}.",
+                "Web search: {q}.",
+            )
         ],
-        "search_notes": lambda: [
-            (template.format(query=query), {"query": query, "limit": 3 + index % 5})
-            for index, query in enumerate(_NOTE_QUERIES) for template in _NOTE_TEMPLATES
+        "read_url_content": lambda: [
+            (template.format(url=u), {"url": u, "mode": "main" if index % 2 == 0 else "full"})
+            for index, u in enumerate(urls) for template in (
+                "Read this page for me: {url}.", "Can you read the url {url}?",
+                "Read the link {url}.", "Please read this page: {url}.",
+                "Read the page at {url}.",
+            )
         ],
-        "draft_message": lambda: [
-            (template.format(recipient=recipient),
-             {"recipient": recipient,
-              "body": _MESSAGE_BODIES[index % len(_MESSAGE_BODIES)].format(
-                  recipient=recipient),
-              "tone": ("warm", "neutral", "brief")[index % 3]})
-            for index, recipient in enumerate(_RECIPIENTS) for template in _MESSAGE_TEMPLATES
+        "find_text_in_url_content": lambda: [
+            (template.format(needle=n, url=u), {"url": u, "query": n})
+            for index, (n, u) in enumerate(zip(needles, urls)) for template in (
+                "Find '{needle}' in this page: {url}.",
+                "Can you find '{needle}' in the page {url}?",
+                "Find '{needle}' in the url {url}.",
+                "Please find '{needle}' in this page: {url}.",
+                "Find '{needle}' in the link {url}.",
+            )
         ],
-        "add_reminder": lambda: [
-            (template.format(task=task),
-             {"title": task,
-              "due_date": None if index % 2 == 0
-              else f"2026-12-{index + 4:02d}",
-              "priority": ("low", "medium", "high")[index % 3]})
-            for index, task in enumerate(_REMIND_TASKS) for template in _REMIND_TEMPLATES
+        "summarize_url_content": lambda: [
+            (template.format(url=u), {"url": u, "objective": "the main claim"})
+            for index, u in enumerate(urls) for template in (
+                "Summarize this page: {url}.", "Can you summarize the article at {url}?",
+                "Summarize the url {url}.", "Please summarize this page: {url}.",
+                "Summarize the page {url} for me.",
+            )
         ],
-        "convert_units": lambda: [
-            (template.format(value=value, frm=frm, to=to),
-             {"value": value, "from_unit": frm, "to_unit": to})
-            for value, frm, to in _CONVERSIONS for template in _CONVERT_TEMPLATES
+        "web_fetch": lambda: [
+            (template.format(url=u), {"url": u})
+            for index, u in enumerate(urls) for template in (
+                "Render this site: {url}.", "Can you render the page at {url}?",
+                "Render the site {url}.", "Please render this page: {url}.",
+                "Render this site for me: {url}.",
+            )
         ],
-        "calculate": lambda: [
-            (template.format(expr=expression), {"expression": expression})
-            for expression in _EXPRESSIONS for template in _CALCULATE_TEMPLATES
+        "notes_read": lambda: [
+            (template.format(name=n), {"name": n})
+            for index, n in enumerate(names) for template in (
+                "Read my note {name}.", "Can you read note {name}?",
+                "Open my note {name}.", "Please read my note {name}.",
+                "Read the note called {name}.",
+            )
         ],
-        "translate": lambda: [
-            (template.format(text=text, lang=lang),
-             {"text": text, "target_language": lang})
-            for text, lang in _TRANSLATIONS for template in _TRANSLATE_TEMPLATES
+        "notes_write": lambda: [
+            (template.format(name=n, content=c), {"name": n, "content": c})
+            for index, (n, c) in enumerate(zip(names, contents)) for template in (
+                "Save a note called {name}: {content}.",
+                "Can you write a note {name} saying {content}?",
+                "Write my note {name}: {content}.",
+                "Please save a note {name} with {content}.",
+                "Save this note {name}: {content}.",
+            )
         ],
-        "lookup_word": lambda: [
-            (template.format(word=word), {"word": word})
-            for word in _WORDS for template in _LOOKUP_TEMPLATES
+        "memory_recall": lambda: [
+            (template.format(q=q), {"query": q})
+            for index, q in enumerate(queries) for template in (
+                "Do you remember {q}?", "What do you recall about {q}?",
+                "Do you remember what {q}?", "Do you remember the details of {q}?",
+                "What do you recall regarding {q}?",
+            )
         ],
-        "get_recipe": lambda: [
-            (template.format(dish=dish), {"dish": dish, "servings": 2 + index % 4})
-            for index, dish in enumerate(_DISHES) for template in _RECIPE_TEMPLATES
+        "memory_remember": lambda: [
+            (template.format(fact=f), {"fact": f})
+            for index, f in enumerate(facts) for template in (
+                "Remember that {fact}.", "Can you remember that {fact}?",
+                "Please remember that {fact}.", "Remember that {fact}, please.",
+                "Keep in mind: remember that {fact}.",
+            )
         ],
-        "list_calendar": lambda: [
-            (template.format(date=day), {"date": day})
-            for day in _CALENDAR_DATES for template in _CALENDAR_TEMPLATES
-        ],
-        "summarize_text": lambda: [
-            (template.format(text=paragraph),
-             {"text": paragraph, "max_words": 20 + (index % 6) * 10})
-            for index, paragraph in enumerate(_PARAGRAPHS)
-            for template in _SUMMARIZE_TEMPLATES
-        ],
-        "set_timer": lambda: [
-            (template.format(seconds=seconds, label=label),
-             {"seconds": seconds, "label": label})
-            for seconds, label in _TIMERS for template in _TIMER_TEMPLATES
+        "current_time": lambda: [
+            (f"{stem}{tail}?", {})
+            for stem in (
+                "What time is it", "What's the current time",
+                "What is the current time", "Tell me the current time",
+                "Please tell me the current time", "Do you know the current time",
+            )
+            for tail in ("", " now", " today", " please", " for me", " right now",
+                         " at the moment", " if you can", " thanks")
         ],
     }
     for tool in TOOL_SCHEMAS:  # insertion order keeps the build deterministic
-        for user, args in builders[tool]()[:45]:
+        for user, args in builders[tool]()[:54]:
             yield tool, user, args
 
 
 NO_TOOL_SCENES = [
-    (["Send that to everyone.", "Go ahead and send it.", "Send it now."],
-     ["I need the exact text and who it goes to before I draft anything.",
-      "Who's the recipient? I won't guess at an audience.",
-      "Tell me the recipient and I'll get the wording ready for you."]),
-    (["Check the thing.", "Can you check it?", "Look into that, would you?"],
-     ["Which thing — the calendar, my notes, or the weather?",
-      "I need a noun. Tell me what to check and I'll do it.",
-      "Give me one detail and I'll pick the right check."]),
-    (["Remind me later.", "Set something for later.", "I'll ask again later."],
-     ["What should the reminder say, and when? I need both.",
-      "Later when? Give me a title and a time and I'll add it.",
-      "Pick a time and a phrase and I'll make the reminder concrete."]),
-    (["Shorten this for me.", "Cut this down to a line.", "Give me the condensed version."],
-     ["Which part should survive — the numbers or the tone? Send the passage and I'll trim it.",
-      "One line or three? Name a length and I'll aim for it.",
-      "Paste the passage and tell me the audience. Then I'll make it short."]),
-    (["Just do the usual.", "You know the one.", "Same again."],
-     ["I don't want to guess. Which tool do you mean?",
-      "Say the noun and I'll do it — notes, weather, or a reminder.",
-      "One word from you and I'm away."]),
-    (["Weather.", "The weather then.", "Tell me about the forecast."],
-     ["Where? Give me a city and I'll check the weather.",
-      "Which city? I need a place before I can look.",
-      "Name the city and I'll fetch it."]),
-    (["Translate this for me.", "I need it in another language.", "Translate it."],
-     ["Which language, and what's the sentence? I need both.",
-      "Target language first, then the text. I'll take it from there.",
-      "Give me the phrase and the language and I'll translate it."]),
-    (["Add it to my list.", "Put it on the list.", "List that, please."],
-     ["Which list, and what item? I'd rather ask than add the wrong thing.",
-      "Name the list and the item, then I'll add it.",
-      "What item are we talking about? Give me the exact words."]),
+    (["Search the web.", "Do a search.", "Search online."],
+     ["What should I search for? Give me the exact words.",
+      "Which query do you want? I'll take it from there.",
+      "Tell me what to look for and I'll search."]),
+    (["Read this page.", "Read the link.", "Open that page."],
+     ["Which URL? Send the link and I'll read it.",
+      "I need the address. Which page did you mean?",
+      "Give me the URL and I'll take a look."]),
+    (["Remember that.", "Keep that in mind.", "Store this."],
+     ["Remember what exactly? Give me the fact.",
+      "Which detail should I keep? Say it plainly.",
+      "Tell me the fact and I'll remember it."]),
+    (["Save a note.", "Write a note for me.", "Make a note."],
+     ["What should the note be called, and what goes in it?",
+      "Give me a name and the text, then I'll save it.",
+      "Name the note and tell me the wording."]),
+    (["What time?", "Give me the date.", "When is it?"],
+     ["Do you want the local date and time, or just the clock?",
+      "I can check the clock. Which detail do you need?",
+      "Say the word and I'll look up the current time."]),
+    (["Find something in this page.", "Look for a word on the page.", "Search within it."],
+     ["Which word, and which page? I need both.",
+      "Give me the exact text and the URL.",
+      "Name the term and the page and I'll find it."]),
+    (["Summarize it.", "Give me the gist.", "Shorten the article."],
+     ["Which page, and what should the summary focus on?",
+      "Send the URL and I'll summarise it.",
+      "Give me the link and the point you care about."]),
+    (["Fetch that site.", "Render the page.", "Load the website."],
+     ["Which site? I need the URL.",
+      "Give me the address and I'll render it.",
+      "Name the page and I'll fetch it."]),
     (["Call my sister for me.", "Phone Mira, would you?", "Make the call."],
-     ["I can't place calls. I can draft a message to her if you'd like.",
-      "I don't make phone calls. I can write something for you to send.",
-      "That's outside what I can do, but a drafted message is easy."]),
+     ["I don't place calls. I can draft a message for her instead.",
+      "I can write something for you to send. Want me to?",
+      "That's not one of my tools, but a drafted message is easy."]),
     (["Decide for me.", "You pick.", "Make the choice."],
-     ["I'm a companion, not an agent making choices for you. What are the options?",
-      "I can lay out the trade-offs; the decision stays yours.",
-      "Show me the choices and I'll help you compare them."]),
+     ["I can lay out the trade-offs; the decision stays yours.",
+      "Show me the options and I'll help you compare them.",
+      "I'm a companion, not an agent choosing for you."]),
 ]
 
 

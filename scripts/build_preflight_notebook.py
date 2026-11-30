@@ -52,17 +52,24 @@ CELLS = [
         import sys
         from pathlib import Path
 
-        INPUT_ROOT = Path(os.environ.get('LORALLM_KAGGLE_INPUT', '/kaggle/input/lorallm-preflight'))
+        INPUT_BASE = Path(os.environ.get('LORALLM_KAGGLE_INPUT', '/kaggle/input'))
+        print('Kaggle input tree:')
+        for entry in sorted(INPUT_BASE.rglob('*'))[:200]:
+            print('  ', entry.relative_to(INPUT_BASE))
         WORKDIR = Path(os.environ.get('LORALLM_WORKDIR', '/kaggle/working/lorallm_preflight'))
         WORKDIR.mkdir(parents=True, exist_ok=True)
         RESULT_PATH = WORKDIR / 'kaggle_preflight_result.json'
         ADAPTER_DIR = WORKDIR / 'adapter_20steps'
 
         CONFIG_REL = 'configs/kaggle_preflight.json'
-        cfg_path = INPUT_ROOT / CONFIG_REL
-        require_cfg = cfg_path.is_file()
-        if not require_cfg:
-            raise RuntimeError('PREFLIGHT FAIL: attached Kaggle dataset is missing ' + CONFIG_REL)
+        candidates = [INPUT_BASE / CONFIG_REL]
+        candidates += sorted(child / CONFIG_REL for child in INPUT_BASE.iterdir()
+                             if child.is_dir())
+        cfg_path = next((path for path in candidates if path.is_file()), None)
+        if cfg_path is None:
+            raise RuntimeError('PREFLIGHT FAIL: could not find ' + CONFIG_REL
+                               + ' under /kaggle/input; see printed tree above')
+        INPUT_ROOT = cfg_path.parent.parent
         cfg = json.loads(cfg_path.read_text(encoding='utf-8'))
 
         name = cfg['name']

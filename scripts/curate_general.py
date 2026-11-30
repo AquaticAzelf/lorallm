@@ -49,7 +49,6 @@ REQUIRED_FIELDS = {
 REQUIRED_CATEGORIES = (
     "instruction_following",
     "information_seeking",
-    "code",
     "math",
     "creative_writing",
     "reasoning",
@@ -127,7 +126,9 @@ def load_raw(path: Path) -> list[dict]:
                 raise ValueError(f"line {lineno}: license not permitted: {record['license']!r}")
             if not isinstance(record["messages"], list) or not record["messages"]:
                 raise ValueError(f"line {lineno}: empty messages")
-            canonical_category(record["task_category"])  # fail on unknown labels
+            category = canonical_category(record["task_category"])
+            if category == "code":
+                continue  # no coding tasks are planned for this companion
             text = " ".join(
                 str(message.get("content", "")) for message in record["messages"]
             ).lower()

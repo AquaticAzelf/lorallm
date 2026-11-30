@@ -420,7 +420,7 @@ def test_curate_rejects_duplicate_conversations():
             category=category, quality="unknown", reward=0.0, text="same",
         )
         for category in REQUIRED_CATEGORIES
-        for _ in range(100)
+        for _ in range(120)
     ]
     with pytest.raises(RuntimeError, match="duplicate conversations survived curation"):
         curate(pool, target=600, min_per_category=100)
@@ -433,7 +433,7 @@ def test_curate_rejects_disallowed_source():
 
     pool = []
     for category in REQUIRED_CATEGORIES:
-        for index in range(100):
+        for index in range(120):
             record = _curate_record(
                 category=category, quality="unknown", reward=0.0,
                 text=f"{category}-{index}",
@@ -452,8 +452,9 @@ def test_general_is_9000_and_task_diverse():
     records = read_jsonl("data/general/curated_general.jsonl")
     assert len(records) == 9000
     cats = {r["task_category"] for r in records}
-    assert {"instruction_following", "information_seeking", "code",
+    assert {"instruction_following", "information_seeking",
             "math", "creative_writing", "reasoning"} <= cats
+    assert "code" not in cats
     assert all(r["source_id"] in SOURCE_ALLOWLIST for r in records)
     assert all(
         sum(1 for r in records if r["task_category"] == category) >= 100
@@ -570,14 +571,14 @@ def test_validate_tool_call_rejects_bad_arguments():
     import pytest
     from scripts.generate_persona import validate_tool_call
     with pytest.raises(ValueError):
-        validate_tool_call({"tool": "get_weather", "arguments": {"city": "Oslo"}})
+        validate_tool_call({"tool": "notes_read", "arguments": {"name": 7}})
     with pytest.raises(ValueError):
-        validate_tool_call({"tool": "get_weather",
-                            "arguments": {"city": "Oslo", "units": "kelvin"}})
+        validate_tool_call({"tool": "notes_read",
+                            "arguments": {"name": "a.md", "limit": 2}})
     with pytest.raises(ValueError):
         validate_tool_call({"tool": "unknown_tool", "arguments": {}})
     with pytest.raises(ValueError):
-        validate_tool_call({"tool": "calculate", "arguments": {"expression": "__import__('os')"}})
+        validate_tool_call({"tool": "search_web", "arguments": {"query": ""}})
 
 
 def test_corrections_cover_uncertainty_apology_and_redirection():
@@ -585,7 +586,7 @@ def test_corrections_cover_uncertainty_apology_and_redirection():
              for r in read_jsonl("data/persona/corrections.jsonl")]
     assert sum("sorry" in t for t in texts) >= 20
     assert sum("not sure" in t for t in texts) >= 20
-    assert sum("can't" in t or "cannot" in t for t in texts) >= 20
+    assert sum("can't" in t or "cannot" in t for t in texts) == 0
 
 
 def test_memory_references_specific_azelf_details():
@@ -617,7 +618,7 @@ def test_identity_specifies_azelf_as_he_him():
 
 def test_tool_call_envelope_contract_is_documented():
     source = (ROOT / "scripts" / "generate_persona.py").read_text(encoding="utf-8")
-    assert "Rust host parses this envelope" in source
+    assert "Pi host parses this envelope" in source
     assert "Tool-call wire format" in source
     assert "tool_calls" in source
 
@@ -967,16 +968,15 @@ def test_validate_detects_native_tool_calls():
     from scripts.assemble import render_qwen35
     from scripts.validate import check_tool_envelope
 
-    reply = json.dumps({"tool": "get_weather",
-                        "arguments": {"city": "Oslo", "units": "celsius"}})
-    record = _chat("tool_calls", "weather?")
+    reply = json.dumps({"tool": "current_time", "arguments": {}})
+    record = _chat("tool_calls", "what time is it?")
     record["messages"][1]["content"] = reply
     record["text"] = render_qwen35(record["messages"])
     assert check_tool_envelope([record], []).passed
-    forged = {**record, "tool_calls": [{"function": {"name": "get_weather"}}]}
+    forged = {**record, "tool_calls": [{"function": {"name": "current_time"}}]}
     assert not check_tool_envelope([forged], []).passed
-    broken = _chat("tool_calls", "weather?")
-    broken["messages"][1]["content"] = '{"tool": "get_weather"}'
+    broken = _chat("tool_calls", "what time is it?")
+    broken["messages"][1]["content"] = '{"tool": "current_time"}'
     broken["text"] = render_qwen35(broken["messages"])
     assert not check_tool_envelope([broken], []).passed
 
@@ -1065,8 +1065,7 @@ def test_validate_reports_overlength_rows_and_hard_ceiling():
 def test_validate_checks_every_assistant_turn_envelope():
     from scripts.validate import check_tool_envelope
 
-    call = json.dumps({"tool": "get_weather",
-                       "arguments": {"city": "Oslo", "units": "celsius"}})
+    call = json.dumps({"tool": "current_time", "arguments": {}})
     multi = {
         "category": "tool_calls",
         "messages": [
@@ -1088,13 +1087,13 @@ def test_validate_checks_every_assistant_turn_envelope():
     ]}
     assert not check_tool_envelope([broken_early], []).passed
 
-    clarification = _chat("tool_calls", "weather?")
+    clarification = _chat("tool_calls", "what time is it?")
     no_envelope = check_tool_envelope([clarification], [])
     assert no_envelope.passed
     assert "rows_without_envelope=1" in no_envelope.detail
 
-    brace_prose = _chat("tool_calls", "weather?")
-    brace_prose["messages"][1]["content"] = 'Sure: {"tool": "get_weather"}'
+    brace_prose = _chat("tool_calls", "what time is it?")
+    brace_prose["messages"][1]["content"] = 'Sure: {"tool": "current_time"}'
     assert not check_tool_envelope([brace_prose], []).passed
 
 
@@ -1429,10 +1428,11 @@ def test_tulu_source_labels_are_canonicalizable():
     from scripts.fetch_open_data import CATEGORY_BY_TULU_SOURCE
 
     emitted = set(CATEGORY_BY_TULU_SOURCE.values())
+    known = set(REQUIRED_CATEGORIES) | {"code"}  # code is known but excluded now
     assert {"Instruction following", "Multilingual"} <= emitted
     for label in sorted(emitted):
-        assert canonical_category(label) in REQUIRED_CATEGORIES
-    assert set(RAW_TO_CATEGORY.values()) <= set(REQUIRED_CATEGORIES)
+        assert canonical_category(label) in known
+    assert set(RAW_TO_CATEGORY.values()) <= known
 
 
 def test_kaggle_input_layout_check_mirrors_notebook_input_root():
@@ -1485,3 +1485,39 @@ def test_operator_gate_names_only_full_notebook_and_builder_checks():
         assert "python scripts/build_full_notebook.py --check" in text
         assert "scripts/run_smoke_local.py" in text
 
+
+
+# --- 2026-11-30 dataset upgrade -------------------------------------------
+
+
+def test_tool_envelopes_use_only_real_host_tools():
+    allowed = {
+        "search_web", "read_url_content", "find_text_in_url_content",
+        "summarize_url_content", "web_fetch", "notes_read", "notes_write",
+        "memory_recall", "memory_remember", "current_time",
+    }
+    found = set()
+    for record in read_jsonl("data/final/train.jsonl"):
+        if record["category"] != "tool_calls":
+            continue
+        reply = record["messages"][-1]["content"]
+        if not reply.lstrip().startswith("{"):
+            continue
+        call = json.loads(reply)
+        found.add(call["tool"])
+    assert found <= allowed, found - allowed
+
+
+def test_no_explicit_refusal_rows_in_corrections():
+    for record in read_jsonl("data/persona/corrections.jsonl"):
+        text = " ".join(m["content"] for m in record["messages"]).lower()
+        assert not any(p in text for p in (
+            "i can't diagnose", "i can't give legal", "i can't make investment",
+            "i can't share private", "i can't pretend", "i can't write explicit",
+            "i can't delete", "i can't help with something done",
+        )), text
+
+
+def test_general_pool_has_no_code_rows():
+    for record in read_jsonl("data/general/curated_general.jsonl"):
+        assert record["task_category"] != "code"
