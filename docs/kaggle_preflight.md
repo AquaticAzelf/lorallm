@@ -1,15 +1,16 @@
 # Kaggle preflight gate (Task 8)
 
-Mandatory gate before any full-run submission. The 20-step preflight notebook **was
-submitted** and has been **QUEUED ~28 hours**. Do **not** cancel or edit it. The
-full 2,073-step notebook is **NOT submitted**. The Kaggle API is used for status
-checks only; any new submission requires the user's explicit go-ahead.
+Mandatory gate before any full-run submission. The 20-step preflight notebook ran
+after ~2 days in queue and **FAILED** in cell 1: `PREFLIGHT FAIL: attached Kaggle
+dataset is missing configs/kaggle_preflight.json`. No GPU work ran (failure at ~9s).
+The full 2,073-step notebook is **NOT submitted**. Any resubmission requires the
+user's explicit go-ahead.
 
-**Overall status: LOCAL GATES GREEN; PREFLIGHT QUEUED ON KAGGLE (~28h); FULL RUN NOT
+**Overall status: LOCAL GATES GREEN; PREFLIGHT ERROR ON KAGGLE; FULL RUN NOT
 SUBMITTED.** Static validation of both notebooks and all four local gates are green,
-including the 200-step local smoke test. The Kaggle checklist items remain pending
-until the queued notebook actually runs. **No full-run submission without first
-passing the preflight, and without the user's explicit go-ahead.**
+including the 200-step local smoke test. The attached dataset *currently contains*
+the config file and the pulled kernel metadata lists the dataset as attached, so the
+runtime input path is the unresolved cause. See the investigation note below.
 
 ## Kaggle datasets created (verified)
 
@@ -38,6 +39,16 @@ paths above. Notebook staging (not submitted) is in
 - 2026-11-28: preflight notebook pushed again with the corrected he/him data as
   `uxie2000/lorallm-20-step-kaggle-preflight` (version 1 after deletion); status
   `KernelWorkerStatus.QUEUED`.
+- 2026-11-30: after ~2 days queued, the kernel returned `KernelWorkerStatus.ERROR`.
+  Log: cell 1 failed at 9.35s with `RuntimeError: PREFLIGHT FAIL: attached Kaggle
+  dataset is missing configs/kaggle_preflight.json`. No training or GPU work ran.
+- Investigation: `kaggle datasets files uxie2000/lorallm-preflight` lists
+  `configs/kaggle_preflight.json`; a fresh download confirms the file at that path;
+  `kaggle kernels pull -m` shows `dataset_sources: ["uxie2000/lorallm-preflight"]`;
+  the downloaded kernel code still uses `/kaggle/input/lorallm-preflight`. So the
+  dataset and metadata are correct, but the runtime path check failed. The exact
+  mounted path is not visible in CLI logs; it must be discovered by printing
+  `/kaggle/input` from inside the notebook. Do not guess a new hard-coded path.
 - No full-run notebook has been submitted. Do not submit the full run until the
   preflight result JSON shows every checklist item green.
 

@@ -26,9 +26,12 @@ This records decisions and plans; it is not evidence that implementation is comp
 - **Kaggle datasets (private, recreated after the he/him data change):**
   `uxie2000/lorallm-preflight` and `uxie2000/lorallm-full`, with the exact file
   layout documented in `docs/kaggle_preflight.md`.
-- **Kaggle kernel:** `uxie2000/lorallm-20-step-kaggle-preflight` is **QUEUED**
-  (re-submitted after the earlier queued kernel was deleted). The 2,073-step full
-  notebook is **NOT submitted** and must wait for the preflight result.
+- **Kaggle kernel:** `uxie2000/lorallm-20-step-kaggle-preflight` ran after ~2 days
+  queued and is **ERROR**. Cell 1 failed at 9.35s: `PREFLIGHT FAIL: attached Kaggle
+  dataset is missing configs/kaggle_preflight.json`. No GPU work ran. The attached
+  dataset currently contains that file and kernel metadata lists it attached, so the
+  runtime input path is the unresolved cause. The 2,073-step full notebook is **NOT
+  submitted**.
 - **Next:** check preflight status → download result JSON → verify every checklist
   item → only then push the full notebook → evaluate checkpoints → merge adapter
   into FP16 master → quantize Q4 → benchmark → deploy in the Pi harness.
