@@ -1521,3 +1521,20 @@ def test_no_explicit_refusal_rows_in_corrections():
 def test_general_pool_has_no_code_rows():
     for record in read_jsonl("data/general/curated_general.jsonl"):
         assert record["task_category"] != "code"
+
+
+def test_notebook_builders_search_kaggle_input_recursively():
+    for name in ("build_full_notebook.py", "build_preflight_notebook.py"):
+        source = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "rglob(CONFIG_REL)" in source, name
+        assert "INPUT_BASE.iterdir()" not in source, name
+
+
+def test_documented_kaggle_input_roots_use_observed_nested_layout():
+    import scripts.check_input_layout as layout
+    assert layout.INPUT_ROOTS["full"] == (
+        "/kaggle/input/datasets/uxie2000/lorallm-full"
+    )
+    assert layout.INPUT_ROOTS["preflight"] == (
+        "/kaggle/input/datasets/uxie2000/lorallm-preflight"
+    )

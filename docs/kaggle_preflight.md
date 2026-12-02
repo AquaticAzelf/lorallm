@@ -9,6 +9,11 @@ with the upgraded dataset and input-path auto-discovery. Status: **QUEUED** at
 KAGGLE.** Both notebooks are byte-identical to their builders and pass static
 validation. No further submission without explicit user approval.
 
+Observed 2026-12-02: Kaggle mounts private datasets at
+`/kaggle/input/datasets/uxie2000/lorallm-full` (and the equivalent
+`/kaggle/input/datasets/uxie2000/lorallm-preflight`), not at
+`/kaggle/input/<slug>`. The notebooks now search recursively.
+
 ## Kaggle datasets created (verified)
 
 - `uxie2000/lorallm-preflight` — private; contains `configs/kaggle_preflight.json`,

@@ -63,8 +63,7 @@ CELLS = [
 
         CONFIG_REL = 'configs/kaggle_preflight.json'
         candidates = [INPUT_BASE / CONFIG_REL]
-        candidates += sorted(child / CONFIG_REL for child in INPUT_BASE.iterdir()
-                             if child.is_dir())
+        candidates += sorted(INPUT_BASE.rglob(CONFIG_REL))
         cfg_path = next((path for path in candidates if path.is_file()), None)
         if cfg_path is None:
             raise RuntimeError('PREFLIGHT FAIL: could not find ' + CONFIG_REL

@@ -92,7 +92,7 @@
   ],
   "input_layout": {
     "checked_root": "C:\\Users\\Azelf\\Documents\\lorallm",
-    "kaggle_input_root": "/kaggle/input/lorallm-full",
+    "kaggle_input_root": "/kaggle/input/datasets/uxie2000/lorallm-full",
     "missing": [],
     "ok": true,
     "present": [
@@ -110,7 +110,7 @@
     ]
   },
   "notebook": "notebooks/kaggle_full.ipynb",
-  "notebook_sha256": "ab59520918239a6ef6d1678827b8e61939f51faff29bef6950720bd5a1dbd040",
+  "notebook_sha256": "d6b247723dcb22a106e2965cfe86da9414934451c56204d8dd4eeda06b436e6f",
   "ok": true,
   "profile": "full",
   "referenced_paths": [

@@ -17,6 +17,11 @@ run was submitted 2026-11-30** as `uxie2000/lorallm-2073-step-full-training-run`
 (status QUEUED) with the upgraded dataset. Do not submit anything further without
 explicit approval.
 
+Observed 2026-12-02: Kaggle mounts private datasets at
+`/kaggle/input/datasets/uxie2000/lorallm-full` (and the equivalent
+`/kaggle/input/datasets/uxie2000/lorallm-preflight`), not at
+`/kaggle/input/<slug>`. The notebooks now search recursively.
+
 ## Step-count computation (why `max_steps` is 2073)
 
 - Train rows: **11,050** (`data/final/train.jsonl`; 100 eval rows held out).

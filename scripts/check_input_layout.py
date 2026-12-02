@@ -1,7 +1,8 @@
 """Local check of the file layout a Kaggle notebook expects under INPUT_ROOT.
 
-Both submitted notebooks read their pinned inputs from a Kaggle input dataset
-mounted at ``/kaggle/input/<slug>``. This module mirrors that root locally (the
+Both submitted notebooks discover their pinned inputs under ``/kaggle/input``.
+Kaggle actually mounts datasets at
+``/kaggle/input/datasets/<owner>/<slug>``. This module mirrors that root locally (the
 workspace root, or ``LORALLM_KAGGLE_INPUT`` when set) so a missing input is
 caught here rather than after an expensive queue. ``scripts/validate_notebook``
 reuses :func:`check_layout` for the same check inside the static gate.
@@ -24,8 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # Exact Kaggle input dataset slugs. These are the paths the notebooks default
 # to when LORALLM_KAGGLE_INPUT is not overridden.
 INPUT_ROOTS = {
-    "preflight": "/kaggle/input/lorallm-preflight",
-    "full": "/kaggle/input/lorallm-full",
+    "preflight": "/kaggle/input/datasets/uxie2000/lorallm-preflight",
+    "full": "/kaggle/input/datasets/uxie2000/lorallm-full",
 }
 
 # Files that must be present at the root of the attached Kaggle dataset. The
