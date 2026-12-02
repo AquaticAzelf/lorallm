@@ -57,8 +57,12 @@ paths above. Notebook staging (not submitted) is in
   auto-discovery under `/kaggle/input`; kernel metadata id corrected to the
   title-derived slug. Pushed `uxie2000/lorallm-2073-step-full-training-run` version 1;
   status `KernelWorkerStatus.QUEUED`.
-- The failed preflight kernel remains as a record. Do not submit anything further
-  without explicit user approval.
+- 2026-12-02: the first full run failed at 10.7s — Kaggle mounted the dataset at
+  `/kaggle/input/datasets/uxie2000/lorallm-full/...`, not `/kaggle/input/lorallm-full/...`.
+  The log printed the full input tree, confirming this. Notebooks were fixed to
+  search recursively with `rglob(CONFIG_REL)`, revalidated (85/85 tests, 9/9 checks,
+  static OK), and the failed kernel was deleted and pushed again. Status **QUEUED**.
+- Do not submit anything further without explicit user approval.
 
 ## Artifacts
 
