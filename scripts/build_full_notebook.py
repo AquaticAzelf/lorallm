@@ -280,7 +280,8 @@ CELLS = [
 
         # Above the hard ceiling is a fault, not a silent clip; within it, left-truncate.
         for text in rendered_texts + rendered_eval_texts:
-            token_count = len(tokenizer(text=text, add_special_tokens=False)['input_ids'])
+            token_counter = getattr(tokenizer, "tokenizer", tokenizer)
+            token_count = len(token_counter(text, add_special_tokens=False)['input_ids'])
             require(not (token_count > max_seq_length * max_seq_length_hard_ceiling_multiplier
                          and fail_on_hard_ceiling), 'row above 8192-token hard ceiling')
 

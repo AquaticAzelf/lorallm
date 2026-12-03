@@ -62,6 +62,13 @@ paths above. Notebook staging (not submitted) is in
   The log printed the full input tree, confirming this. Notebooks were fixed to
   search recursively with `rglob(CONFIG_REL)`, revalidated (85/85 tests, 9/9 checks,
   static OK), and the failed kernel was deleted and pushed again. Status **QUEUED**.
+- 2026-12-03: the second full run failed at 152s in cell 7. The token-count check
+  called `tokenizer(text, ...)` positionally; on Qwen3.5's vision processor this is
+  the `images` argument, so the rendered chat was treated as an image and decoding
+  failed. Fixed by counting with the underlying tokenizer
+  (`getattr(tokenizer, "tokenizer", tokenizer)`), verified locally on all 11,050
+  rows (max 4,287 tokens, 0 over the 8,192 ceiling). Revalidated 86/86 tests,
+  9/9 checks, static OK. Not staged/submitted pending user approval.
 - Do not submit anything further without explicit user approval.
 
 ## Artifacts
