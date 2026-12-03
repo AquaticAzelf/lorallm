@@ -1,4 +1,4 @@
-"""Deterministically build (or check) the submitted Kaggle preflight notebook.
+﻿"""Deterministically build (or check) the submitted Kaggle preflight notebook.
 
 The exact JSON emitted here is what the operator submits; regenerating it must
 produce byte-identical output. ``scripts/validate_notebook.py`` validates that
@@ -265,7 +265,7 @@ CELLS = [
 
         # Above the hard ceiling is a fault, not a silent clip; within it, left-truncate.
         for text in rendered_texts:
-            token_count = len(tokenizer(text, add_special_tokens=False)['input_ids'])
+            token_count = len(tokenizer(text=text, add_special_tokens=False)['input_ids'])
             require(not (token_count > max_seq_length * max_seq_length_hard_ceiling_multiplier
                          and fail_on_hard_ceiling), 'row above 8192-token hard ceiling')
 
@@ -408,3 +408,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

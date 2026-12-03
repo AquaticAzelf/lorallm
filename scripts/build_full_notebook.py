@@ -1,4 +1,4 @@
-"""Deterministically build (or check) the submitted Kaggle full-run notebook.
+﻿"""Deterministically build (or check) the submitted Kaggle full-run notebook.
 
 ``notebooks/kaggle_full.ipynb`` is the **only** artifact that may be submitted
 for the full run: Kaggle queues notebooks, not JSON configs. Regenerating it
@@ -280,7 +280,7 @@ CELLS = [
 
         # Above the hard ceiling is a fault, not a silent clip; within it, left-truncate.
         for text in rendered_texts + rendered_eval_texts:
-            token_count = len(tokenizer(text, add_special_tokens=False)['input_ids'])
+            token_count = len(tokenizer(text=text, add_special_tokens=False)['input_ids'])
             require(not (token_count > max_seq_length * max_seq_length_hard_ceiling_multiplier
                          and fail_on_hard_ceiling), 'row above 8192-token hard ceiling')
 
@@ -438,3 +438,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

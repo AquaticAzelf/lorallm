@@ -1538,3 +1538,10 @@ def test_documented_kaggle_input_roots_use_observed_nested_layout():
     assert layout.INPUT_ROOTS["preflight"] == (
         "/kaggle/input/datasets/uxie2000/lorallm-preflight"
     )
+
+
+def test_token_count_calls_processor_with_text_keyword():
+    for name in ("build_full_notebook.py", "build_preflight_notebook.py"):
+        source = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert "tokenizer(text=text" in source, name
+        assert "tokenizer(text," not in source, name
