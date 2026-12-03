@@ -69,6 +69,8 @@ paths above. Notebook staging (not submitted) is in
   (`getattr(tokenizer, "tokenizer", tokenizer)`), verified locally on all 11,050
   rows (max 4,287 tokens, 0 over the 8,192 ceiling). Revalidated 86/86 tests,
   9/9 checks, static OK. Not staged/submitted pending user approval.
+- 2026-12-04: failed kernel deleted and corrected notebook pushed again as
+  `uxie2000/lorallm-2073-step-full-training-run`; status **QUEUED**.
 - Do not submit anything further without explicit user approval.
 
 ## Artifacts
