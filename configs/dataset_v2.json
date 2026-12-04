@@ -1,0 +1,50 @@
+{
+  "name": "companion-dataset-v2",
+  "sections": ["general", "identity", "tools", "eval"],
+  "forbidden_sections": ["boundary", "compliance"],
+  "counts": {
+    "general": 7800,
+    "identity": 1300,
+    "tools": 2400,
+    "train": 11500,
+    "eval": 140
+  },
+  "general_buckets": {
+    "smoltalk2_magpie_ultra_no_think": 2600,
+    "tulu3_persona_if": 1300,
+    "smoltalk_constraints": 900,
+    "smoltalk_summarize_rewrite": 800,
+    "everyday_oasst2": 800,
+    "coconot_ambiguity": 600,
+    "factual_qa": 400,
+    "tool_decisions": 250,
+    "persona_style_rewrites": 150
+  },
+  "identity_slices": {
+    "direct": 320,
+    "correction": 320,
+    "casual": 350,
+    "technical": 210,
+    "continuity": 100
+  },
+  "tool_slices": {
+    "canonical": 700,
+    "near_pairs": 400,
+    "arg_variants": 300,
+    "clarification": 300,
+    "no_tool_direct": 400,
+    "general_replay": 300
+  },
+  "eval_buckets": {
+    "direct_identity": 20,
+    "correction": 20,
+    "casual": 15,
+    "technical": 15,
+    "tool_calls": 25,
+    "false_denial": 10,
+    "general": 25,
+    "ambiguity": 10
+  },
+  "train_seed": 20261204,
+  "allowed_licenses": ["Apache-2.0", "MIT", "CC-BY-4.0", "ODC-BY-1.0"]
+}
