@@ -26,12 +26,14 @@ Dataset review for approval: `docs/data_v2_review.md`.
 Baseline before Task 1: `pytest tests/test_dataset.py -q` → **86 passed**.
 After Task 7: `pytest tests -q` → **101 passed**.
 
-## Next (Tasks 8–11)
+## In progress (Tasks 8–11)
 
-1. Task 8: v2 benchmark harness + base baseline (GPU, ~15–30 min).
-2. Task 9: regenerate Kaggle config/notebook, run all gates, no submission.
-3. Task 10: update the brief, run order, Kaggle log and benchmark docs.
-4. Task 11: user reviews `docs/data_v2_review.md` and approves before training.
+| Task | State |
+|---|---|
+| 8 | `harness/benchmark/eval_v2.py` implemented; base baseline running on GPU |
+| 9 | `scripts/kaggle_run_v2.py` + `configs/kaggle_full_v2.json` (max_steps 2157) done; v2 notebook deferred to submission prep |
+| 10 | remaining doc sync |
+| 11 | user reviews `docs/data_v2_review.md` and approves before training |
 
 ## Standing constraints
 
