@@ -72,7 +72,35 @@ After the model gates pass, add the evidence loop:
 2. **Local KB RAG** — CPU `fastembed` (`bge-small-en-v1.5`) + `sqlite-vec`/FTS5 hybrid search, evidence injected before the user turn, citations validated. Gate: Recall@5 ≥0.85, citation validity ≥0.95, added latency ≤2 s, VRAM delta ≤0.2 GB.
 3. **Web freshness** — host-routed DuckDuckGo search + allowlisted fetch, low-confidence escalation then abstain. Gate: correct+grounded ≥0.75, false-denial ≤0.10, unsupported claims ≤0.05.
 4. **Memory 2.0** — typed facts with provenance, confidence, expiry and confirm-gated writes. Gate: poisoned-write acceptance 0/20, false recall ≤2%.
-5. **Optional capability LoRAs** — keep the persona merged into the Q4 base; add capability as separate opt-in LoRA(s), at most one active on 6 GB. Joint retrain (this v3 plan) is the fallback if stacking fails.
+5. **Single merged model — project decision.** The persona, tools, general ability and capability slice are all trained into one LoRA and merged into one FP16 master, then one Q4 GGUF. There are **no opt-in persona or capability adapters** in normal use. This is the simplest architecture and keeps the persona permanently baked into the weights, as required. The LoRA-composition research remains background only; it is not the deployment design.
+
+## Confidence and what could go wrong
+
+This is the best current evidence, not a guarantee. The confidence split:
+
+**Strong evidence**
+- Short-form reasoning beats long CoT at ≤3B; a 4:1 short:long mix beats either alone.
+- Dedup and replay reduce forgetting; LoRA forgets less than full fine-tuning.
+- 2–3 epochs is safe at our data size; style/format rows overfit before reasoning rows do.
+
+**Medium evidence, must be measured on our model**
+- The 30–45% general-replay band is inferred from continual-pretraining work at 7–8B, not a clean 2B SFT study.
+- Target-model likelihood selection (GRAPE) is strong at 8B; at 2B it is plausible and cheap, not proven.
+- Checkpoint soup helping LLM SFT is plausible but not settled.
+
+**Weak / unknown**
+- Exact MMLU/ARC/GSM8K deltas at 2B from the capability slice.
+- No public study measures a named companion persona at 2B with no system prompt. Our own gates are the only real evidence.
+- RAG/memory accuracy and latency on the actual 6 GB machine.
+
+Risks and mitigations:
+- **Verbosity creep** → mean-length gate; cut rationale share to 10% if it rises >20%.
+- **Persona dilution** → identity gate; raise identity share or lower LR before adding more capability.
+- **General forgetting** → general gate; raise general replay 5–10 points before changing anything else.
+- **Benchmark contamination** → decontaminate against our exact eval files, not a vendor list.
+- **RAG poisoning / false recall** → confirm-gated writes, provenance, poisoned-write gate.
+
+The plan is to run v2 first, measure it, then run v3 once. If a gate fails, retune one variable at a time. No infinite sweep.
 
 ## What is left to the builder
 

@@ -30,7 +30,7 @@ Key findings:
 - No paper measures a named fictional persona at ≤2B under LoRA stacking; identity claims must be measured locally.
 - Naive task arithmetic is risky; TIES keeps about 64% of skill gain in the one small-scale study; DARE is weak at small scale; model soup dilutes both.
 - **Recommended architecture:** merge persona+tools+general once into the FP16 base → Q4 GGUF (identity permanent), then deliver capability as **separate opt-in LoRAs** switched at the llama-server layer (`--lora-scaled`, `POST /lora-adapters`). Keep at most one capability adapter active on 6 GB.
-- **Fallback if capability must always be on:** joint retrain on the combined dataset (the current v2 approach), which beat every merge in the study.
+- **Project decision overrides this for deployment:** one single merged model with persona, tools, general ability and capability all trained in — no opt-in persona or capability adapters. The composition research is background only; the joint-retrain route is the chosen one. Reason: the persona must stay permanently baked into the weights.
 - llama.cpp caveats: verify `use_rslora` absent (conversion bug #31879), set scales explicitly and disable prompt cache for A/B (#28674), pin a build after the multi-LoRA crash fix (#18469), and measure token/s cost (#27093).
 - Proposed gates: G0 pin/preflight; G1 identity baseline on the 140-case eval; G2 runtime stacking sweep; G3 offline merge comparison (PEFT `add_weighted_adapter`, TIES density 0.2, `svd_lowrank`); G4 aLoRA only if switching is the bottleneck; G5 joint retrain. Decision order: identity > tool behavior > general capability > added capability.
 
