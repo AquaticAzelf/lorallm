@@ -141,3 +141,20 @@ def test_v2_validation_all_green():
     results = run_v2_validation()
     assert results
     assert all(ok for _, ok, _ in results), [r for r in results if not r[1]]
+
+
+def test_compute_rate_bounded():
+    from harness.benchmark.eval_v2 import compute_rate
+
+    assert compute_rate([True, False, True]) == pytest.approx(2 / 3)
+    assert compute_rate([]) == 0.0
+    assert 0.0 <= compute_rate([False]) <= 1.0
+
+
+def test_kaggle_v2_steps_and_paths():
+    from scripts.kaggle_run_v2 import EXPECTED_V2_STEPS, build_full_config_v2
+
+    cfg = build_full_config_v2()
+    assert cfg["max_steps"] == EXPECTED_V2_STEPS == 2157
+    assert cfg["dataset"] == "data/final_v2/train.jsonl"
+    assert cfg["eval_dataset"] == "data/final_v2/eval.jsonl"
