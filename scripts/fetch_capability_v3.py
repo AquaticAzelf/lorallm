@@ -29,6 +29,11 @@ MAX_USER_TOKENS = 256
 SCAN_LIMIT = 60_000
 
 CALC_RE = re.compile(r"<<[^>]*>>")
+MCQ_RE = re.compile(r"\bA:\s*\S[\s\S]{0,400}?\n\s*B:\s*\S")
+
+
+def _is_mcq(text: str) -> bool:
+    return bool(MCQ_RE.search(text))
 
 
 def _est_tokens(text: str) -> int:
@@ -91,16 +96,17 @@ def _gsm8k(row):
 SOURCES = {
     "natural_reasoning": {
         "repo": "facebook/natural_reasoning", "config": None, "split": "train",
-        "count": 400, "license": "CC-BY-NC-4.0", "adapter": _natural_reasoning,
+        "count": 350, "license": "CC-BY-NC-4.0", "adapter": _natural_reasoning,
     },
     "webinstruct_verified": {
         "repo": "TIGER-Lab/WebInstruct-verified", "config": None, "split": "train",
-        "count": 250, "license": "Apache-2.0", "adapter": _webinstruct,
+        "count": 400, "license": "Apache-2.0", "adapter": _webinstruct,
     },
     "smoltalk2_science_math": {
         "repo": "HuggingFaceTB/smoltalk2", "config": "SFT",
         "split": "Mixture_of_Thoughts_science_no_think",
-        "count": 250, "license": "Apache-2.0", "adapter": _messages,
+        "count": 150, "license": "Apache-2.0", "adapter": _messages,
+        "reject_mcq": True,
     },
     "tulu3_if": {
         "repo": "allenai/tulu-3-sft-personas-instruction-following",
@@ -147,6 +153,8 @@ def fetch_source(name: str, spec: dict, seen: set[str]) -> list[dict]:
             continue
         user, assistant = pair
         if not _acceptable(user, assistant):
+            continue
+        if spec.get("reject_mcq") and _is_mcq(user):
             continue
         text = render_qwen35([
             {"role": "user", "content": user},

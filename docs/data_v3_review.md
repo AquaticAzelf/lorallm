@@ -18,7 +18,7 @@ approval before training.**
 | identity | 1,700 | persona, direct + correction + casual + technical + continuity | v2 banks + 15 new correction Qs, 7 new technical suffixes |
 | tools | 2,900 | schema-valid calls, near-pairs, arg variants, clarification, no-tool | v2 catalogue, expanded args |
 | reasoning | 1,600 | compact 2–4 step rationales | GSM8K 900 + SmolTalk2 science 700 |
-| capability | 1,100 | verified short-answer knowledge | natural_reasoning 400, WebInstruct 250, SmolTalk2 science 250, Tulu3 IF 100, GSM8K 100 |
+| capability | 1,100 | verified short-answer knowledge | WebInstruct 400, natural_reasoning 350, SmolTalk2 science 150 (no MCQ), Tulu3 IF 100, GSM8K 100 |
 | instruction | 900 | constraint / format following | Tulu3 persona IF |
 | truthful | 900 | honest "let me check", direct answers, check-via-tool | authored templates |
 
@@ -42,14 +42,13 @@ empty think blocks.
 
 ## Honest quality notes
 
-- **Capability** includes some dense academic multiple-choice items (physics/QM)
-  from SmolTalk2 science and natural_reasoning. They are capped at 512 assistant
-  tokens but are not "everyday companion" content. If you prefer lighter
-  knowledge, we can raise WebInstruct and cut SmolTalk2 science.
+- **Capability** was rebalanced toward verified general knowledge: WebInstruct
+  400, natural_reasoning 350, SmolTalk2 science 150 (multiple-choice rows
+  rejected), Tulu3 IF 100, GSM8K 100. Less exam-style content than the first
+  build.
 - **Instruction** rows are Tulu3 constraint tasks (e.g. "repeat the prompt with
   keyword X"). Good for format control; not conversational.
-- **Truthful** direct phrasings drop the trailing "?" (e.g. "What is the freezing
-  point of water") when the template strips it. Cosmetic.
+- **Truthful** direct questions now keep their "?" (fixed).
 - **General** inherits v2, including a few non-English rows (v2 already trained on
   them).
 - Two design ambiguities were resolved in the plan (capability 1,100 vs 1,200

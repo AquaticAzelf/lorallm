@@ -43,9 +43,9 @@
     "smoltalk2_science_math": 700
   },
   "capability_sources": {
-    "natural_reasoning": 400,
-    "webinstruct_verified": 250,
-    "smoltalk2_science_math": 250,
+    "natural_reasoning": 350,
+    "webinstruct_verified": 400,
+    "smoltalk2_science_math": 150,
     "tulu3_if": 100,
     "short_cot_math": 100
   },

@@ -2,9 +2,9 @@
 
 | source | rows | licence |
 |---|---:|---|
-| natural_reasoning | 400 | CC-BY-NC-4.0 |
-| webinstruct_verified | 250 | Apache-2.0 |
-| smoltalk2_science_math | 250 | Apache-2.0 |
+| natural_reasoning | 350 | CC-BY-NC-4.0 |
+| webinstruct_verified | 400 | Apache-2.0 |
+| smoltalk2_science_math | 150 | Apache-2.0 |
 | tulu3_if | 100 | ODC-BY-1.0 |
 | short_cot_math | 100 | MIT |
 
