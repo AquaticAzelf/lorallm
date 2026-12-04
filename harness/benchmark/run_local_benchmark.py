@@ -112,6 +112,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--generate", action="store_true", help="also generate sample answers")
+    ap.add_argument("--only", default=None,
+                    help="evaluate just one variant: base, adapter_best, "
+                         "checkpoint_2050, checkpoint_2073")
     args = ap.parse_args()
 
     base, tok = FastLanguageModel.from_pretrained(
@@ -119,7 +122,9 @@ def main() -> None:
     )
     base.eval()
     rows = load_rows(args.limit)
-    result = {"rows": len(rows), "base": evaluate(base, tok, rows, args.generate)}
+    result = {"rows": len(rows)}
+    if args.only in (None, "base"):
+        result["base"] = evaluate(base, tok, rows, args.generate)
     del base
     torch.cuda.empty_cache()
 
@@ -129,6 +134,8 @@ def main() -> None:
         "checkpoint_2073": OUT / "trainer/checkpoint-2073",
     }
     for name, path in adapters.items():
+        if args.only not in (None, name):
+            continue
         if not path.is_dir():
             continue
         model, _ = FastLanguageModel.from_pretrained(
@@ -144,7 +151,8 @@ def main() -> None:
         torch.cuda.empty_cache()
         print(f"done: {name}", flush=True)
 
-    dest = ROOT / "docs/benchmark_local_result.json"
+    suffix = f".{args.only}" if args.only else ""
+    dest = ROOT / f"docs/benchmark_local_result{suffix}.json"
     dest.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print("wrote", dest)
 

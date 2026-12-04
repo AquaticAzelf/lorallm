@@ -24,6 +24,21 @@ Artifacts copied locally to `.superpowers/kokomi-pi/training-output/`:
 - Expected: a few minutes. If it passes, rerun **without** `--limit` for all
   100 held-out cases (previous full run took ~15 min).
 
+## Update: smoke verified adapter is applied
+
+10-row smoke results: base ALL 2.5973, checkpoint_2050 ALL 1.4707.
+adapter_best and checkpoint_2073 returned NaN in the combined process due to
+GPU offload/meta-device issues, not bad weights (checked: 0 NaN/Inf tensors).
+Fix: run each variant in its own process with `--only <variant>`.
+
+Base full 100 results (`docs/benchmark_local_result.base.json`): ALL 2.4758;
+general 1.6601; identity 3.0237; memory 3.4164; tool_calls 2.7560;
+affection 2.8426; casual 2.8864; research 2.9191; corrections 2.8427;
+documents 2.8706; ambiguous 2.7848.
+
+Now running in background (`sh_24041ddd60011elCUoLfJTRjOZ`): full 100-case
+runs for checkpoint_2050, adapter_best, checkpoint_2073, separately.
+
 ## Then (after GPU is free)
 
 1. `harness/benchmark/merge_adapter.py` — merge best adapter into local FP16
