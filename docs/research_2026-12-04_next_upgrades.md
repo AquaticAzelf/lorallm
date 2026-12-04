@@ -9,7 +9,8 @@ These are future directions, not part of the current plan.
 |---|---|---|
 | 1 | Runtime knowledge extension (RAG, memory, tools) | **Completed** |
 | 2 | LoRA composition (persona + capability) | **Completed** |
-| 3 | Compact reasoning data for ≤2B | **Failed — provider usage limit** (no report) |
+| 3 | Compact reasoning data for ≤2B | **Completed (re-run)** |
+| 4 | Data mixing, curriculum, SFT budget allocation | **Completed** |
 
 ## Agent 1 — runtime knowledge extension
 
@@ -33,9 +34,48 @@ Key findings:
 - llama.cpp caveats: verify `use_rslora` absent (conversion bug #31879), set scales explicitly and disable prompt cache for A/B (#28674), pin a build after the multi-LoRA crash fix (#18469), and measure token/s cost (#27093).
 - Proposed gates: G0 pin/preflight; G1 identity baseline on the 140-case eval; G2 runtime stacking sweep; G3 offline merge comparison (PEFT `add_weighted_adapter`, TIES density 0.2, `svd_lowrank`); G4 aLoRA only if switching is the bottleneck; G5 joint retrain. Decision order: identity > tool behavior > general capability > added capability.
 
-## Agent 3 — compact reasoning data (did not run)
+## Agent 3 — compact reasoning data (re-run completed)
 
-Intended question: open datasets of short-form reasoning or reasoning distilled into direct answers that improve MMLU/ARC/GSM8K/IFEval at 1–2B without long chain-of-thought; recommended capability slice for a future v3 dataset; what to avoid.
+Key findings:
+
+- At ≤2B, **short reasoning beats long reasoning**. Independent study `arXiv:2502.12143`: Qwen2.5-1.5B 34.2 short vs 27.0 long; Qwen2.5-3B 43.4 vs 40.3. Mixing 1 long : 4 short (α=0.2) beat both at 3B (45.9).
+- Long CoT mostly teaches style tokens ("wait", "But", "Let") and verbosity. Our empty `think` block is an advantage, not a limitation.
+- Answer-only distillation ("System 2 → System 1", `arXiv:2407.06023`) is the right shape: reasoning is used during data creation, not at inference.
+- GRAPE (`arXiv:2502.04194`) — pick the response with the highest length-normalized likelihood under the *target* model — is a cheap, effective filter over multi-source candidates. Superfiltering with a tiny model is even cheaper.
+- Recommended v3 capability slice: **~1,200 rows (1,000–1,500), ~10% of the mix**, 80% direct answer / 20% compact 2–4 step rationale, hard cap 512 tokens, mean ≤180.
+  - 400 `facebook/natural_reasoning` (short-answer buckets, science/humanities/general, no competition math; **CC-BY-NC-4.0** — private use only)
+  - 250 `TIGER-Lab/WebInstruct-verified` (Apache-2.0)
+  - 250 SmolTalk2 `no_think` science/math stripped, zero code (Apache-2.0)
+  - 150 Tulu3 persona instruction-following (ODC-BY)
+  - 150 short-CoT math/logic (license to verify)
+- Best single source: **SmolTalk2 `no_think`** — literally reasoning distilled into answer-only, proven at 1.7B/3B. If NC is a blocker, swap Natural Reasoning for stripped OpenThoughts3 science.
+- Avoid: long CoT, code-heavy pools, competition math, benchmark contamination, synthetic slop, agentic rows in this slice.
+- Acceptance gate: mean response length +≤20%; MMLU/ARC/GSM8K/IFEval non-regression; tool-call and persona rubric non-regression. If verbosity rises, cut rationale share to 10%.
+
+## Agent 4 — data mixing, curriculum and SFT budget
+
+Key findings:
+
+- Repetition beats data scaling under a fixed update budget. Long-CoT SFT improved up to ~32–64 epochs on a small set; 2–3 epochs on 11.5–14k rows is comfortably safe. The stop signal for style/format data is **train token accuracy ~98%**, not val loss.
+- Ordering helps only ~1–5 points at 7B. **Random shuffle is an acceptable default**; optional mild easy→hard warm-up in epoch 1.
+- Mixing: no single magic ratio, but general replay below ~15–20% risks instruction/general regressions; above ~55% dilutes persona/tools. Practical band is **30–45% general** for a capability push. v2's 68% general is safe but likely over-weighted.
+- Replay is not just insurance: it can raise target data efficiency ~1.9×. Keep it mixed from step 1 (v2 already does).
+- Selection pipeline with best ROI: exact/near-dup dedup → target-model PPL selection (GRAPE: keep the response the model itself finds most likely) → drop trivial/over-hard tails → k-center diversify per bucket. All feasible on CPU/T4 in hours.
+- Forgetting: LoRA forgets less than full FT; rank controls how much. r=16 is a low-forgetting regime. Main levers are epochs and LR.
+- Checkpoint selection: generation-based gates beat val NLL; gains over "keep the final checkpoint" are unresolved, so **default to final**, then optionally soup the last 2–3 checkpoints if gates tie or improve.
+- Recommended v3 budget: **14,000 unique rows, 2 epochs**, r16/α32, all linear projections, dropout 0.05, LR in the 5e-5–1e-4 band (fallback 2e-5 if general gate trips), dense checkpoints every ~200 steps.
+
+Recommended v3 mix (adjusted to this project's no-refusal rule):
+
+| Bucket | Rows | % |
+|---|---:|---:|
+| General instruction/knowledge replay | 4,900 | 35% |
+| Tools / function calling | 2,900 | 21% |
+| Persona / identity | 1,700 | 12% |
+| Short-form reasoning | 1,600 | 11% |
+| Capability slice (short reasoning + verified QA) | 1,100 | 8% |
+| Hard instruction-following / format / multi-turn | 900 | 6% |
+| Truthful capability + no-tool behavior (no refusal/compliance rows) | 900 | 6% |
 
 ## Earlier round (already reflected in the design)
 

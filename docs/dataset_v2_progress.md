@@ -44,6 +44,14 @@ without it is safe and updates the same file.
 - Identity facts only in assistant turns; no persona in a system message.
 - Every row ends with exactly one `<|im_end|>` and EOS.
 
+## Future upgrade (after v2 is measured)
+
+The v3 capability design is written and awaiting approval:
+`docs/superpowers/specs/2026-12-04-v3-capability-upgrade-design.md`.
+It adds a 14,000-row rebalanced mix with a short-reasoning/verified-QA slice
+and keeps the no-refusal rule. Runtime RAG/memory is the second half of the
+"effective intelligence" plan.
+
 ## Open follow-ups captured separately
 
 - Fix `memory_recall`/`memory_remember` gate mismatch before tool benchmarking
