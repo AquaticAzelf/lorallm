@@ -58,6 +58,9 @@ FULL_CONFIG_PATH = ROOT / "configs" / "kaggle_full.json"
 SMOKE_CONFIG_PATH = ROOT / "configs" / "smoke_local.json"
 NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_preflight.ipynb"
 FULL_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full.ipynb"
+V2_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v2.json"
+V2_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v2.ipynb"
+V2_REPORT_PATH = ROOT / "docs" / "kaggle_full_v2_static_report.json"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
 FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
@@ -116,6 +119,18 @@ PROFILES = {
         "warmup_steps": 50,
         "markers": (
             "MAX_STEPS == 2073", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+        ),
+    },
+    "v2": {
+        "config": V2_CONFIG_PATH,
+        "notebook": V2_NOTEBOOK_PATH,
+        "report": V2_REPORT_PATH,
+        "name": "kaggle_full_v2",
+        "max_steps": 2157,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 2157", "warmup_steps == 50",
             "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
         ),
     },
@@ -258,9 +273,13 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
         errors.append("QLoRA is forbidden: load_in_4bit/load_in_8bit must be false")
     if cfg.get("fail_on_any_error") is not True:
         errors.append("fail_on_any_error must be true")
-    if cfg.get("dataset") != "data/final/train.jsonl":
-        errors.append("dataset must be data/final/train.jsonl")
-    if (cfg.get("eval_dataset") != "data/final/eval.jsonl"
+    if profile == "v2":
+        expected_train, expected_eval = "data/final_v2/train.jsonl", "data/final_v2/eval.jsonl"
+    else:
+        expected_train, expected_eval = "data/final/train.jsonl", "data/final/eval.jsonl"
+    if cfg.get("dataset") != expected_train:
+        errors.append(f"dataset must be {expected_train}")
+    if (cfg.get("eval_dataset") != expected_eval
             or cfg.get("eval_dataset") == cfg.get("dataset")):
         errors.append("held-out eval must stay separate from train")
 
