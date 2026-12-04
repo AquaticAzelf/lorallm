@@ -30,3 +30,19 @@ def test_dataset_v2_config_forbids_refusal_sections():
     cfg = load_dataset_v2_config()
     assert "boundary" not in cfg["sections"]
     assert "compliance" not in cfg["sections"]
+
+
+def test_license_ledger_clean():
+    from scripts.dataset_v2_config import load_dataset_v2_config
+
+    rows = load_jsonl("data/general_v2/raw/all.jsonl")
+    allowed = set(load_dataset_v2_config()["allowed_licenses"])
+    assert rows
+    assert all(r["license"] in allowed for r in rows)
+    assert all(r["source"] and r["source_row_id"] for r in rows)
+
+
+def test_no_known_bad_sources():
+    rows = load_jsonl("data/general_v2/raw/all.jsonl")
+    bad = {"no_robots", "openhermes", "magpie-ultra-v0.1", "infinity-instruct"}
+    assert not ({r["source"] for r in rows} & bad)
