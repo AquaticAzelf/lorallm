@@ -1,7 +1,12 @@
 # V2 run status — 2026-12-05
 
-**Version 1 ERRORed on Kaggle; root cause fixed and re-validated. Kernel
-version 2 is staged, awaiting resubmit approval.**
+**Kernel version 3 is RUNNING (internet enabled).**
+
+The failures on versions 1 and 2 were both environment, not data:
+- v1: cell 1 `wrong dataset` — stale v1 pins in the v2 notebook (fixed).
+- v2: `pip install unsloth` failed — `enable_internet` was false in the kernel
+  metadata, so pypi was unreachable (fixed: internet enabled).
+Version 3 re-pushes the fixed notebook with internet on.
 
 - Kernel: `uxie2000/lorallm-v2-full-training-run`
   https://www.kaggle.com/code/uxie2000/lorallm-v2-full-training-run

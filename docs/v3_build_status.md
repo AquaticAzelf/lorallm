@@ -1,6 +1,6 @@
 # V3 build + run status — 2026-12-05
 
-**V3 is BUILT, SMOKED and SUBMITTED. Kernel is RUNNING.**
+**V3 is BUILT, SMOKED and SUBMITTED. Kernel version 2 is RUNNING (internet on).**
 
 - Kernel: `uxie2000/lorallm-v3-full-training-run`
   https://www.kaggle.com/code/uxie2000/lorallm-v3-full-training-run
