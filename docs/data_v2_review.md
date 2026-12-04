@@ -59,6 +59,19 @@ own tool-decision rows. Full table: `docs/data_sources_v2.md`.
 general 36, tool_calls 26, direct_identity 18, correction 18, casual 14,
 technical 12, false_denial 10, ambiguity 6.
 
+## Base baseline on these 140 cases (untrained)
+
+| Metric | Base |
+|---|---:|
+| identity pass | 0.028 |
+| identity intrusion | 0.000 |
+| false denial (attempt rate) | 0.000 |
+| tool stop rate | 0.000 |
+| tool call rate | 0.000 |
+
+The base model fails identity and emits no tool envelopes, as expected. The
+trained v2 model must clearly beat these numbers.
+
 ## What happens next (needs your approval)
 
 1. Build the v2 benchmark harness and capture the base baseline (Task 8).

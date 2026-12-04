@@ -69,8 +69,12 @@ Smoke test passed: ARC-Easy 10 examples, acc 0.80 on base.
 ## V2 dataset baseline (2026-12-04)
 
 The v2 training set is built and validated on branch `dataset-v2`: 11,500
-train / 140 held-out eval, 12/12 gates, 101 tests. A v2 scoring harness and
-the base baseline are Task 8, still pending. The old v1 100-case numbers in
+train / 140 held-out eval, 12/12 gates, 101 tests. The v2 scoring harness
+(`harness/benchmark/eval_v2.py`) and the base baseline are done. Base baseline
+on the 140 v2 cases: identity_pass 0.028, intrusion 0.000, false_denial 0.000,
+tool_stop 0.000, tool_calls 0.000. The base fails identity and emits no tool
+envelopes, as expected; the trained v2 adapter must beat these. Raw baseline:
+`docs/benchmark_v2_base.json`. The old v1 100-case numbers in
 `docs/benchmark_final_report.md` stay as historical record.
 
 ## No Kaggle action
