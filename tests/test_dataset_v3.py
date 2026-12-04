@@ -1,5 +1,6 @@
 """Dataset v3 assertions — config, slices, assembly, notebook gates."""
 
+import collections
 import json
 from pathlib import Path
 
@@ -42,3 +43,17 @@ def test_v3_allows_noncommercial_capability_license():
 
 def test_v3_entrypoint_stub():
     assert ROOT.joinpath("configs/dataset_v3.json").is_file()
+
+
+def test_v3_general_counts_and_passthrough():
+    from scripts.build_general_v3 import build
+    from scripts.dataset_v3_config import load_dataset_v3_config
+
+    cfg = load_dataset_v3_config()
+    rows = build()
+    assert len(rows) == cfg["counts"]["general"] == 4900
+    counts = collections.Counter(row["bucket"] for row in rows)
+    assert dict(counts) == {b: int(c) for b, c in cfg["general_buckets"].items()}
+    assert all(row["text"].endswith("<|im_end|>") for row in rows)
+    allowed = set(cfg["allowed_licenses"])
+    assert all(row.get("license") in allowed for row in rows)
