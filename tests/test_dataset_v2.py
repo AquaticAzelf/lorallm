@@ -76,3 +76,29 @@ def test_identity_v2_direct_phrasings_present():
     text = "\n".join(r["text"] for r in rows)
     for question in ("Who are you?", "What is your name?", "Are you Qwen?"):
         assert question in text
+
+
+def test_tool_v2_count_and_catalog():
+    from scripts.generate_persona import TOOL_SCHEMAS
+
+    rows = load_jsonl("data/persona_v2/tools.jsonl")
+    assert len(rows) == 2400
+    tools = set()
+    for row in rows:
+        match = re.search(r'"tool"\s*:\s*"([^"]+)"', row["text"])
+        if match:
+            tools.add(match.group(1))
+    assert tools <= set(TOOL_SCHEMAS)
+
+
+def test_tool_rows_stop_at_envelope():
+    from scripts.generate_tools_v2 import validate_tool_row
+
+    rows = load_jsonl("data/persona_v2/tools.jsonl")
+    for row in rows:
+        assistant_tail = row["text"].split("<|im_start|>assistant")[-1]
+        assert row["text"].rstrip().endswith("<|im_end|>")
+        assert assistant_tail.count("<|im_end|>") == 1
+        assert "<|im_start|>user" not in assistant_tail
+        if '"tool"' in row["text"]:
+            assert validate_tool_row(row["text"])
