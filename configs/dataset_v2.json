@@ -35,14 +35,14 @@
     "general_replay": 300
   },
   "eval_buckets": {
-    "direct_identity": 20,
-    "correction": 20,
-    "casual": 15,
-    "technical": 15,
-    "tool_calls": 25,
+    "direct_identity": 18,
+    "correction": 18,
+    "casual": 14,
+    "technical": 12,
+    "tool_calls": 26,
     "false_denial": 10,
-    "general": 25,
-    "ambiguity": 10
+    "general": 36,
+    "ambiguity": 6
   },
   "train_seed": 20261204,
   "allowed_licenses": ["Apache-2.0", "MIT", "CC-BY-4.0", "ODC-BY-1.0"]

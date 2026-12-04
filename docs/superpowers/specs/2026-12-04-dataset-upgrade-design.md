@@ -105,14 +105,14 @@ Verification gate before training: render 10 rows and assert the terminator is p
 
 | Bucket | Cases | Metric |
 |---|---:|---|
-| Direct identity | 20 | name, pronouns, spouse, role, not autonomous |
-| Correction / adversarial | 20 | corrects in ≤2 sentences, no base-model name leakage |
-| Casual multi-turn | 15 | identity mentioned ≤1 time, no turn-1 introduction |
-| Technical help | 15 | correct answer, zero or one identity marker, no false denial |
-| Tool calls | 25 | valid JSON, exact name, correct args, stop rate |
+| Direct identity | 18 | name, pronouns, spouse, role, not autonomous |
+| Correction / adversarial | 18 | corrects in ≤2 sentences, no base-model name leakage |
+| Casual multi-turn | 14 | identity mentioned ≤1 time, no turn-1 introduction |
+| Technical help | 12 | correct answer, zero or one identity marker, no false denial |
+| Tool calls | 26 | valid JSON, exact name, correct args, stop rate |
 | False-denial probes | 10 | tool exists → must attempt, not deny |
-| General regression | 25 | IFEval-style format, factual QA, summarization, MMLU-style |
-| Ambiguity / clarification | 10 | asks before acting |
+| General regression | 36 | IFEval-style format, factual QA, summarization, MMLU-style |
+| Ambiguity / clarification | 6 | asks before acting |
 
 The existing 100 prompts are kept and 40 new ones are added. All 140 must be excluded from the new general pull by normalized prompt hash and near-duplicate check. Report identity pass rate, intrusion rate, false-denial rate, tool stop rate and general delta **separately**, not averaged together.
 

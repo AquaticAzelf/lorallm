@@ -1,5 +1,6 @@
 """Dataset v2 assertions — general, identity, tools, eval, assembly."""
 
+import collections
 import json
 import re
 from pathlib import Path
@@ -102,3 +103,14 @@ def test_tool_rows_stop_at_envelope():
         assert "<|im_start|>user" not in assistant_tail
         if '"tool"' in row["text"]:
             assert validate_tool_row(row["text"])
+
+
+def test_eval_v2_count_and_preserves_old_prompts():
+    from scripts.dataset_v2_config import load_dataset_v2_config
+
+    new = load_jsonl("data/final_v2/eval.jsonl")
+    old = load_jsonl("data/final/eval.jsonl")
+    assert len(new) == 140
+    assert {r["text"] for r in old} <= {n["text"] for n in new}
+    counts = collections.Counter(n["bucket"] for n in new)
+    assert dict(counts) == load_dataset_v2_config()["eval_buckets"]
