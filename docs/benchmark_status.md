@@ -3,7 +3,7 @@
 ## Kaggle result (verified)
 
 Full run `uxie2000/lorallm-2073-step-full-training-run` = **COMPLETE**.
-`docs/../.superpowers/kokomi-pi/training-output/kaggle_full_result.json`:
+`.superpowers/kokomi-pi/training-output/kaggle_full_result.json`:
 `ok: true`, 2,073 steps, GPU Tesla T4, all 10 checks true (adapter saved,
 best checkpoint loaded, BF16 flag recorded, EOS present, eval never trained,
 GPU detected, loss finite/decreasing, no OOM, template parses).
@@ -12,50 +12,59 @@ Best checkpoint = **2050** (eval_loss 1.26479), final = 2073.
 Artifacts copied locally to `.superpowers/kokomi-pi/training-output/`:
 `adapter_best/`, `trainer/checkpoint-1900..2073/`, `kaggle_full_result.json`.
 
-## Running now (background shell `sh_24005ac4a001WCT11UdkZ54pJz`)
+## Local held-out comparison — DONE (100 cases)
 
-`harness/benchmark/run_local_benchmark.py --generate --limit 10`
-- 10-row smoke of the corrected comparison harness.
-- Variants: base, adapter_best, checkpoint_2050, checkpoint_2073.
-- Per-category cross-entropy (manual CE, avoids Unsloth fused-loss autocast bug)
-  plus 30 generated samples per variant.
-- Writes `docs/benchmark_local_result.json` (overwrites the earlier invalid
-  run where the adapter was not applied).
-- Expected: a few minutes. If it passes, rerun **without** `--limit` for all
-  100 held-out cases (previous full run took ~15 min).
+Per-category cross-entropy, FP16 base + LoRA loaded with Unsloth layout.
+Files: `docs/benchmark_local_result.{base,adapter_best,checkpoint_2050,checkpoint_2073}.json`
 
-## Update: smoke verified adapter is applied
+| category | base | ckpt 2050 | adapter_best | ckpt 2073 |
+|---|---:|---:|---:|---:|
+| ALL | 2.4758 | 1.4859 | 1.4859 | 1.4860 |
+| general | 1.6601 | 1.1523 | 1.1523 | 1.1523 |
+| identity | 3.0237 | 1.8935 | 1.8935 | 1.8931 |
+| memory | 3.4164 | 1.6727 | 1.6727 | 1.6729 |
+| tool_calls | 2.7560 | 0.6713 | 0.6713 | 0.6713 |
+| affection | 2.8426 | 1.8718 | 1.8718 | 1.8715 |
+| casual | 2.8864 | 1.9096 | 1.9096 | 1.9097 |
+| research | 2.9191 | 1.9662 | 1.9662 | 1.9658 |
+| corrections | 2.8427 | 1.5861 | 1.5861 | 1.5865 |
+| documents | 2.8706 | 1.9280 | 1.9280 | 1.9286 |
+| ambiguous | 2.7848 | 1.7874 | 1.7874 | 1.7879 |
 
-10-row smoke results: base ALL 2.5973, checkpoint_2050 ALL 1.4707.
-adapter_best and checkpoint_2073 returned NaN in the combined process due to
-GPU offload/meta-device issues, not bad weights (checked: 0 NaN/Inf tensors).
-Fix: run each variant in its own process with `--only <variant>`.
+Verdict: clear improvement everywhere, no regression. Tool calling improved
+most (2.76 -> 0.67). Best checkpoint 2050, adapter_best, and final 2073 are
+effectively identical, so checkpoint selection is stable.
 
-Base full 100 results (`docs/benchmark_local_result.base.json`): ALL 2.4758;
-general 1.6601; identity 3.0237; memory 3.4164; tool_calls 2.7560;
-affection 2.8426; casual 2.8864; research 2.9191; corrections 2.8427;
-documents 2.8706; ambiguous 2.7848.
+Generated samples (10 rows): base claims to be Qwen3.5; adapter does not,
+mentions Azelf 3x, emits a valid `{"tool": ..., "arguments": ...}` envelope
+where base emits none. Samples:
+`docs/benchmark_local_result.{base,adapter_best}.samples.json`.
 
-Now running in background (`sh_24041ddd60011elCUoLfJTRjOZ`): full 100-case
-runs for checkpoint_2050, adapter_best, checkpoint_2073, separately.
+## Official tasks — RUNNING (background `sh_240ac7968001b9DmQlFUYP0fqz`)
 
-## Then (after GPU is free)
+1. Merged best adapter into FP16 at `.superpowers/kokomi-pi/merged-fp16`
+   (done, 4.4 GB `model.safetensors`).
+2. `harness/benchmark/run_official.ps1` — lm_eval 0.4.13, `--limit 100`,
+   tasks: 5 MMLU subjects + arc_easy, hellaswag, winogrande; base vs merged.
+   Uses `lm_eval run` subcommand and `--device cuda:0` separately (0.4.x API).
+   Outputs under `docs/official_benchmark/{base,merged}`.
 
-1. `harness/benchmark/merge_adapter.py` — merge best adapter into local FP16
-   copy at `.superpowers/kokomi-pi/merged-fp16` (~2-3 min).
-2. `harness/benchmark/run_official.ps1` — lm_eval 0.4.13 tasks
-   `mmlu,arc_easy,hellaswag,winogrande`, `--limit 100`, base vs merged adapter
-   (~15-30 min plus dataset downloads). Outputs under `docs/official_benchmark/`.
+Smoke test passed: ARC-Easy 10 examples, acc 0.80 on base.
 
 ## Important fixes already made
 
 - Adapter must be loaded with Unsloth module layout + `get_peft_model` +
-  `set_peft_model_state_dict`; plain `AutoModelForCausalLM` + `PeftModel.from_pretrained`
-  silently leaves the adapter unapplied (identical losses).
+  `set_peft_model_state_dict`; plain `AutoModelForCausalLM` +
+  `PeftModel.from_pretrained` silently leaves the adapter unapplied
+  (identical losses).
 - Text encoding must use `getattr(tok, "tokenizer", tok)`; the Qwen3.5 vision
   processor treats positional text as images.
-- Do not claim benchmark results until `docs/benchmark_local_result.json` shows
-  base and adapter losses differ.
+- Loss computed manually (logits.float() + cross_entropy) to avoid Unsloth's
+  fused-loss autocast crash.
+- Load **exactly one** FP16 model per process. Loading base then a second copy
+  on the 6 GB card forces layers onto the meta device -> NaN loss and `!!!!`
+  output. Runner now asserts `meta_params == 0` before evaluating.
+- Early NaN/`!!!!` files were overwritten by clean full runs.
 
 ## No Kaggle action
 

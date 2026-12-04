@@ -93,7 +93,7 @@ def evaluate(model, tok, rows: list[dict], generate_samples: bool) -> dict:
     for i, row in enumerate(rows):
         loss = model_loss(model, tok, row["text"])
         losses[row["category"]].append(loss)
-        if generate_samples and i < 30:
+        if generate_samples and i < 10:
             answer = generate(model, tok, row["text"])
             samples.append({"category": row["category"], "answer": answer[:400]})
             flags.append(score_answer(answer, row["category"]))
@@ -108,6 +108,25 @@ def evaluate(model, tok, rows: list[dict], generate_samples: bool) -> dict:
     }
 
 
+def load_model(name: str, path: Path | None):
+    """Load exactly one model. Loading two FP16 copies on 6 GB forces meta offload."""
+    model, tok = FastLanguageModel.from_pretrained(
+        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
+    )
+    if path is not None:
+        lora_cfg = LoraConfig.from_pretrained(str(path))
+        model = get_peft_model(model, lora_cfg)
+        state = load_file(str(path / "adapter_model.safetensors"))
+        set_peft_model_state_dict(model, state)
+    model.eval()
+    devices = {str(p.device) for p in model.parameters()}
+    meta = sum(p.numel() for p in model.parameters() if p.is_meta)
+    print(f"{name}: devices={sorted(devices)} meta_params={meta}", flush=True)
+    if meta:
+        raise RuntimeError(f"{name} has {meta} meta parameters — results would be NaN")
+    return model, tok
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=None)
@@ -115,43 +134,29 @@ def main() -> None:
     ap.add_argument("--only", default=None,
                     help="evaluate just one variant: base, adapter_best, "
                          "checkpoint_2050, checkpoint_2073")
+    ap.add_argument("--suffix", default=None, help="extra output filename suffix")
     args = ap.parse_args()
-
-    base, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
-    )
-    base.eval()
-    rows = load_rows(args.limit)
-    result = {"rows": len(rows)}
-    if args.only in (None, "base"):
-        result["base"] = evaluate(base, tok, rows, args.generate)
-    del base
-    torch.cuda.empty_cache()
 
     adapters = {
         "adapter_best": OUT / "adapter_best",
         "checkpoint_2050": OUT / "trainer/checkpoint-2050",
         "checkpoint_2073": OUT / "trainer/checkpoint-2073",
     }
-    for name, path in adapters.items():
-        if args.only not in (None, name):
-            continue
-        if not path.is_dir():
-            continue
-        model, _ = FastLanguageModel.from_pretrained(
-            str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
-        )
-        lora_cfg = LoraConfig.from_pretrained(str(path))
-        model = get_peft_model(model, lora_cfg)
-        state = load_file(str(path / "adapter_model.safetensors"))
-        set_peft_model_state_dict(model, state)
-        model.eval()
+    if args.only not in (None, "base") and args.only not in adapters:
+        raise SystemExit(f"unknown variant: {args.only}")
+
+    rows = load_rows(args.limit)
+    result = {"rows": len(rows)}
+    variants = ([(args.only, adapters[args.only])] if args.only in adapters
+                else [("base", None)])
+    for name, path in variants:
+        model, tok = load_model(name, path)
         result[name] = evaluate(model, tok, rows, args.generate)
+        print(f"done: {name}", flush=True)
         del model
         torch.cuda.empty_cache()
-        print(f"done: {name}", flush=True)
 
-    suffix = f".{args.only}" if args.only else ""
+    suffix = (f".{args.only}" if args.only else "") + (args.suffix or "")
     dest = ROOT / f"docs/benchmark_local_result{suffix}.json"
     dest.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print("wrote", dest)
