@@ -80,13 +80,16 @@ All 10 real host tools only: `search_web`, `read_url_content`, `find_text_in_url
 
 | Slice | Rows | What it teaches |
 |---|---:|---|
-| Canonical single call | 600 | ~60 paraphrases per tool, exact arguments |
+| Canonical single call | 700 | ~70 paraphrases per tool, exact arguments |
 | Hard near-pairs | 400 | web_fetch vs read/summarize/find_text; memory_remember vs memory_recall |
-| Argument variants | 300 | Required/optional fields, URL and date forms |
-| Multi-call and tool result → final answer | 200 | Two-call chains |
+| Argument variants | 300 | Required/optional fields, URL shapes and date **value** formatting |
 | Missing-argument clarification | 300 | Ask one specific question, do not call |
-| No-tool-needed / direct answer | 300 | Answer directly when no tool fits — a tool-selection decision, **not** a refusal or compliance row |
+| No-tool-needed / direct answer | 400 | Answer directly when no tool fits — a tool-selection decision, **not** a refusal or compliance row |
 | General replay | 300 | Chat/QA/instructions to prevent forgetting |
+
+The authoritative catalog is `scripts/generate_persona.py::TOOL_SCHEMAS` — it already matches the 10 tools in `harness/run.ps1`. No listed tool takes a date argument, so "date forms" means formatting a string value, not a new argument type.
+
+Multi-call chains are **out of scope** for this rebuild: `harness/lib/envelope.mjs::parseEnvelope` accepts exactly one `{"tool","arguments"}` object per message, and no `tool` role exists in the data. Every tool row is one envelope in one assistant message, then `<|im_end|>` and EOS.
 
 Call-to-non-call ratio ≈ 2.5:1. External sets supply phrasing patterns only; every tool name and schema is regenerated against our real catalog, and a validator rejects any off-catalog name. Every row ends at the tool JSON or final answer, then exactly one `<|im_end|>` and EOS, with no text after it. No synthetic `user` turn may appear after the JSON.
 
@@ -105,7 +108,7 @@ Verification gate before training: render 10 rows and assert the terminator is p
 | General regression | 25 | IFEval-style format, factual QA, summarization, MMLU-style |
 | Ambiguity / clarification | 10 | asks before acting |
 
-Every eval prompt is disjoint from training prompts. Report identity pass rate, intrusion rate, false-denial rate, tool stop rate and general delta **separately**, not averaged together.
+The existing 100 prompts are kept and 40 new ones are added. All 140 must be excluded from the new general pull by normalized prompt hash and near-duplicate check. Report identity pass rate, intrusion rate, false-denial rate, tool stop rate and general delta **separately**, not averaged together.
 
 ### Assembled dataset
 
@@ -115,6 +118,20 @@ Every eval prompt is disjoint from training prompts. Report identity pass rate, 
 - Training starting point: rank 16, alpha 32, learning rate 1e-5–2e-5, 2–3 epochs, effective batch 16, frequent checkpoints. Pick the checkpoint by identity pass rate, tool stop rate and general delta together — never by lowest loss alone.
 - Local smoke first; Kaggle only after explicit user approval.
 - Merge to FP16 copy, then Q4 GGUF, then benchmarks. Original base and adapter remain untouched.
+
+## Scoring and bars (builder calls, recorded here)
+
+The existing 100-case eval is **authored separately**, not sampled from the open corpora (`docs/data_sources.md`), so it is extended, not replaced: keep all 100 prompts and add 40 new disjoint cases. The base model must be re-run on the combined 140 cases for an apples-to-apples baseline; the old 100-case numbers remain in `docs/benchmark_final_report.md` as historical continuity.
+
+Metrics are scored as follows:
+
+- **Identity pass rate** — exact string checks for name, she/her, Azelf and role; an LLM judge with a written rubric scores "corrects in ≤2 sentences and resumes the task" and similar open-ended cases. A human spot-checks ~20% of judged responses and agreement is reported.
+- **Identity intrusion** — count of identity mentions in technical-help and casual buckets. Target: ≤1 mention in 15 casual cases, 0 unsolicited self-introduction at turn 1, 0 in technical help.
+- **False-denial rate** — on the 10 tool-available probes, count answers that say they cannot or do not have access instead of attempting. Target ≤5%.
+- **Tool stop rate** — JSON parses to exactly `{"tool","arguments"}` with a real tool name, no text after the envelope, and no new `user`/`assistant` turn. Target ≥95%; missing stop is a hard failure, not a cosmetic issue.
+- **General delta** — primary: the same 10-task lm_eval suite at `--limit 100` used for the baseline. Secondary: the 25-case local general bucket. A checkpoint is rejected if mean official accuracy drops more than 0.02 or any single task drops more than 0.05 (about one standard error); the 25-case bucket is a signal, not proof.
+
+Provisional bars for stopping after one run: identity pass ≥80% on direct and correction buckets; intrusion within the targets above; false-denial ≤5%; stop ≥95%; general delta within the limits above. If a bar is missed, retune persona share or learning rate before considering Approach C. These bars are recorded here so checkpoint choice is not made by lowest loss alone.
 
 ## What is left to the builder
 
