@@ -331,3 +331,13 @@ the remaining blocker is only the Kaggle dry run itself.
    it. Any defect is handled in a later run or upgrade, never by patching or killing
    the live queue.
 5. The Kaggle API is used only for status checks until the user says go.
+
+## V2 run plan (2026-12-04, not submitted)
+
+The v2 dataset is built and validated on branch `dataset-v2`: 11,500 train /
+140 eval, 12/12 gates, 101 tests. The v2 Kaggle config and notebook are
+regenerated in Task 9 with `max_steps = 2157` (ceil(11500/16)=719 x 3). All
+prior failure fixes are pinned: recursive input discovery at
+`/kaggle/input/datasets/uxie2000/<slug>/...`, keyword text to the Qwen3.5
+processor, underlying-tokenizer token counts, and `configs/kaggle_preflight.json`
+in the staged dataset. No v2 submission until the user approves the data review.

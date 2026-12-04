@@ -14,28 +14,24 @@ Ledger: `.superpowers/sdd/2026-12-04-dataset-upgrade/progress.md` (git-ignored s
 | Task | Deliverable | State |
 |---|---|---|
 | 1 | `configs/dataset_v2.json`, `scripts/dataset_v2_config.py` | complete, tests green |
-| 2 | `scripts/fetch_general_v2.py`, `docs/data_sources_v2.md`, `data/general_v2/raw/all.jsonl` | complete, tests green |
+| 2 | `scripts/fetch_general_v2.py`, `docs/data_sources_v2.md`, raw pool | complete, tests green |
+| 3 | `scripts/curate_general_v2.py`, 7,800 general rows | complete |
+| 4 | `scripts/generate_identity_v2.py`, 1,300 identity rows | complete |
+| 5 | `scripts/generate_tools_v2.py`, 2,400 tool rows | complete |
+| 6 | `scripts/build_eval_v2.py`, 140 eval cases | complete |
+| 7 | `scripts/assemble_v2.py`, `scripts/validate_v2.py`, 11,500 train rows | complete, 12/12 gates |
+
+Dataset review for approval: `docs/data_v2_review.md`.
 
 Baseline before Task 1: `pytest tests/test_dataset.py -q` → **86 passed**.
+After Task 7: `pytest tests -q` → **101 passed**.
 
-Task 2 seed pass: 10,882 rows → 10,705 after dedup and licence filter.
-Includes a `--skip-new` flag; running without it attempts the newer sources
-(SmolTalk2 `no_think`, Tulu3 persona IF, CoCoNat, everyday/OASST2, Aya).
-The first pass used the flag so the checkpoint is reproducible; re-running
-without it is safe and updates the same file.
+## Next (Tasks 8–11)
 
-## Next (Task 3 onward, when resumed)
-
-1. Task 3: `scripts/curate_general_v2.py` — select exactly 7,800 rows across
-   the nine buckets, dedup and decontaminate against the 100 existing eval
-   prompts. Run without `--skip-new` first so the newer sources are available.
-2. Tasks 4–5: identity (1,300) and tools (2,400) chunks.
-3. Task 6: 140-case held-out eval.
-4. Task 7: assemble and validate 11,500 train rows.
-5. Task 8: v2 benchmark harness + base baseline.
-6. Task 9: regenerate Kaggle config/notebook, run all gates, no submission.
-7. Task 10: update the brief, run order, Kaggle log and benchmark docs.
-8. Task 11: show the user the final data sections and sample rows; wait for approval.
+1. Task 8: v2 benchmark harness + base baseline (GPU, ~15–30 min).
+2. Task 9: regenerate Kaggle config/notebook, run all gates, no submission.
+3. Task 10: update the brief, run order, Kaggle log and benchmark docs.
+4. Task 11: user reviews `docs/data_v2_review.md` and approves before training.
 
 ## Standing constraints
 
