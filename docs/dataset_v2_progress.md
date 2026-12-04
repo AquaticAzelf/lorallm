@@ -31,9 +31,17 @@ After Task 7: `pytest tests -q` → **101 passed**.
 | Task | State |
 |---|---|
 | 8 | `harness/benchmark/eval_v2.py` implemented; base baseline running on GPU |
-| 9 | complete: config, v2 notebook, static validation, input layout all green (max_steps 2157) |
-| 10 | remaining doc sync |
-| 11 | user reviews `docs/data_v2_review.md` and approves before training |
+| 9 | complete: config, v2 notebook, static validation, input layout, and 200-step local smoke all green (loss 1.55 → 1.15) |
+| 10 | complete: docs synced |
+| 11 | awaiting user approval; then local smoke is already done, so the next action is the Kaggle submission itself |
+
+## Preflight status
+
+- Kaggle account cleaned: 3 kernels and 3 datasets removed; lists empty.
+- Static validation: `notebooks/kaggle_full_v2.ipynb` sha256 `e44271d90ed8`, ok.
+- Local smoke: all six checks true (`template_parses`, `eos_present`, `loss_finite`, `loss_decreasing`, `no_oom`, `adapter_saved`).
+- Test suite: **104 passed**.
+- No Kaggle submission yet.
 
 ## Standing constraints
 
