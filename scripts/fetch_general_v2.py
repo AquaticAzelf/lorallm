@@ -218,12 +218,15 @@ def _seed_bucket(row: dict) -> str:
     return "factual_qa"
 
 
-def fetch_new(limit_scale: float = 1.0) -> list[dict]:
+def fetch_new(limit_scale: float = 1.0, only: set[str] | None = None) -> list[dict]:
     from datasets import load_dataset
 
     records = []
     for spec in NEW_SOURCES:
+        if only and spec["source"] not in only:
+            continue
         cap = max(1, int(spec["limit"] * limit_scale))
+        print(f"TRY {spec['source']} ({spec['repo']})", flush=True)
         try:
             if spec["config"]:
                 stream = load_dataset(
@@ -231,6 +234,7 @@ def fetch_new(limit_scale: float = 1.0) -> list[dict]:
                 )
             else:
                 stream = load_dataset(spec["repo"], split=spec["split"], streaming=True)
+            print(f"OPEN {spec['source']}", flush=True)
         except Exception as exc:  # noqa: BLE001 - log and skip a broken source
             print(f"SKIP {spec['source']}: {type(exc).__name__}: {exc}", flush=True)
             continue
@@ -246,6 +250,8 @@ def fetch_new(limit_scale: float = 1.0) -> list[dict]:
             if record:
                 records.append(record)
                 kept += 1
+                if kept % 100 == 0:
+                    print(f"  {spec['source']}: {kept}", flush=True)
                 if kept >= cap:
                     break
         print(f"FETCH {spec['source']}: {kept} rows", flush=True)
@@ -287,13 +293,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-new", action="store_true", help="use the vetted seed pool only")
     parser.add_argument("--new-scale", type=float, default=1.0)
+    parser.add_argument("--only", default=None, help="comma-separated new sources to fetch")
     args = parser.parse_args()
 
     cfg = load_dataset_v2_config()
     records = seed_records()
     print(f"SEED {len(records)} rows", flush=True)
     if not args.skip_new:
-        records.extend(fetch_new(args.new_scale))
+        only = {part.strip() for part in args.only.split(",")} if args.only else None
+        records.extend(fetch_new(args.new_scale, only))
     records = dedupe(records)
     allowed = set(cfg["allowed_licenses"])
     records = [r for r in records if r["license"] in allowed]
