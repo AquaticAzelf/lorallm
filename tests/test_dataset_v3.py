@@ -1,0 +1,44 @@
+"""Dataset v3 assertions — config, slices, assembly, notebook gates."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_jsonl(path):
+    full = Path(path)
+    if not full.is_absolute():
+        full = ROOT / full
+    with full.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def test_v3_config_counts():
+    from scripts.dataset_v3_config import EXPECTED_V3, load_dataset_v3_config
+
+    cfg = load_dataset_v3_config()
+    assert cfg["counts"] == EXPECTED_V3
+    assert cfg["counts"]["train"] == 14000
+
+
+def test_v3_config_forbids_refusal_sections():
+    from scripts.dataset_v3_config import load_dataset_v3_config
+
+    cfg = load_dataset_v3_config()
+    assert "boundary" not in cfg["sections"]
+    assert "compliance" not in cfg["sections"]
+
+
+def test_v3_allows_noncommercial_capability_license():
+    from scripts.dataset_v3_config import load_dataset_v3_config
+
+    cfg = load_dataset_v3_config()
+    assert "CC-BY-NC-4.0" in cfg["allowed_licenses"]
+    assert "CC-BY-NC-4.0" in cfg["license_notes"]
+
+
+def test_v3_entrypoint_stub():
+    assert ROOT.joinpath("configs/dataset_v3.json").is_file()

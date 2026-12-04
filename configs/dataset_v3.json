@@ -1,0 +1,75 @@
+{
+  "name": "companion-dataset-v3",
+  "sections": ["general", "identity", "tools", "reasoning", "capability", "instruction", "truthful", "eval"],
+  "forbidden_sections": ["boundary", "compliance"],
+  "counts": {
+    "general": 4900,
+    "identity": 1700,
+    "tools": 2900,
+    "reasoning": 1600,
+    "capability": 1100,
+    "instruction": 900,
+    "truthful": 900,
+    "train": 14000,
+    "eval": 140
+  },
+  "general_buckets": {
+    "smoltalk2_magpie_ultra_no_think": 1600,
+    "tulu3_persona_if": 800,
+    "smoltalk_constraints": 500,
+    "smoltalk_summarize_rewrite": 500,
+    "everyday_oasst2": 500,
+    "coconot_ambiguity": 400,
+    "factual_qa": 400,
+    "tool_decisions": 200
+  },
+  "identity_slices": {
+    "direct": 420,
+    "correction": 420,
+    "casual": 450,
+    "technical": 280,
+    "continuity": 130
+  },
+  "tool_slices": {
+    "canonical": 800,
+    "near_pairs": 450,
+    "arg_variants": 350,
+    "clarification": 350,
+    "no_tool_direct": 450,
+    "general_replay": 500
+  },
+  "reasoning_slices": {
+    "gsm8k_short_cot": 900,
+    "smoltalk2_science_math": 700
+  },
+  "capability_sources": {
+    "natural_reasoning": 400,
+    "webinstruct_verified": 250,
+    "smoltalk2_science_math": 250,
+    "tulu3_if": 100,
+    "short_cot_math": 100
+  },
+  "instruction_slices": {
+    "tulu3_persona_if": 900
+  },
+  "truthful_slices": {
+    "honest_check": 300,
+    "direct_answer": 300,
+    "check_via_tool": 300
+  },
+  "eval_buckets": {
+    "direct_identity": 18,
+    "correction": 18,
+    "casual": 14,
+    "technical": 12,
+    "tool_calls": 26,
+    "false_denial": 10,
+    "general": 36,
+    "ambiguity": 6
+  },
+  "train_seed": 20261205,
+  "allowed_licenses": ["Apache-2.0", "MIT", "CC-BY-4.0", "ODC-BY-1.0", "CC-BY-NC-4.0"],
+  "license_notes": {
+    "CC-BY-NC-4.0": "facebook/natural_reasoning; private non-commercial use only, not redistributed"
+  }
+}
