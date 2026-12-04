@@ -1,6 +1,7 @@
-# V2 run status — 2026-12-04
+# V2 run status — 2026-12-05
 
-**Kernel status: `KernelWorkerStatus.QUEUED` (submitted, waiting for GPU).**
+**Version 1 ERRORed on Kaggle; root cause fixed and re-validated. Kernel
+version 2 is staged, awaiting resubmit approval.**
 
 - Kernel: `uxie2000/lorallm-v2-full-training-run`
   https://www.kaggle.com/code/uxie2000/lorallm-v2-full-training-run
@@ -10,12 +11,37 @@
 - Config: `configs/kaggle_full_v2.json`, `max_steps 2157`, 3 epochs, 16-bit LoRA
   rank 16 / alpha 32, non-thinking, frozen base `huihui-ai/Huihui-Qwen3.5-2B-abliterated`.
 - Notebook: `notebooks/kaggle_full_v2.ipynb` (byte-identical to its builder,
-  static validation `ok`, sha256 `e44271d90ed8`).
+  static validation `ok`, sha256 `58d25020a12e`).
 - Local smoke: `ok: true`, loss 1.55 → 1.15, all six checks true.
-- Test suite: 104 passed.
+- Test suite: 105 passed.
 
 Kaggle account was fully cleaned before this submission (3 kernels, 3 datasets
 deleted; lists empty), so this is the only kernel and dataset present.
+
+## Incident: version 1 ERROR (2026-12-05)
+
+Version 1 ran ~20 minutes then died in cell 1 with
+`RuntimeError: FULL RUN FAIL: wrong dataset`. The v2 notebook was forked from
+the v1 builder and five hardcoded pins were left at v1 values:
+
+- dataset path asserted `data/final/train.jsonl` (config is `data/final_v2/...`);
+- eval path asserted `data/final/eval.jsonl`;
+- eval row count asserted `100` in the data-copy cell and again in the result
+  cell (v2 has `140`).
+
+The static validator only checks the *config*, not the notebook's own
+`require()` pins, so local gates stayed green.
+
+Fix: corrected all pins, and made the template cell accept pre-rendered `text`
+rows (v2 rows have no `messages`; v1 rows did) — a second latent crash found
+while exercising the notebook. Added
+`tests/test_dataset_v2.py::test_v2_notebook_gates_run_clean_against_real_config_and_data`,
+which runs the notebook's config/data-copy/template cells against the real
+config and data, so this class of drift fails locally before a queue is spent.
+
+Result: notebook sha256 `58d25020a12e`, static validation ok, input layout ok,
+105 tests pass. Dataset on Kaggle is unchanged; only the notebook needs a
+version-2 push.
 
 ## What exists locally
 

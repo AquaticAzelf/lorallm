@@ -158,6 +158,59 @@ def test_smoke_row_accepts_rendered_text():
     assert row_to_text(row, template=None, enable_thinking=False, eos_token="<|im_end|>") == row["text"]
 
 
+NOTEBOOK_CELL_KIND_RE = re.compile(r"(?m)^\s*#\s*CELL_KIND:\s*([a-z_]+)\s*$")
+
+
+def test_v2_notebook_gates_run_clean_against_real_config_and_data(tmp_path, monkeypatch):
+    """Execute the v2 notebook's config/data-copy/template cells locally.
+
+    The static validator checks the *config*, but the notebook carries its own
+    hardcoded pins (dataset paths, train/eval row counts, template SHA). A pin
+    left at a stale value passes every static gate and then dies on Kaggle in
+    cell 1 - which is exactly how the first v2 submission was lost. Running the
+    notebook's real gate code here catches any such drift before a queue is spent.
+    """
+    import shutil
+
+    train = ROOT / "data" / "final_v2" / "train.jsonl"
+    held_out = ROOT / "data" / "final_v2" / "eval.jsonl"
+    if not (train.is_file() and held_out.is_file()):
+        pytest.skip("v2 data not built")
+
+    notebook = json.loads(
+        (ROOT / "notebooks" / "kaggle_full_v2.ipynb").read_text(encoding="utf-8")
+    )
+    wanted = ("config", "data_copy", "template")
+    cells: dict[str, str] = {}
+    for cell in notebook["cells"]:
+        if cell.get("cell_type") != "code":
+            continue
+        source = "".join(cell["source"])
+        match = NOTEBOOK_CELL_KIND_RE.search(source)
+        if match and match.group(1) in wanted:
+            cells[match.group(1)] = source
+    assert set(wanted) <= set(cells), f"missing notebook cells: {sorted(set(wanted) - set(cells))}"
+
+    # Minimal local mirror of the Kaggle dataset mount the notebook reads.
+    mount = tmp_path / "input"
+    (mount / "configs").mkdir(parents=True)
+    (mount / "scripts").mkdir(parents=True)
+    (mount / "data" / "final_v2").mkdir(parents=True)
+    shutil.copyfile(ROOT / "configs" / "kaggle_full_v2.json",
+                    mount / "configs" / "kaggle_full_v2.json")
+    shutil.copyfile(ROOT / "scripts" / "qwen35_chat_template.jinja",
+                    mount / "scripts" / "qwen35_chat_template.jinja")
+    shutil.copyfile(train, mount / "data" / "final_v2" / "train.jsonl")
+    shutil.copyfile(held_out, mount / "data" / "final_v2" / "eval.jsonl")
+
+    monkeypatch.setenv("LORALLM_KAGGLE_INPUT", str(mount))
+    monkeypatch.setenv("LORALLM_WORKDIR", str(tmp_path / "work"))
+
+    namespace: dict = {}
+    for kind in wanted:
+        exec(compile(cells[kind], f"<v2-notebook-{kind}>", "exec"), namespace)
+
+
 def test_kaggle_v2_steps_and_paths():
     from scripts.kaggle_run_v2 import EXPECTED_V2_STEPS, build_full_config_v2
 

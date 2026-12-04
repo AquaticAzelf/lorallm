@@ -110,13 +110,11 @@
     ]
   },
   "notebook": "notebooks/kaggle_full_v2.ipynb",
-  "notebook_sha256": "e44271d90ed8238e585ace20f924f82cfdeaf56848154ac03c32fc2b1015cdbc",
+  "notebook_sha256": "58d25020a12ec97ba61a230c5ef71842b8a979738b89ca77cb59057b6305dbb8",
   "ok": true,
   "profile": "v2",
   "referenced_paths": [
     "configs/kaggle_full_v2.json",
-    "data/final/eval.jsonl",
-    "data/final/train.jsonl",
     "data/final_v2/eval.jsonl",
     "data/final_v2/train.jsonl",
     "scripts/qwen35_chat_template.jinja"

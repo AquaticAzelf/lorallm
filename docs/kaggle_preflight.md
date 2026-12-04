@@ -348,3 +348,14 @@ Approved by the user. Kaggle account cleaned first (3 kernels, 3 datasets
 deleted). Dataset `uxie2000/lorallm-v2` created with the nested layout; kernel
 `uxie2000/lorallm-v2-full-training-run` pushed and status **QUEUED**. Details and
 resume steps: `docs/v2_run_status.md`.
+
+### V2 version 1 ERROR and fix (2026-12-05)
+
+Version 1 ERRORed in cell 1 with `FULL RUN FAIL: wrong dataset`. The v2 notebook
+was forked from v1 and retained five stale pins (dataset/eval paths and eval row
+count 100 vs 140). Static validation covers the config, not the notebook's own
+`require()` pins. Fixed all pins, made the template cell accept v2's
+pre-rendered `text` rows, and added a test that executes the notebook's
+config/data-copy/template cells against the real data. Notebook sha256
+`58d25020a12e`, 105 tests pass. Version 2 stays unsubmitted until the user
+approves the re-push.

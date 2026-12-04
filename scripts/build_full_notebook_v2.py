@@ -3,7 +3,7 @@
 ``notebooks/kaggle_full_v2.ipynb`` is the **only** artifact that may be submitted
 for the full run: Kaggle queues notebooks, not JSON configs. Regenerating it
 must produce byte-identical output, and ``scripts/validate_notebook.py --profile
-full`` validates that exact source locally before any queue submission.
+v2`` validates that exact source locally before any queue submission.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ CELLS = [
         This is the **only submittable full-run artifact**. Kaggle queues
         notebooks, not `configs/kaggle_full_v2.json`; submit this notebook, never
         the config alone. It is deterministic
-        (`python scripts/build_full_notebook.py --check` verifies byte identity)
-        and must pass `python scripts/validate_notebook.py --profile full`
+        (`python scripts/build_full_notebook_v2.py --check` verifies byte identity)
+        and must pass `python scripts/validate_notebook.py --profile v2`
         before a queue is spent. Submission is forbidden while that gate is not
         green or while local gate 4 (the 200-step smoke run) is closed.
 
@@ -35,7 +35,7 @@ CELLS = [
         - 2157 steps = ceil(11500 / 16) * 3 epochs; batch 2, grad accum 8, 1 GPU.
         - Checkpoint + eval every 50 steps, best five kept by held-out eval_loss.
         - Template/EOS pinned: `scripts/qwen35_chat_template.jinja`, `<|im_end|>`.
-        - Held-out `data/final/eval.jsonl` is evaluated on, never trained on.
+        - Held-out `data/final_v2/eval.jsonl` is evaluated on, never trained on.
     '''),
     ("code", r'''
         # CELL_KIND: config
@@ -134,8 +134,8 @@ CELLS = [
         require(drop_overlength_rows is False, 'over-length rows must be truncated, not dropped')
         require(fail_on_hard_ceiling is True, 'hard ceiling must fail closed')
         require(max_seq_length * max_seq_length_hard_ceiling_multiplier == 8192, 'hard ceiling must be 8192 tokens')
-        require(dataset_rel == 'data/final/train.jsonl', 'wrong dataset')
-        require(eval_dataset_rel == 'data/final/eval.jsonl' and eval_dataset_rel != dataset_rel, 'held-out eval must stay separate')
+        require(dataset_rel == 'data/final_v2/train.jsonl', 'wrong dataset')
+        require(eval_dataset_rel == 'data/final_v2/eval.jsonl' and eval_dataset_rel != dataset_rel, 'held-out eval must stay separate')
         require(stacked_phase is True and training_phases == 1, 'one stacked phase required')
         require(num_gpus == 1, 'full run uses one GPU')
         require(per_device_train_batch_size == 2 and gradient_accumulation_steps == 8, 'pinned recipe batch drift')
@@ -198,13 +198,14 @@ CELLS = [
                 if line.strip():
                     eval_records.append(json.loads(line))
         require(len(records) == 11500, 'full train row count drift')
-        require(len(eval_records) == 100, 'held-out eval row count drift')
+        require(len(eval_records) == 140, 'held-out eval row count drift')
         require(not set(record['text'] for record in records)
                 & set(record['text'] for record in eval_records), 'eval row leaked into train')
     '''),
     ("code", r'''
         # CELL_KIND: template
-        # Render every record with the full pinned Qwen3.5 Jinja template.
+        # Render every record with the pinned Qwen3.5 Jinja template. v2 rows are
+        # pre-rendered `text`; re-render only when `messages` is still present.
         from jinja2 import Environment
 
         def raise_jinja_exception(message):
@@ -217,23 +218,27 @@ CELLS = [
         def render_all(rows):
             texts = []
             for record in rows:
-                text = template.render(
-                    messages=record['messages'],
-                    add_generation_prompt=False,
-                    enable_thinking=enable_thinking,
-                    add_vision_id=False,
-                    tools=None,
-                )
-                if text.endswith('\n'):
-                    text = text[:-1]
-                require(text == record['text'], 'rendered text does not match pinned template')
+                if 'messages' in record:
+                    text = template.render(
+                        messages=record['messages'],
+                        add_generation_prompt=False,
+                        enable_thinking=enable_thinking,
+                        add_vision_id=False,
+                        tools=None,
+                    )
+                    if text.endswith('\n'):
+                        text = text[:-1]
+                    require(text == record['text'], 'rendered text does not match pinned template')
+                else:
+                    text = record['text']
+                require(isinstance(text, str) and bool(text), 'row has neither messages nor text')
                 require(text.endswith(eos_token), 'pinned EOS missing from rendered text')
                 texts.append(text)
             return texts
 
         rendered_texts = render_all(records)
         rendered_eval_texts = render_all(eval_records)
-        print('template parsed and matched for', len(rendered_texts), 'train and',
+        print('template parsed and EOS verified for', len(rendered_texts), 'train and',
               len(rendered_eval_texts), 'eval records; EOS =', eos_token)
     '''),
     ("code", r'''
@@ -340,7 +345,7 @@ CELLS = [
             'gpu_detected': bool(gpu_name),
             'bf16_flag_recorded': bf16_supported in (True, False),
             'no_oom': not oom_seen,
-            'template_parses': len(rendered_texts) == 11500 and len(rendered_eval_texts) == 100,
+            'template_parses': len(rendered_texts) == 11500 and len(rendered_eval_texts) == 140,
             'eos_present': all(text.endswith(eos_token) for text in rendered_texts + rendered_eval_texts),
             'loss_finite': all(math.isfinite(float(x)) for x in losses),
             'loss_decreasing': loss_is_decreasing(losses),
@@ -429,7 +434,7 @@ def main() -> None:
     if args.check:
         actual = args.output.read_text(encoding="utf-8") if args.output.is_file() else ""
         if actual != expected:
-            print("NOTEBOOK DRIFT: regenerate with scripts/build_full_notebook.py",
+            print("NOTEBOOK DRIFT: regenerate with scripts/build_full_notebook_v2.py",
                   file=sys.stderr)
             raise SystemExit(1)
         print("NOTEBOOK IN SYNC:", args.output)

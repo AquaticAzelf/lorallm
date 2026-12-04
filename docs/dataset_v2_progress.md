@@ -33,7 +33,7 @@ After Task 7: `pytest tests -q` → **101 passed**.
 | 8 | `harness/benchmark/eval_v2.py` implemented; base baseline running on GPU |
 | 9 | complete: config, v2 notebook, static validation, input layout, and 200-step local smoke all green (loss 1.55 → 1.15) |
 | 10 | complete: docs synced |
-| 11 | user approved; v2 kernel submitted and **QUEUED** — see `docs/v2_run_status.md` |
+| 11 | user approved; v1 kernel ERRORed (`wrong dataset` pin); fixed + regression test added, 105 tests pass; version 2 awaiting resubmit approval — see `docs/v2_run_status.md` |
 
 ## Preflight status
 
