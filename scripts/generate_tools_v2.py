@@ -339,6 +339,31 @@ def build() -> list[dict]:
     rows += arg_variant_rows()
     rows += clarification_rows()
     rows += general_rows()
+
+    # Deduplicate within the chunk, then drop any collision with the general
+    # chunk, then top up with unused general rows so no train text repeats.
+    seen: set[str] = set()
+    unique = []
+    for row in rows:
+        if row["text"] in seen:
+            continue
+        seen.add(row["text"])
+        unique.append(row)
+    rows = unique
+
+    if CURATED_GENERAL.exists():
+        curated = {
+            json.loads(line)["text"]
+            for line in CURATED_GENERAL.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
+        rows = [row for row in rows if row["text"] not in curated]
+    missing = cfg["counts"]["tools"] - len(rows)
+    if missing > 0:
+        extra = _unused_general(missing, 700)
+        if len(extra) != missing:
+            raise SystemExit(f"tool top-up short: {len(extra)}/{missing}")
+        rows += [{**row, "category": "tool_calls", "slice": "extra_replay"} for row in extra]
     if len(rows) != cfg["counts"]["tools"]:
         raise SystemExit(f"tool total: {len(rows)}")
     for row in rows:

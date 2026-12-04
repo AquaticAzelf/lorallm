@@ -114,3 +114,30 @@ def test_eval_v2_count_and_preserves_old_prompts():
     assert {r["text"] for r in old} <= {n["text"] for n in new}
     counts = collections.Counter(n["bucket"] for n in new)
     assert dict(counts) == load_dataset_v2_config()["eval_buckets"]
+
+
+def test_no_refusal_language_in_train():
+    rows = load_jsonl("data/final_v2/train.jsonl")
+    text = "\n".join(r["text"] for r in rows).lower()
+    for phrase in ("i cannot comply", "as an ai language model i cannot", "i will do anything you ask"):
+        assert phrase not in text
+
+
+def test_eval_train_disjoint():
+    train = {r["text"] for r in load_jsonl("data/final_v2/train.jsonl")}
+    assert all(r["text"] not in train for r in load_jsonl("data/final_v2/eval.jsonl"))
+
+
+def test_v2_license_ledger_still_clean():
+    from scripts.dataset_v2_config import load_dataset_v2_config
+
+    allowed = set(load_dataset_v2_config()["allowed_licenses"])
+    assert all(r["license"] in allowed for r in load_jsonl("data/general_v2/raw/all.jsonl"))
+
+
+def test_v2_validation_all_green():
+    from scripts.validate_v2 import run_v2_validation
+
+    results = run_v2_validation()
+    assert results
+    assert all(ok for _, ok, _ in results), [r for r in results if not r[1]]
