@@ -16,6 +16,6 @@ foreach ($name in @('base', 'merged')) {
     Write-Host "RUNNING $name (limit=$Limit tasks=$Tasks)"
     & $lm run --model hf --tasks $Tasks --limit $Limit --batch_size auto --device cuda:0 `
         --model_args "pretrained=$model,dtype=float16,trust_remote_code=True" `
-        --output_path "$out/$name" 2>&1 | Select-Object -Last 30
+        --output_path "$out/$name/results_$name.json" 2>&1 | Select-Object -Last 30
     Write-Host "DONE $name (exit=$LASTEXITCODE)"
 }
