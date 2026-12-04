@@ -31,7 +31,7 @@ After Task 7: `pytest tests -q` → **101 passed**.
 | Task | State |
 |---|---|
 | 8 | `harness/benchmark/eval_v2.py` implemented; base baseline running on GPU |
-| 9 | `scripts/kaggle_run_v2.py` + `configs/kaggle_full_v2.json` (max_steps 2157) done; v2 notebook deferred to submission prep |
+| 9 | complete: config, v2 notebook, static validation, input layout all green (max_steps 2157) |
 | 10 | remaining doc sync |
 | 11 | user reviews `docs/data_v2_review.md` and approves before training |
 
