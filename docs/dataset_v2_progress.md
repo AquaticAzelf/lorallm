@@ -33,7 +33,7 @@ After Task 7: `pytest tests -q` → **101 passed**.
 | 8 | `harness/benchmark/eval_v2.py` implemented; base baseline running on GPU |
 | 9 | complete: config, v2 notebook, static validation, input layout, and 200-step local smoke all green (loss 1.55 → 1.15) |
 | 10 | complete: docs synced |
-| 11 | awaiting user approval; then local smoke is already done, so the next action is the Kaggle submission itself |
+| 11 | user approved; v2 kernel submitted and **QUEUED** — see `docs/v2_run_status.md` |
 
 ## Preflight status
 

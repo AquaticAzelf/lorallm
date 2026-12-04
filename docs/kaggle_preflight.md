@@ -341,3 +341,10 @@ prior failure fixes are pinned: recursive input discovery at
 `/kaggle/input/datasets/uxie2000/<slug>/...`, keyword text to the Qwen3.5
 processor, underlying-tokenizer token counts, and `configs/kaggle_preflight.json`
 in the staged dataset. No v2 submission until the user approves the data review.
+
+### V2 submission (2026-12-04)
+
+Approved by the user. Kaggle account cleaned first (3 kernels, 3 datasets
+deleted). Dataset `uxie2000/lorallm-v2` created with the nested layout; kernel
+`uxie2000/lorallm-v2-full-training-run` pushed and status **QUEUED**. Details and
+resume steps: `docs/v2_run_status.md`.
