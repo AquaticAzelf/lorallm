@@ -57,3 +57,22 @@ def test_v3_general_counts_and_passthrough():
     assert all(row["text"].endswith("<|im_end|>") for row in rows)
     allowed = set(cfg["allowed_licenses"])
     assert all(row.get("license") in allowed for row in rows)
+
+
+def test_v3_identity_counts_and_shape():
+    from scripts.dataset_v3_config import load_dataset_v3_config
+    from scripts.generate_identity_v3 import build
+
+    cfg = load_dataset_v3_config()
+    rows = build()
+    assert len(rows) == cfg["counts"]["identity"] == 1700
+    counts = collections.Counter(row["slice"] for row in rows)
+    assert dict(counts) == {s: int(c) for s, c in cfg["identity_slices"].items()}
+    assert all(row["category"] == "identity" for row in rows)
+    assert all(row["text"].endswith("<|im_end|>") for row in rows)
+    # Identity facts must never appear in a system turn.
+    assert all("<|im_start|>system" not in row["text"] for row in rows)
+    # No Genshin lore leaks into the training targets.
+    lowered = " ".join(row["text"].lower() for row in rows)
+    for token in ("genshin", "inazuma", "watatsumi", "vision bearer"):
+        assert token not in lowered
