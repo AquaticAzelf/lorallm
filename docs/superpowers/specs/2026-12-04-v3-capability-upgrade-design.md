@@ -64,14 +64,14 @@ Format: 80% direct answer / 20% compact 2–4 step rationale; hard cap 512 token
 | Overfit probe | train token accuracy <98% at chosen checkpoint |
 | Verbosity | mean response length +≤20% vs v2 |
 
-## Runtime phase (the other half of "smart")
+## Runtime phase (lightweight grounding, not a RAG build)
 
-After the model gates pass, add the evidence loop:
+**Project decision: do not build a full RAG.** The model's static knowledge comes from its weights; fresh facts come from the tools already in the host (`search_web`, `web_fetch`, `read_url_content`, `summarize_url_content`, `find_text_in_url_content`, notes, memory). That is enough for an assistant and avoids a vector database, embedding service, poisoning surface and extra latency.
 
 1. **Fix the memory gate bug first** — `memory_recall`/`memory_remember` are currently denied because `gate.mjs` treats them as path tools requiring `args.name`; they use `{query}`/`{fact}`.
-2. **Local KB RAG** — CPU `fastembed` (`bge-small-en-v1.5`) + `sqlite-vec`/FTS5 hybrid search, evidence injected before the user turn, citations validated. Gate: Recall@5 ≥0.85, citation validity ≥0.95, added latency ≤2 s, VRAM delta ≤0.2 GB.
-3. **Web freshness** — host-routed DuckDuckGo search + allowlisted fetch, low-confidence escalation then abstain. Gate: correct+grounded ≥0.75, false-denial ≤0.10, unsupported claims ≤0.05.
-4. **Memory 2.0** — typed facts with provenance, confidence, expiry and confirm-gated writes. Gate: poisoned-write acceptance 0/20, false recall ≤2%.
+2. **Use the existing tools for freshness** — host-routed search/fetch with citations, low-confidence escalation then honest uncertainty. Gate: correct+grounded ≥0.75, false-denial ≤0.10, unsupported claims ≤0.05.
+3. **Memory 2.0** — typed facts with provenance, confidence, expiry and confirm-gated writes. Gate: poisoned-write acceptance 0/20, false recall ≤2%.
+4. **Only if measured failures demand it** — add a tiny local index over notes/documents (not a general RAG). Trigger: repeated fresh-info failures that the tools cannot fix. This is a fallback, not a planned build.
 5. **Single merged model — project decision.** The persona, tools, general ability and capability slice are all trained into one LoRA and merged into one FP16 master, then one Q4 GGUF. There are **no opt-in persona or capability adapters** in normal use. This is the simplest architecture and keeps the persona permanently baked into the weights, as required. The LoRA-composition research remains background only; it is not the deployment design.
 
 ## Confidence and what could go wrong

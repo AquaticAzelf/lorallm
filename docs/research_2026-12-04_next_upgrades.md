@@ -22,6 +22,7 @@ Key findings:
 - Memory should be three tiers: session compaction, typed long-term facts with provenance/confidence/expiry, and a confirm-gated "remember that" flow. Never auto-write memory from fetched web pages.
 - **Blocking bug found (fix before benchmarking tools):** `harness/lib/gate.mjs` treats `memory_recall`/`memory_remember` as path tools requiring `args.name`, while `harness/extensions/companion-tools.ts` defines them with `{query}`/`{fact}`. Both memory tools are always denied (`path_not_allowed`). Fix: keep `isPathAllowed` for `notes_*`; validate `memory_*` by argument type/length, keep `memory_remember` in `CONFIRM_TOOLS`.
 - Phased gates proposed: P0 fix memory gate + 80-case baseline; P1 local KB RAG (Recall@5 ≥0.85, citation validity ≥0.95); P2 web freshness (correct+grounded ≥0.75); P3 memory 2.0 (poisoned-write acceptance 0/20); P4 optional reranker / reach-mcp 0.7.7 read-only.
+- **Project decision: no full RAG.** Static knowledge stays in the weights; freshness uses the existing search/fetch/notes/memory tools. A tiny local index is a fallback only if measured failures demand it. Reason: a vector store/embedding service is extra work, latency and poisoning surface for a personal assistant that already has tools.
 
 ## Agent 2 — LoRA composition
 

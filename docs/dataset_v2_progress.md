@@ -44,6 +44,13 @@ without it is safe and updates the same file.
 - Identity facts only in assistant turns; no persona in a system message.
 - Every row ends with exactly one `<|im_end|>` and EOS.
 
+## Runtime grounding decision
+
+No full RAG will be built. Static knowledge comes from the weights; fresh facts
+come from the existing search/fetch/notes/memory tools. A tiny local index is a
+fallback only if measured failures demand it. This keeps the host simple and
+avoids a vector store, embedding service and poisoning surface.
+
 ## Future upgrade (after v2 is measured)
 
 The v3 capability design is written and awaiting approval:
