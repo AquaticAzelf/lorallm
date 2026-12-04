@@ -35,6 +35,31 @@ def dependency_status(find_spec=None) -> dict:
     return {name: finder(name) is not None for name in ("torch", "unsloth")}
 
 
+def row_to_text(row: dict, template, enable_thinking: bool, eos_token: str) -> str:
+    """Return the rendered text for a row, accepting messages or pre-rendered text."""
+    if "messages" in row:
+        if template is None:
+            raise ValueError("a template is required for a messages row")
+        text = template.render(
+            messages=row["messages"],
+            add_generation_prompt=False,
+            enable_thinking=enable_thinking,
+            add_vision_id=False,
+            tools=None,
+        )
+        if text.endswith("\n"):
+            text = text[:-1]
+        if text != row.get("text"):
+            raise RuntimeError("rendered text does not match pinned template")
+    else:
+        text = row.get("text")
+    if not isinstance(text, str) or not text:
+        raise RuntimeError("row has neither messages nor text")
+    if not text.endswith(eos_token):
+        raise RuntimeError("pinned EOS missing from rendered text")
+    return text
+
+
 def load_config(path: str | Path | None = None) -> dict:
     cfg = json.loads(Path(path or CONFIG_PATH).read_text(encoding="utf-8"))
     if cfg.get("max_steps") != 200:
@@ -81,20 +106,9 @@ def run_smoke(cfg: dict) -> dict:
         RuntimeError(message)
     )
     template = env.from_string(TEMPLATE_PATH.read_text(encoding="utf-8"))
-    rendered = []
-    for row in rows:
-        text = template.render(
-            messages=row["messages"],
-            add_generation_prompt=False,
-            enable_thinking=cfg["enable_thinking"],
-            add_vision_id=False,
-            tools=None,
-        )
-        if text.endswith("\n"):
-            text = text[:-1]
-        require(text == row["text"], "rendered text does not match pinned template")
-        require(text.endswith(eos_token), "pinned EOS missing from rendered text")
-        rendered.append(text)
+    rendered = [
+        row_to_text(row, template, cfg["enable_thinking"], eos_token) for row in rows
+    ]
 
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=cfg["model"],

@@ -151,6 +151,13 @@ def test_compute_rate_bounded():
     assert 0.0 <= compute_rate([False]) <= 1.0
 
 
+def test_smoke_row_accepts_rendered_text():
+    from scripts.run_smoke_local import row_to_text
+
+    row = load_jsonl("data/final_v2/train.jsonl")[0]
+    assert row_to_text(row, template=None, enable_thinking=False, eos_token="<|im_end|>") == row["text"]
+
+
 def test_kaggle_v2_steps_and_paths():
     from scripts.kaggle_run_v2 import EXPECTED_V2_STEPS, build_full_config_v2
 
