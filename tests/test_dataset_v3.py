@@ -2,11 +2,13 @@
 
 import collections
 import json
+import re
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+NOTEBOOK_CELL_KIND_RE = re.compile(r"(?m)^\s*#\s*CELL_KIND:\s*([a-z_]+)\s*$")
 
 
 def load_jsonl(path):
@@ -150,3 +152,55 @@ def test_v3_assembled_counts_and_validation():
     results = run_v3_validation()
     failed = [name for name, ok, _ in results if not ok]
     assert not failed, failed
+
+
+def test_v3_kaggle_steps_and_paths():
+    from scripts.kaggle_run_v3 import EXPECTED_V3_STEPS, build_full_config_v3
+
+    cfg = build_full_config_v3()
+    assert cfg["max_steps"] == EXPECTED_V3_STEPS == 1750
+    assert cfg["dataset"] == "data/final_v3/train.jsonl"
+    assert cfg["eval_dataset"] == "data/final_v3/eval.jsonl"
+    assert cfg["epochs"] == 2
+    assert cfg["lora_dropout"] == 0.05
+
+
+def test_v3_notebook_gates_run_clean_against_real_config_and_data(tmp_path, monkeypatch):
+    import shutil
+
+    train = ROOT / "data" / "final_v3" / "train.jsonl"
+    held_out = ROOT / "data" / "final_v3" / "eval.jsonl"
+    if not (train.is_file() and held_out.is_file()):
+        pytest.skip("v3 data not built")
+
+    notebook = json.loads(
+        (ROOT / "notebooks" / "kaggle_full_v3.ipynb").read_text(encoding="utf-8")
+    )
+    wanted = ("config", "data_copy", "template")
+    cells: dict[str, str] = {}
+    for cell in notebook["cells"]:
+        if cell.get("cell_type") != "code":
+            continue
+        source = "".join(cell["source"])
+        match = NOTEBOOK_CELL_KIND_RE.search(source)
+        if match and match.group(1) in wanted:
+            cells[match.group(1)] = source
+    assert set(wanted) <= set(cells), f"missing notebook cells: {sorted(set(wanted) - set(cells))}"
+
+    mount = tmp_path / "input"
+    (mount / "configs").mkdir(parents=True)
+    (mount / "scripts").mkdir(parents=True)
+    (mount / "data" / "final_v3").mkdir(parents=True)
+    shutil.copyfile(ROOT / "configs" / "kaggle_full_v3.json",
+                    mount / "configs" / "kaggle_full_v3.json")
+    shutil.copyfile(ROOT / "scripts" / "qwen35_chat_template.jinja",
+                    mount / "scripts" / "qwen35_chat_template.jinja")
+    shutil.copyfile(train, mount / "data" / "final_v3" / "train.jsonl")
+    shutil.copyfile(held_out, mount / "data" / "final_v3" / "eval.jsonl")
+
+    monkeypatch.setenv("LORALLM_KAGGLE_INPUT", str(mount))
+    monkeypatch.setenv("LORALLM_WORKDIR", str(tmp_path / "work"))
+
+    namespace: dict = {}
+    for kind in wanted:
+        exec(compile(cells[kind], f"<v3-notebook-{kind}>", "exec"), namespace)

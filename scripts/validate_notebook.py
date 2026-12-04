@@ -61,6 +61,9 @@ FULL_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full.ipynb"
 V2_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v2.json"
 V2_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v2.ipynb"
 V2_REPORT_PATH = ROOT / "docs" / "kaggle_full_v2_static_report.json"
+V3_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v3.json"
+V3_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v3.ipynb"
+V3_REPORT_PATH = ROOT / "docs" / "kaggle_full_v3_static_report.json"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
 FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
@@ -134,6 +137,18 @@ PROFILES = {
             "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
         ),
     },
+    "v3": {
+        "config": V3_CONFIG_PATH,
+        "notebook": V3_NOTEBOOK_PATH,
+        "report": V3_REPORT_PATH,
+        "name": "kaggle_full_v3",
+        "max_steps": 1750,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1750", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+        ),
+    },
 }
 
 FLAG_RE = re.compile(r"(?<![\w/])(--[A-Za-z][A-Za-z0-9-]*|-[A-Za-z])(?![A-Za-z0-9])")
@@ -168,6 +183,14 @@ FULL_RECIPE_PINS = {
     "ranked_checkpoint_evaluation": True,
     "dtype": "bfloat16",
     "trainer": "unsloth",
+}
+
+# v3 changes the recipe: 2 epochs, LR 5e-5, dropout 0.05, cadence 175.
+V3_RECIPE_PINS = {
+    **FULL_RECIPE_PINS,
+    "epochs": 2,
+    "save_steps": 175,
+    "eval_steps": 175,
 }
 
 
@@ -252,7 +275,8 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
     else:
         # Full profile: the config IS the canonical spec, so check the recipe
         # pins directly (not against itself).
-        for key, value in sorted(FULL_RECIPE_PINS.items()):
+        pins = V3_RECIPE_PINS if profile == "v3" else FULL_RECIPE_PINS
+        for key, value in sorted(pins.items()):
             if cfg.get(key) != value:
                 errors.append(
                     f"full-run recipe drift: {key}={cfg.get(key)!r} != {value!r}"
@@ -275,6 +299,8 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
         errors.append("fail_on_any_error must be true")
     if profile == "v2":
         expected_train, expected_eval = "data/final_v2/train.jsonl", "data/final_v2/eval.jsonl"
+    elif profile == "v3":
+        expected_train, expected_eval = "data/final_v3/train.jsonl", "data/final_v3/eval.jsonl"
     else:
         expected_train, expected_eval = "data/final/train.jsonl", "data/final/eval.jsonl"
     if cfg.get("dataset") != expected_train:
