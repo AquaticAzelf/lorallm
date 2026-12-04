@@ -1,5 +1,10 @@
 # Run order — Qwen3.5-2B companion LoRA
 
+> **2026-12-04:** a v2 dataset rebuild is in progress on branch `dataset-v2`
+> (Tasks 1–2 complete). New plan: `docs/superpowers/plans/2026-12-04-dataset-upgrade.md`;
+> current state: `docs/dataset_v2_progress.md`. The v1 2,073-step run is COMPLETE.
+> No further Kaggle submission without explicit approval.
+
 Single stacked phase of 16-bit LoRA on the frozen abliterated 2B base. Never
 QLoRA, never a second training phase, never train on `data/final/eval.jsonl`.
 `configs/kaggle_full.json` is the canonical spec; the Kaggle notebook translates

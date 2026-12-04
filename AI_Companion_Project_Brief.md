@@ -5,6 +5,11 @@ This records decisions and plans; it is not evidence that implementation is comp
 
 **Date:** 2026-11-28
 
+> **2026-12-04 update:** v2 dataset rebuild in progress on branch `dataset-v2`
+> (Tasks 1–2 complete). Plan: `docs/superpowers/plans/2026-12-04-dataset-upgrade.md`;
+> status: `docs/dataset_v2_progress.md`. The earlier full run is COMPLETE; see
+> `docs/benchmark_final_report.md`. No further Kaggle submission without approval.
+
 ---
 
 ## 0. Current state — compaction checkpoint
