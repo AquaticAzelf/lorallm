@@ -16,9 +16,8 @@
     "smoltalk_summarize_rewrite": 800,
     "everyday_oasst2": 800,
     "coconot_ambiguity": 600,
-    "factual_qa": 400,
-    "tool_decisions": 250,
-    "persona_style_rewrites": 150
+    "factual_qa": 550,
+    "tool_decisions": 250
   },
   "identity_slices": {
     "direct": 320,

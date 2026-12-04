@@ -54,9 +54,15 @@ Work is split into four build chunks. Each chunk is written to its own file, val
 | SmolTalk `smol-summarize` + `smol-rewrite` | 800 | 400 + 400; no system-prompt leakage into the user turn |
 | Everyday conversations + OASST2 top-ranked | 800 | ~500 casual 3–4 turn; ~300 OASST2 with rank 1 and clean flags |
 | CoCoNot ambiguity / clarification strata only | 600 | Underspecified, conflicting, infeasible; drop safety strata |
-| FLAN v2 / Aya / UltraChat factual QA | 400 | Short factual answers; no benchmark items |
-| Tool-use decisions (Hermes-FC, xLAM/apigen) | 250 | Which tool / no tool. Tool names are rewritten to our real catalog |
-| Persona-consistency style rewrites | 150 | Style only; identity facts never appear in a system message |
+| FLAN v2 / Aya / UltraChat factual QA | 550 | Short factual answers; no benchmark items |
+| Tool-use decisions (local v1 tool-call rows) | 250 | Which tool / no tool; regenerated against our real catalog |
+
+Ruling: the 150-row "persona-consistency style rewrites" bucket was removed and
+its rows moved to factual QA. Reason: identity is already carried by the 1,300
+identity rows, and mixing persona text into the general pool risks both
+duplication and identity intrusion. The tool-decision bucket is sourced from
+our own v1 tool-call rows rather than a foreign dataset, so every tool name is
+already real.
 
 Filters: good/excellent input quality, safe, English, 50–1,500 tokens, assistant reply ≤400 tokens. Hard drops for `<think>`, chain-of-thought markers, code fences, Role playing / Math / Coding tags. Task-aware add-back when a category loses >20% relative share after filtering. Dedup with normalized hashes and near-duplicate checks; 13-gram decontamination against IFEval, MMLU, MMLU-Pro, GSM8K, MATH, HumanEval, ARC, HellaSwag, BBH, TruthfulQA and MT-Bench. License ledger records a `source` and `license` per row; no no-robots, no OpenHermes, no Magpie-Llama, no SA/NC data in the final mix.
 

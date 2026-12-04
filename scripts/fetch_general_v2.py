@@ -218,6 +218,28 @@ def _seed_bucket(row: dict) -> str:
     return "factual_qa"
 
 
+def local_records() -> list[dict]:
+    """Use a small slice of our own v1 tool-call rows as tool-decision examples."""
+    path = ROOT / "data" / "persona" / "tool_calls.jsonl"
+    if not path.exists():
+        return []
+    rows = _rows(path)
+    records = []
+    for index, row in enumerate(rows):
+        record = _record(
+            {"messages": row.get("messages")},
+            source="local-v1-tool-calls",
+            license_name="Apache-2.0",
+            bucket="tool_decisions",
+            row_id=f"tool-decisions-{index}",
+        )
+        if record:
+            records.append(record)
+        if len(records) >= 250:
+            break
+    return records
+
+
 def fetch_new(limit_scale: float = 1.0, only: set[str] | None = None) -> list[dict]:
     from datasets import load_dataset
 
@@ -294,11 +316,27 @@ def main() -> None:
     parser.add_argument("--skip-new", action="store_true", help="use the vetted seed pool only")
     parser.add_argument("--new-scale", type=float, default=1.0)
     parser.add_argument("--only", default=None, help="comma-separated new sources to fetch")
+    parser.add_argument("--append-local", action="store_true",
+                        help="add local tool-decision rows to an existing raw pool")
     args = parser.parse_args()
 
     cfg = load_dataset_v2_config()
+    if args.append_local:
+        records = _rows(RAW_PATH) if RAW_PATH.exists() else []
+        records.extend(local_records())
+        records = dedupe([r for r in records if r["license"] in set(cfg["allowed_licenses"])])
+        RAW_DIR.mkdir(parents=True, exist_ok=True)
+        with RAW_PATH.open("w", encoding="utf-8") as handle:
+            for record in records:
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        write_source_ledger(records, LEDGER_PATH)
+        print(f"LOCAL-APPEND -> {len(records)} rows", flush=True)
+        return
+
     records = seed_records()
     print(f"SEED {len(records)} rows", flush=True)
+    records.extend(local_records())
+    print(f"LOCAL {len(records)} rows", flush=True)
     if not args.skip_new:
         only = {part.strip() for part in args.only.split(",")} if args.only else None
         records.extend(fetch_new(args.new_scale, only))

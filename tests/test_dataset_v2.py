@@ -46,3 +46,20 @@ def test_no_known_bad_sources():
     rows = load_jsonl("data/general_v2/raw/all.jsonl")
     bad = {"no_robots", "openhermes", "magpie-ultra-v0.1", "infinity-instruct"}
     assert not ({r["source"] for r in rows} & bad)
+
+
+def test_general_v2_count_and_buckets():
+    from scripts.dataset_v2_config import load_dataset_v2_config
+
+    rows = load_jsonl("data/general_v2/curated.jsonl")
+    expected = set(load_dataset_v2_config()["general_buckets"])
+    assert len(rows) == 7800
+    assert {r["bucket"] for r in rows} == expected
+
+
+def test_general_v2_no_think_markers():
+    rows = load_jsonl("data/general_v2/curated.jsonl")
+    joined = "\n".join(r["text"] for r in rows)
+    # Empty think block is fine; any content inside it is not.
+    assert re.search(r"<think>\s*[^\s<]", joined) is None
+    assert "```" not in joined
