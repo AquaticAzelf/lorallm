@@ -63,3 +63,16 @@ def test_general_v2_no_think_markers():
     # Empty think block is fine; any content inside it is not.
     assert re.search(r"<think>\s*[^\s<]", joined) is None
     assert "```" not in joined
+
+
+def test_identity_v2_count_and_no_system_prompt():
+    rows = load_jsonl("data/persona_v2/identity.jsonl")
+    assert len(rows) == 1300
+    assert all("<|im_start|>system" not in r["text"] for r in rows)
+
+
+def test_identity_v2_direct_phrasings_present():
+    rows = load_jsonl("data/persona_v2/identity.jsonl")
+    text = "\n".join(r["text"] for r in rows)
+    for question in ("Who are you?", "What is your name?", "Are you Qwen?"):
+        assert question in text
