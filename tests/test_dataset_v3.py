@@ -76,3 +76,20 @@ def test_v3_identity_counts_and_shape():
     lowered = " ".join(row["text"].lower() for row in rows)
     for token in ("genshin", "inazuma", "watatsumi", "vision bearer"):
         assert token not in lowered
+
+
+def test_v3_tools_counts_and_validity():
+    from scripts.dataset_v3_config import load_dataset_v3_config
+    from scripts.generate_tools_v2 import validate_tool_row
+    from scripts.generate_tools_v3 import build
+
+    cfg = load_dataset_v3_config()
+    rows = build()
+    assert len(rows) == cfg["counts"]["tools"] == 2900
+    counts = collections.Counter(row["slice"] for row in rows)
+    assert dict(counts) == {s: int(c) for s, c in cfg["tool_slices"].items()}
+    assert all(validate_tool_row(row["text"]) for row in rows)
+    assert all(row["text"].endswith("<|im_end|>") for row in rows)
+    assert len({row["text"] for row in rows}) == len(rows)
+    replay = [row for row in rows if row["slice"] == "general_replay"]
+    assert replay and all("bucket" in row and "license" in row for row in replay)
