@@ -1,6 +1,6 @@
 # V4 build status — 2026-12-06
 
-**Built and validated locally. NOT submitted — awaiting smoke + explicit approval.**
+**Built, validated, smoked and staged. NOT submitted — awaiting explicit approval.**
 
 ## Built
 
@@ -24,6 +24,9 @@
 
 ## Status
 
-- 15/15 data gates, 7/7 v4 tests, notebook static validation ok.
-- Local smoke: pending.
+- 15/15 data gates, 7/7 v4 tests, full suite 126 passed.
+- Notebook static validation ok, sha256 `0bc64d957368`.
+- Local smoke: `ok: true`, six checks true, loss 1.63 → 0.81.
+- Kaggle inputs staged at `C:\Users\Azelf\AppData\Local\Temp\opencode\kaggle-v4`
+  with `enable_internet: true` (the v2/v3 pip failure is fixed).
 - Kaggle: not submitted. v2 and v3 kernels remain COMPLETE as fallbacks.
