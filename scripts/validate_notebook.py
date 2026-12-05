@@ -64,6 +64,9 @@ V2_REPORT_PATH = ROOT / "docs" / "kaggle_full_v2_static_report.json"
 V3_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v3.json"
 V3_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v3.ipynb"
 V3_REPORT_PATH = ROOT / "docs" / "kaggle_full_v3_static_report.json"
+V4_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v4.json"
+V4_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v4.ipynb"
+V4_REPORT_PATH = ROOT / "docs" / "kaggle_full_v4_static_report.json"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
 FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
@@ -149,6 +152,18 @@ PROFILES = {
             "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
         ),
     },
+    "v4": {
+        "config": V4_CONFIG_PATH,
+        "notebook": V4_NOTEBOOK_PATH,
+        "report": V4_REPORT_PATH,
+        "name": "kaggle_full_v4",
+        "max_steps": 1838,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1838", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+        ),
+    },
 }
 
 FLAG_RE = re.compile(r"(?<![\w/])(--[A-Za-z][A-Za-z0-9-]*|-[A-Za-z])(?![A-Za-z0-9])")
@@ -192,6 +207,7 @@ V3_RECIPE_PINS = {
     "save_steps": 175,
     "eval_steps": 175,
 }
+V4_RECIPE_PINS = dict(V3_RECIPE_PINS)
 
 
 def _load_json(path: Path) -> dict:
@@ -275,7 +291,9 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
     else:
         # Full profile: the config IS the canonical spec, so check the recipe
         # pins directly (not against itself).
-        pins = V3_RECIPE_PINS if profile == "v3" else FULL_RECIPE_PINS
+        pins = V4_RECIPE_PINS if profile == "v4" else (
+            V3_RECIPE_PINS if profile == "v3" else FULL_RECIPE_PINS
+        )
         for key, value in sorted(pins.items()):
             if cfg.get(key) != value:
                 errors.append(
@@ -301,6 +319,8 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
         expected_train, expected_eval = "data/final_v2/train.jsonl", "data/final_v2/eval.jsonl"
     elif profile == "v3":
         expected_train, expected_eval = "data/final_v3/train.jsonl", "data/final_v3/eval.jsonl"
+    elif profile == "v4":
+        expected_train, expected_eval = "data/final_v4/train.jsonl", "data/final_v4/eval.jsonl"
     else:
         expected_train, expected_eval = "data/final/train.jsonl", "data/final/eval.jsonl"
     if cfg.get("dataset") != expected_train:
