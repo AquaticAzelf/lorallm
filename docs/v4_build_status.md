@@ -1,6 +1,14 @@
 # V4 build status — 2026-12-06
 
-**Built, validated, smoked and staged. NOT submitted — awaiting explicit approval.**
+**Built, validated, smoked and SUBMITTED. Kernel is QUEUED.**
+
+- Kernel: `uxie2000/lorallm-v4-full-training-run`
+  https://www.kaggle.com/code/uxie2000/lorallm-v4-full-training-run
+- Dataset: `uxie2000/lorallm-v4` (private), nested layout verified.
+- Config: 1,838 steps, 2 epochs, 16-bit LoRA r16/α32/dropout 0.05, LR 5e-5.
+- Notebook sha256 `0bc64d957368`, static validation ok, internet enabled.
+- Smoke: `ok: true`, six checks true, loss 1.63 → 0.81.
+- Monitor: `aut_2464284a6001JHT9KEHOqpEfOm` (every 20 min, downloads on COMPLETE).
 
 ## Built
 
@@ -29,4 +37,5 @@
 - Local smoke: `ok: true`, six checks true, loss 1.63 → 0.81.
 - Kaggle inputs staged at `C:\Users\Azelf\AppData\Local\Temp\opencode\kaggle-v4`
   with `enable_internet: true` (the v2/v3 pip failure is fixed).
-- Kaggle: not submitted. v2 and v3 kernels remain COMPLETE as fallbacks.
+- Kaggle: **submitted and QUEUED** (version 1). v2 and v3 kernels remain COMPLETE
+  as fallbacks.
