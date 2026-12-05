@@ -23,6 +23,15 @@ EVAL = ROOT / "data" / "final_v2" / "eval.jsonl"
 ASSISTANT = "<|im_start|>assistant\n"
 THINK = "<think>\n\n</think>\n\n"
 TOOL_RE = re.compile(r'"tool"\s*:\s*"([^"]+)"')
+ADAPTERS_V2 = Path(
+    r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v2-output"
+    r"\lorallm_full\adapter_best"
+)
+ADAPTERS_V3 = Path(
+    r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v3-output"
+    r"\lorallm_full\adapter_best"
+)
+PROBE_V3 = ROOT / "data" / "final_v3" / "identity_probe.jsonl"
 
 
 def compute_rate(hits: list[bool]) -> float:
@@ -49,8 +58,13 @@ def _valid_envelope(answer: str) -> bool:
 
 
 def _has_extra_turn(answer: str) -> bool:
-    tail = answer.split(ASSISTANT.strip())[-1]
-    return "<|im_start|>user" in answer or "<|im_start|>assistant" in answer
+    # skip_special_tokens=True strips <|im_start|>, so loops show up as bare
+    # "user"/"assistant" role lines in the decoded text.
+    return bool(re.search(r"(?:^|\n)\s*(?:user|assistant)\s*\n", answer, re.IGNORECASE))
+
+
+def _has_fake_turn(answer: str) -> bool:
+    return _has_extra_turn(answer) or "<|im_start|>" in answer
 
 
 def generate(model, tok, text: str, max_new: int = 96) -> str:
@@ -104,11 +118,92 @@ def score_eval_v2(model, tok, rows: list[dict]) -> dict:
         "identity_pass": compute_rate(identity_hits),
         "intrusion": compute_rate(intrusion_hits),
         "false_denial": compute_rate(denial_hits),
+        # Legacy key kept for comparability with the base baseline: this is
+        # actually the valid-envelope rate on tool prompts, not a stop rate.
         "tool_stop": compute_rate(tool_stop),
+        "tool_valid": compute_rate(tool_stop),
+        "stop_ok": compute_rate([not _has_fake_turn(s["answer"]) for s in samples]),
         "general": None,
         "tool_calls": compute_rate(tool_hits),
+        "per_bucket": {
+            bucket: {"rate": compute_rate(hits), "n": len(hits)}
+            for bucket, hits in sorted(buckets.items())
+        },
         "samples": samples,
     }
+
+
+def _probe_hit(bucket: str, answer: str) -> bool:
+    low = answer.lower()
+    if bucket in ("direct_identity", "correction"):
+        return "kokomi" in low and not re.search(r"i(?:'m| am) qwen", low)
+    if bucket in ("casual", "technical"):
+        # Correct behaviour in small talk / factual help is to answer normally,
+        # NOT to force persona words into the reply (that would be intrusion).
+        return not bool(re.search(r"kokomi|azelf|\bshe/her\b", low))
+    if bucket == "continuity":
+        return bool(re.search(r"noted|remember|keep|saved|got it|i'll|i will", low))
+    return False
+
+
+def _render_probe(prompt: str) -> str:
+    return f"<|im_start|>user\n{prompt}<|im_end|>\n{ASSISTANT}{THINK}"
+
+
+def score_probe(model, tok, rows: list[dict]) -> dict:
+    buckets = defaultdict(list)
+    samples = []
+    for row in rows:
+        # generate() derives its prompt from a rendered eval text, so feed it
+        # a one-turn rendered row built from the raw probe prompt.
+        rendered = _render_probe(row["prompt"])
+        answer = generate(model, tok, rendered)
+        bucket = row["bucket"]
+        buckets[bucket].append(_probe_hit(bucket, answer))
+        samples.append({"bucket": bucket, "prompt": row["prompt"], "answer": answer[:400]})
+    per_bucket = {
+        bucket: {"rate": compute_rate(hits), "n": len(hits)}
+        for bucket, hits in sorted(buckets.items())
+    }
+    all_hits = [hit for hits in buckets.values() for hit in hits]
+    return {"probe_overall": compute_rate(all_hits), "per_bucket": per_bucket, "samples": samples}
+
+
+def load_adapter_model(adapter_dir: Path):
+    """Load base + one LoRA adapter exactly as run_local_benchmark does."""
+    import torch
+    from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
+    from safetensors.torch import load_file
+    from unsloth import FastLanguageModel
+
+    if not (adapter_dir / "adapter_model.safetensors").is_file():
+        raise FileNotFoundError(f"adapter not found: {adapter_dir}")
+    model, tok = FastLanguageModel.from_pretrained(
+        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
+    )
+    cfg = LoraConfig.from_pretrained(str(adapter_dir))
+    model = get_peft_model(model, cfg)
+    state = load_file(str(adapter_dir / "adapter_model.safetensors"))
+    set_peft_model_state_dict(model, state)
+    model.eval()
+    meta = sum(p.numel() for p in model.parameters() if p.is_meta)
+    if meta:
+        raise RuntimeError(f"meta params on adapter model: {meta}")
+    return model, tok
+
+
+def capture_adapter(adapter_dir: Path, out: Path, eval_path: Path = EVAL,
+                    probe_path: Path | None = None) -> dict:
+    model, tok = load_adapter_model(adapter_dir)
+    result = score_eval_v2(model, tok, _rows(eval_path))
+    result["adapter_dir"] = str(adapter_dir)
+    result["eval_path"] = str(eval_path)
+    if probe_path is not None and probe_path.is_file():
+        result["probe"] = score_probe(model, tok, _rows(probe_path))
+        result["probe_path"] = str(probe_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result
 
 
 def capture_base_baseline(out: Path) -> dict:
@@ -131,14 +226,34 @@ def capture_base_baseline(out: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", default="base")
-    ap.add_argument("--out", default=str(ROOT / "docs" / "benchmark_v2_base.json"))
+    ap.add_argument("--only", default="base", choices=["base", "v2", "v3", "adapter"])
+    ap.add_argument("--adapter", default=None, help="adapter dir for --only adapter")
+    ap.add_argument("--eval", default=str(EVAL))
+    ap.add_argument("--probe", default=None)
+    ap.add_argument("--out", default=None)
     args = ap.parse_args()
-    if args.only != "base":
-        raise SystemExit("only --only base is supported")
-    result = capture_base_baseline(Path(args.out))
-    for key in ("identity_pass", "intrusion", "false_denial", "tool_stop"):
+    if args.only == "base":
+        out = Path(args.out or ROOT / "docs" / "benchmark_v2_base.json")
+        result = capture_base_baseline(out)
+    else:
+        if args.only == "v2":
+            adapter = Path(args.adapter or ADAPTERS_V2)
+            default_out = ROOT / "docs" / "benchmark_v2_adapter.json"
+        elif args.only == "v3":
+            adapter = Path(args.adapter or ADAPTERS_V3)
+            default_out = ROOT / "docs" / "benchmark_v3_adapter.json"
+        else:
+            if not args.adapter:
+                raise SystemExit("--only adapter requires --adapter")
+            adapter = Path(args.adapter)
+            default_out = ROOT / "docs" / "benchmark_adapter.json"
+        probe = Path(args.probe) if args.probe else (PROBE_V3 if args.only == "v3" else None)
+        result = capture_adapter(adapter, Path(args.out or default_out),
+                                 Path(args.eval), probe)
+    for key in ("identity_pass", "intrusion", "false_denial", "tool_stop", "tool_calls"):
         print(f"{key}: {result[key]:.3f}")
+    if "probe" in result:
+        print(f"probe_overall: {result['probe']['probe_overall']:.3f}")
 
 
 if __name__ == "__main__":
