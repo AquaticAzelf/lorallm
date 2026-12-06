@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.dataset_v5_config import load_dataset_v5_config  # noqa: E402
+from scripts.assemble import render_qwen35  # noqa: E402
 
 RAW = ROOT / "data" / "general_v2" / "raw" / "all.jsonl"
 ENGLISH_MARKERS = ("the", "you", "is", "to", "and", "how", "what", "my", "this", "it")
@@ -71,7 +72,37 @@ def build() -> list[dict]:
     rows.sort(key=lambda row: _sha(row["text"]))
     need = cfg["counts"]["general"]
     quota = cfg.get("general_buckets", {}).get("factual_qa", 0)
+    seen_local: set[str] = set()
     factual = [row for row in rows if row.get("bucket") == "factual_qa"][:quota]
+    seen_local.update(r["text"] for r in factual)
+    if len(factual) < quota:
+        # The v2 factual pool is largely multi-turn; rebuild single-turn factual
+        # pairs from its first user/assistant exchange rather than dropping them.
+        candidates: list[dict] = []
+        raw_rows = [json.loads(line) for line in RAW.read_text(encoding="utf-8").splitlines()
+                    if line.strip()]
+        for raw_row in raw_rows:
+            if raw_row.get("bucket") != "factual_qa" or raw_row["text"] in eval_texts:
+                continue
+            first = raw_row["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0]
+            if not first or "<|im_start|>" in first:
+                continue
+            assistant_part = (raw_row["text"].split("<|im_start|>assistant\n", 1)[-1]
+                              .split("<|im_end|>", 1)[0].split("</think>\n\n", 1)[-1].strip())
+            if not assistant_part or "<|im_start|>" in assistant_part:
+                continue
+            rendered = render_qwen35([
+                {"role": "user", "content": first},
+                {"role": "assistant", "content": assistant_part},
+            ])
+            if rendered in seen_local:
+                continue
+            seen_local.add(rendered)
+            candidates.append({**raw_row, "text": rendered})
+        candidates.sort(key=lambda row: _sha(row["text"]))
+        factual.extend(candidates[: quota - len(factual)])
+    if len(factual) < quota:
+        raise SystemExit(f"v5 factual_qa short: {len(factual)}/{quota}")
     rest = [row for row in rows if row not in factual][: need - len(factual)]
     chosen = factual + rest
     if len(chosen) < need:
