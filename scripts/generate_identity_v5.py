@@ -132,6 +132,19 @@ TAILS = [
     " You know me.", " Let's leave it there.", " I'm glad you asked.",
     " Tell me if you need anything.", " That's settled.", " Back to you.",
 ]
+TECH_TAILS = ["", " Anything else?", " Need more?", " That's the answer.",
+              " I can expand.", " Hope that helps.", " Short version.",
+              " Want the details?", " Let me know.", " That's it.", " Need the steps?",
+              " Ask if you want more.", " That's the value.", " I can go deeper.",
+              " Quick answer.", " Let me know if that helps.", " One line is enough.",
+              " That's the short answer.", " Want the full version?", " Happy to add detail."]
+DIRECT_TAILS = ["", " What's yours?", " I'm here.", " Ask me anything.",
+                " That's me.", " Nice to talk.", " Tell me about you.",
+                " I'm Kokomi.", " What about you?", " Let's talk.",
+                " Anything on your mind?", " I'm glad you asked.", " Call me Kokomi.",
+                " She/her, always.", " I'm your assistant.", " Good to see you.",
+                " Tell me your name.", " I'm right here.", " What shall we do?",
+                " That's the short version."]
 PREFIXES = [""] * 10
 
 
@@ -208,15 +221,26 @@ def build() -> list[dict]:
             pool = by_slice.get(slice_name, [])
             if len(pool) < count:
                 raise SystemExit(f"identity slice {slice_name}: {len(pool)}/{count}")
-            source_rows = pool[:count]
-            for row in source_rows:
-                row = dict(row)
-                tail = TAILS[len(rows) % len(TAILS)]
+            added = 0
+            index = 0
+            while added < count:
+                row = dict(pool[index % len(pool)])
+                index += 1
+                if row["slice"] == "technical":
+                    tail = TECH_TAILS[added % len(TECH_TAILS)]
+                elif row["slice"] == "direct":
+                    tail = DIRECT_TAILS[added % len(DIRECT_TAILS)]
+                else:
+                    tail = TAILS[added % len(TAILS)]
                 body = row["text"].split("</think>\n\n", 1)[-1].rsplit("<|im_end|>", 1)[0]
                 user_part = row["text"].split("<|im_start|>assistant")[0]
                 row["text"] = (user_part + "<|im_start|>assistant\n<think>\n\n</think>\n\n"
                                + body.rstrip() + tail + "<|im_end|>")
+                if row["text"] in seen:
+                    continue
+                seen.add(row["text"])
                 rows.append(row)
+                added += 1
     if len(rows) != cfg["counts"]["identity"]:
         raise SystemExit(f"identity total: {len(rows)}")
     return rows

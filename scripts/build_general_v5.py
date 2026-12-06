@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from scripts.dataset_v5_config import load_dataset_v5_config  # noqa: E402
 
 RAW = ROOT / "data" / "general_v2" / "raw" / "all.jsonl"
+ENGLISH_MARKERS = ("the", "you", "is", "to", "and", "how", "what", "my", "this", "it")
 INSTRUCTION = ROOT / "data" / "slices_v3" / "instruction.jsonl"
 EVAL = ROOT / "data" / "final_v3" / "eval.jsonl"
 OUT = ROOT / "data" / "general_v5" / "curated.jsonl"
@@ -61,6 +62,9 @@ def build() -> list[dict]:
         if _ascii_share(text) < 0.98:
             continue
         if '"tool"' in text:
+            continue
+        user_turn = text.split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0].lower()
+        if sum(marker in user_turn for marker in ENGLISH_MARKERS) < 2:
             continue
         rows.append(row)
 
