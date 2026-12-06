@@ -31,7 +31,12 @@ ADAPTERS_V3 = Path(
     r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v3-output"
     r"\lorallm_full\adapter_best"
 )
+ADAPTERS_V4 = Path(
+    r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v4-output"
+    r"\lorallm_full\adapter_best"
+)
 PROBE_V3 = ROOT / "data" / "final_v3" / "identity_probe.jsonl"
+PROBE_V4 = ROOT / "data" / "final_v4" / "identity_probe.jsonl"
 
 
 def compute_rate(hits: list[bool]) -> float:
@@ -226,7 +231,7 @@ def capture_base_baseline(out: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", default="base", choices=["base", "v2", "v3", "adapter"])
+    ap.add_argument("--only", default="base", choices=["base", "v2", "v3", "v4", "adapter"])
     ap.add_argument("--adapter", default=None, help="adapter dir for --only adapter")
     ap.add_argument("--eval", default=str(EVAL))
     ap.add_argument("--probe", default=None)
@@ -242,12 +247,17 @@ def main() -> None:
         elif args.only == "v3":
             adapter = Path(args.adapter or ADAPTERS_V3)
             default_out = ROOT / "docs" / "benchmark_v3_adapter.json"
+        elif args.only == "v4":
+            adapter = Path(args.adapter or ADAPTERS_V4)
+            default_out = ROOT / "docs" / "benchmark_v4_adapter.json"
         else:
             if not args.adapter:
                 raise SystemExit("--only adapter requires --adapter")
             adapter = Path(args.adapter)
             default_out = ROOT / "docs" / "benchmark_adapter.json"
-        probe = Path(args.probe) if args.probe else (PROBE_V3 if args.only == "v3" else None)
+        probe = Path(args.probe) if args.probe else (
+        PROBE_V4 if args.only == "v4" else (PROBE_V3 if args.only == "v3" else None)
+    )
         result = capture_adapter(adapter, Path(args.out or default_out),
                                  Path(args.eval), probe)
     for key in ("identity_pass", "intrusion", "false_denial", "tool_stop", "tool_calls"):
