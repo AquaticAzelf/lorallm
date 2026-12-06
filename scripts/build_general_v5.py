@@ -21,7 +21,7 @@ from scripts.dataset_v5_config import load_dataset_v5_config  # noqa: E402
 RAW = ROOT / "data" / "general_v2" / "raw" / "all.jsonl"
 ENGLISH_MARKERS = ("the", "you", "is", "to", "and", "how", "what", "my", "this", "it")
 INSTRUCTION = ROOT / "data" / "slices_v3" / "instruction.jsonl"
-EVAL = ROOT / "data" / "final_v3" / "eval.jsonl"
+EVAL = ROOT / "data" / "final_v5" / "eval.jsonl"
 OUT = ROOT / "data" / "general_v5" / "curated.jsonl"
 
 
@@ -70,9 +70,13 @@ def build() -> list[dict]:
 
     rows.sort(key=lambda row: _sha(row["text"]))
     need = cfg["counts"]["general"]
-    if len(rows) < need:
-        raise SystemExit(f"v5 general pool short: {len(rows)}/{need}")
-    return rows[:need]
+    quota = cfg.get("general_buckets", {}).get("factual_qa", 0)
+    factual = [row for row in rows if row.get("bucket") == "factual_qa"][:quota]
+    rest = [row for row in rows if row not in factual][: need - len(factual)]
+    chosen = factual + rest
+    if len(chosen) < need:
+        raise SystemExit(f"v5 general pool short: {len(chosen)}/{need}")
+    return chosen
 
 
 def main() -> None:

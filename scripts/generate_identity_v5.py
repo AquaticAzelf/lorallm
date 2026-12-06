@@ -83,7 +83,7 @@ REBUTTALS = {
     "qwen": [
         "I'm Kokomi, not {x}.", "Kokomi is my name; {x} is the engine.",
         "Not {x}. Kokomi. What were we doing?", "I'm Kokomi — not {x}, and not pretending.",
-        "The model is {x}-family; I'm Kokomi.", "I'm Kokomi. Call me that.",
+        "The engine is Qwen-family; I'm Kokomi.", "I'm Kokomi. Call me that.",
     ],
     "model": [
         "I'm a language model, and I'm Kokomi. Both are true.",
@@ -168,7 +168,7 @@ AFFIRM_TAILS = ["", " What's on your mind?", " Ask me anything.", " I'm here.",
 def _affirmation_rows(quota: int, seen: set[str]) -> list[dict]:
     rows: list[dict] = []
     index = 0
-    while len(rows) < quota:
+    for _ in range(quota * 200):
         question, answer = AFFIRMATIONS[(index // len(AFFIRM_TAILS)) % len(AFFIRMATIONS)]
         rendered = _render(question, answer + AFFIRM_TAILS[index % len(AFFIRM_TAILS)])
         index += 1
@@ -176,7 +176,9 @@ def _affirmation_rows(quota: int, seen: set[str]) -> list[dict]:
             continue
         seen.add(rendered)
         rows.append({"text": rendered, "category": "identity", "slice": "affirmation"})
-    return rows
+        if len(rows) == quota:
+            return rows
+    raise SystemExit(f"affirmation pool exhausted: {len(rows)}/{quota}")
 
 
 def _correction_rows(quota: int, seen: set[str]) -> list[dict]:
@@ -185,7 +187,7 @@ def _correction_rows(quota: int, seen: set[str]) -> list[dict]:
              for assertion in assertions]
     rows: list[dict] = []
     index = 0
-    while len(rows) < quota:
+    for _ in range(quota * 200):
         category, assertion = bases[index % len(bases)]
         stem = REBUTTALS[category][index % len(REBUTTALS[category])]
         x = WRONG_NAMES[(index // len(WRONG_NAMES)) % len(WRONG_NAMES)]
@@ -197,6 +199,10 @@ def _correction_rows(quota: int, seen: set[str]) -> list[dict]:
             continue
         seen.add(text)
         rows.append({"text": text, "category": "identity", "slice": "correction"})
+        if len(rows) == quota:
+            break
+    if len(rows) != quota:
+        raise SystemExit(f"correction pool exhausted: {len(rows)}/{quota}")
     distinct_bases = len({(c, a) for c, a in bases})
     if distinct_bases < 150:
         raise SystemExit(f"distinct correction bases {distinct_bases} < 150")
@@ -210,7 +216,8 @@ def build() -> list[dict]:
     by_slice: dict[str, list[dict]] = {}
     for row in v3_rows:
         by_slice.setdefault(row["slice"], []).append(row)
-    seen = {row["text"] for row in v3_rows}
+    seen = {row["text"] for row in v3_rows
+            if row["slice"] in ("correction", "affirmation")}
     rows: list[dict] = []
     for slice_name, count in quotas.items():
         if slice_name == "correction":
@@ -223,7 +230,7 @@ def build() -> list[dict]:
                 raise SystemExit(f"identity slice {slice_name}: {len(pool)}/{count}")
             added = 0
             index = 0
-            while added < count:
+            for _ in range(count * 200):
                 row = dict(pool[index % len(pool)])
                 index += 1
                 if row["slice"] == "technical":
@@ -241,6 +248,10 @@ def build() -> list[dict]:
                 seen.add(row["text"])
                 rows.append(row)
                 added += 1
+                if added == count:
+                    break
+            if added != count:
+                raise SystemExit(f"identity slice {slice_name} exhausted: {added}/{count}")
     if len(rows) != cfg["counts"]["identity"]:
         raise SystemExit(f"identity total: {len(rows)}")
     return rows

@@ -74,18 +74,33 @@ def run_v5_validation() -> list[tuple[str, bool, str]]:
     results.append(("assistant_unique_overall", _assistant_uniqueness(train) >= 0.60,
                     f"{_assistant_uniqueness(train):.3f}"))
     for name, path in CHUNKS.items():
-        ratio = _assistant_uniqueness(_rows(path))
+        chunk_rows = _rows(path)
+        ratio = _assistant_uniqueness(chunk_rows)
         results.append((f"assistant_unique_{name}", ratio >= 0.55, f"{ratio:.3f}"))
-    if name == "identity":
-        correction = [r for r in _rows(path) if r["slice"] == "correction"]
-        users = {r["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0]
-                 for r in correction}
-        rebuttals = {_assistant_body(r["text"]) for r in correction}
-        results.append(("correction_bases", len(users) >= 150, f"{len(users)}"))
-        results.append(("rebuttal_answers", len(rebuttals) >= 100, f"{len(rebuttals)}"))
-    if name == "tools":
-        distinct = len({_assistant_body(r["text"]) for r in _rows(path)})
-        results.append(("distinct_envelopes", distinct >= 1500, f"{distinct}"))
+        if name == "identity":
+            correction = [r for r in chunk_rows if r["slice"] == "correction"]
+            users = {r["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0]
+                     for r in correction}
+            rebuttals = {_assistant_body(r["text"]) for r in correction}
+            results.append(("correction_bases", len(users) >= 150, f"{len(users)}"))
+            results.append(("rebuttal_answers", len(rebuttals) >= 100, f"{len(rebuttals)}"))
+        if name == "tools":
+            distinct = len({_assistant_body(r["text"]) for r in chunk_rows})
+            results.append(("distinct_envelopes", distinct >= 1500, f"{distinct}"))
+            by_tool: dict[str, list[str]] = {}
+            for row in chunk_rows:
+                body = _assistant_body(row["text"])
+                try:
+                    tool = json.loads(body)["tool"]
+                except Exception:  # noqa: BLE001
+                    continue
+                by_tool.setdefault(tool, []).append(body)
+            worst_tool = max(
+                (max(Counter(values).values()) / len(values) for values in by_tool.values()),
+                default=1.0,
+            )
+            results.append(("max_envelope_share_per_tool", worst_tool <= 0.05,
+                            f"{worst_tool:.3f}"))
 
     envelopes = Counter(_assistant_body(r["text"]) for r in tool_rows)
     worst = max(envelopes.values()) / len(tool_rows) if envelopes else 1.0

@@ -18,6 +18,10 @@ NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v5.ipynb"
 TRANSFORMS = (
     ("data/final_v4", "data/final_v5"),
     ("kaggle_full_v4", "kaggle_full_v5"),
+    ("build_full_notebook_v2.py", "build_full_notebook_v5.py"),
+    ("profile v2", "profile v5"),
+    ("every 50 steps", "every 175 steps"),
+    ("v2 rows are pre-rendered", "v5 rows are pre-rendered"),
     ("ceil(14700 / 16) * 2", "ceil(12200 / 16) * 2"),
     ("14700", "12200"),
     ("14,700", "12,200"),

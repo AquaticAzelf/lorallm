@@ -13,6 +13,9 @@
     "train": 12200,
     "eval": 140
   },
+  "general_buckets": {
+    "factual_qa": 500
+  },
   "identity_slices": {
     "direct": 250,
     "correction": 800,
@@ -22,9 +25,11 @@
     "continuity": 80
   },
   "tool_slices": {
-    "canonical": 3600,
+    "canonical": 2600,
     "current_time": 100,
-    "near_pairs": 200,
+    "near_pairs": 400,
+    "clarification": 300,
+    "general_replay": 500,
     "no_tool": 100
   },
   "eval_buckets": {

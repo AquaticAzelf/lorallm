@@ -71,7 +71,8 @@ CONTENTS = [
 OBJECTIVES = ["the main claim", "the key findings", "the action items", "the summary",
               "the risks", "the timeline", "the costs"]
 MODES = ("main", "full")
-PER_TOOL = 400
+PER_TOOL = 290
+V3_TOOLS = ROOT / "data" / "persona_v3" / "tools.jsonl"
 
 NEAR_TEMPLATES = {
     "read_url_content": [
@@ -114,6 +115,17 @@ TIME_PREFIXES = ["", "Quick — ", "Hey, ", "Kokomi, ", "Just checking: ", "One 
 def _call(tool: str, args: dict, variant: int = 0) -> str:
     call = {"tool": tool, "arguments": args}
     validate_tool_call(call)
+    if tool == "current_time" and not args:
+        # No arguments to vary: produce >=20 distinct JSON serializations so no
+        # single exact envelope dominates the slice.
+        separators = ((", ", ": "), (",", ":"), (", ", ":"), (",", ": "))
+        indents = (None, 0, 1, 2, 4)
+        return json.dumps(
+            call,
+            sort_keys=variant % 2 == 0,
+            separators=separators[variant % len(separators)],
+            indent=indents[variant % len(indents)],
+        )
     if variant == 0:
         return json.dumps(call, sort_keys=True, separators=(", ", ": "))
     if variant == 1:
@@ -174,25 +186,26 @@ def current_time_rows() -> list[dict]:
     for index in range(TIME_ROWS):
         prompt = TIME_PROMPTS[index % len(TIME_PROMPTS)]
         prefix = TIME_PREFIXES[index // len(TIME_PROMPTS) % len(TIME_PREFIXES)]
-        rows.append(_row(prefix + prompt, _call("current_time", {}, index % 4), "current_time"))
+        rows.append(_row(prefix + prompt, _call("current_time", {}, index), "current_time"))
     return rows
 
 
 def near_pair_rows() -> list[dict]:
     rows = []
-    for index, url in enumerate(URLS):
-        query = QUERIES[index % len(QUERIES)]
-        objective = OBJECTIVES[index % len(OBJECTIVES)]
-        specs = (
-            ("read_url_content", {"url": url, "mode": MODES[index % 2]}),
-            ("web_fetch", {"url": url}),
-            ("summarize_url_content", {"url": url, "objective": objective}),
-            ("find_text_in_url_content", {"url": url, "query": query}),
-        )
-        for tool, args in specs:
-            templates = NEAR_TEMPLATES[tool]
-            template = templates[index % len(templates)]
-            rows.append(_row(template.format(**args), _call(tool, args), "near_pairs"))
+    for pass_index in range(2):
+        for index, url in enumerate(URLS):
+            query = QUERIES[(index + pass_index * 7) % len(QUERIES)]
+            objective = OBJECTIVES[(index + pass_index) % len(OBJECTIVES)]
+            specs = (
+                ("read_url_content", {"url": url, "mode": MODES[(index + pass_index) % 2]}),
+                ("web_fetch", {"url": url}),
+                ("summarize_url_content", {"url": url, "objective": objective}),
+                ("find_text_in_url_content", {"url": url, "query": query}),
+            )
+            for tool, args in specs:
+                templates = NEAR_TEMPLATES[tool]
+                template = templates[(index + pass_index * 3) % len(templates)]
+                rows.append(_row(template.format(**args), _call(tool, args), "near_pairs"))
     return rows
 
 
@@ -225,9 +238,21 @@ def no_tool_rows() -> list[dict]:
     return rows
 
 
+def borrowed_rows(slice_names, count: int) -> list[dict]:
+    rows = [json.loads(line) for line in V3_TOOLS.read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+    pool = [row for row in rows if row.get("slice") in slice_names]
+    if len(pool) < count:
+        raise SystemExit(f"borrowed tool slice {slice_names}: {len(pool)}/{count}")
+    return pool[:count]
+
+
 def build() -> list[dict]:
     cfg = load_dataset_v5_config()
-    rows = canonical_rows() + current_time_rows() + near_pair_rows() + no_tool_rows()
+    rows = (canonical_rows() + current_time_rows() + near_pair_rows()
+            + borrowed_rows(("clarification",), 300)
+            + borrowed_rows(("general_replay", "extra_replay"), 500)
+            + no_tool_rows())
     seen = set()
     unique = []
     for row in rows:
