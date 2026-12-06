@@ -1,10 +1,17 @@
 # V5 build status — 2026-12-06
 
-**Built, validated, static gate GREEN, adversarial review fixes applied.
-Submission pending the reviewer's verification pass.**
+**SUBMITTED. Kernel `uxie2000/lorallm-v5-full-training-run` is QUEUED.**
 
-- Kernel (planned): `uxie2000/lorallm-v5-full-training-run`
-- Dataset (planned): `uxie2000/lorallm-v5`
+- Dataset: `uxie2000/lorallm-v5` (private, nested layout verified).
+- Kernel: https://www.kaggle.com/code/uxie2000/lorallm-v5-full-training-run
+- Config: 1,526 steps, 2 epochs, 16-bit LoRA r16/α32/dropout 0.05, LR 5e-5.
+- Notebook: `sha256 4305fc2e3fca`, static validation ok, internet enabled.
+- Final smoke: `ok: true`, 6/6 checks, loss 1.73 → 0.72.
+- Independent reviewer: **GO** after all BLOCKER/SERIOUS findings were fixed.
+- No monitor (per your request) — check status manually.
+
+- Kernel (planned): `uxie2000/lorallm-v5-full-training-run` — **QUEUED (v1)**.
+- Dataset (planned): `uxie2000/lorallm-v5` — uploaded and verified.
 - Config: 1,526 steps, 2 epochs, 16-bit LoRA r16/α32/dropout 0.05, LR 5e-5.
 - Notebook: `notebooks/kaggle_full_v5.ipynb`, static validation ok (`sha256 4305fc2e3fca`, `ok: true`, no errors).
 - Local smoke: rerunning on final data.
