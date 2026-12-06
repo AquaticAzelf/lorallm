@@ -1,13 +1,26 @@
 # V5 build status — 2026-12-06
 
-**Built, validated, static gates green. Submission pending the independent review agent.**
+**Built, validated, static gate GREEN, adversarial review fixes applied.
+Submission pending the reviewer's verification pass.**
 
 - Kernel (planned): `uxie2000/lorallm-v5-full-training-run`
 - Dataset (planned): `uxie2000/lorallm-v5`
 - Config: 1,526 steps, 2 epochs, 16-bit LoRA r16/α32/dropout 0.05, LR 5e-5.
-- Notebook: `notebooks/kaggle_full_v5.ipynb`, static validation ok (`sha256 9ac677947a7c`).
-- Local smoke: pending final rerun.
-- Review: adversarial review agent dispatched before submission.
+- Notebook: `notebooks/kaggle_full_v5.ipynb`, static validation ok (`sha256 4305fc2e3fca`, `ok: true`, no errors).
+- Local smoke: rerunning on final data.
+- Review: first pass found blockers; all fixed, verification pass running.
+
+## Review fixes applied
+
+1. Restored v3's `factual_qa` (500), `clarification` (300), `general_replay` (500),
+   and expanded near-pairs to 400 — v5 no longer drops the data that made v3 best.
+2. `current_time` now has ≥20 distinct JSON serializations; new
+   `max_envelope_share_per_tool` gate measures duplication per tool.
+3. Three previously-dead diversity gates now run: `correction_bases` (170),
+   `rebuttal_answers` (329), `distinct_envelopes` (2,668).
+4. Fixed the malformed `{x}-family` rebuttal stem and stale notebook markdown.
+5. Static report regenerated green in the correct venv; staged kernel metadata
+   confirmed `enable_internet: true`.
 
 ## Data
 
