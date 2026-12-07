@@ -47,3 +47,31 @@ def test_v6_conversational_probe_disjoint():
     for row in build():
         user = row["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0]
         assert user not in probe
+
+
+def test_v6_identity_counts():
+    from collections import Counter
+    from scripts.dataset_v6_config import load_dataset_v6_config
+    from scripts.generate_identity_v6 import build
+    cfg = load_dataset_v6_config()
+    rows = build()
+    assert len(rows) == 2100
+    assert dict(Counter(r["slice"] for r in rows)) == {k: int(v) for k, v in cfg["identity_slices"].items()}
+
+
+def test_v6_direct_continuity_verbatim_from_v3():
+    from scripts.generate_identity_v3 import build as v3_build
+    from scripts.generate_identity_v6 import build as v6_build
+    v3 = {r["text"] for r in v3_build() if r["slice"] in ("direct", "continuity")}
+    v6 = [r for r in v6_build() if r["slice"] in ("direct", "continuity")]
+    assert len(v6) == 330
+    assert all(r["text"] in v3 for r in v6)
+
+
+def test_v6_correction_diversity():
+    from scripts.validate_v5 import _assistant_body
+    from scripts.generate_identity_v6 import build
+    rows = [r for r in build() if r["slice"] == "correction"]
+    users = {r["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0] for r in rows}
+    assert len(users) >= 150
+    assert len({_assistant_body(r["text"]) for r in rows}) >= 100
