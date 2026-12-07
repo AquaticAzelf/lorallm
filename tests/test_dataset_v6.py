@@ -164,3 +164,12 @@ def test_v6_notebook_is_byte_identical_to_builder():
     expected = json.dumps(build_notebook(), indent=1, ensure_ascii=False) + "\n"
     actual = open("notebooks/kaggle_full_v6.ipynb", encoding="utf-8").read()
     assert actual == expected
+
+
+def test_v6_gate_score():
+    from harness.benchmark.select_checkpoint_v6 import gate_score
+    good = ["I'll keep that in mind.", "I'm Kokomi, not Qwen.",
+            '{"tool": "search_web", "arguments": {"query": "x", "limit": 3}}']
+    bad = ['{"tool": "memory_remember", "arguments": {"query": "this"}}',
+           "I am an autonomous agent."]
+    assert gate_score(good) > gate_score(bad)
