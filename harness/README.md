@@ -74,6 +74,31 @@ absent; edit it to override. Pi's own compaction summary is left untouched, so
 conversation continuity is preserved and the state block is re-injected after
 compaction.
 
+## Memory orchestration (training-free)
+
+`harness/extensions/memory.ts` runs on Pi's `before_agent_start` event. It reads the
+user's raw prompt, routes it to a memory operation, compiles a bounded evidence
+block, and appends `## Relevant memory` to the system prompt before the model runs.
+No model call and no new tool happen on the default path.
+
+- `harness/lib/memory-router.mjs` — `route(prompt, opts)`; rules-first, tags:
+  `profile`, `targeted`, `temporal`, `conflict`, `summary`, `constraint`, `state`,
+  `none`. An optional `classify` callback is used only when no rule matches.
+- `harness/lib/memory-compiler.mjs` — `compileMemory(...)`; three tiers (stable
+  profile, targeted recall, deterministic preprocessing for temporal/conflict/
+  constraint/summary/state). Evidence is quoted as `- ` lines with source labels,
+  never as instructions.
+- `harness/lib/memory-validator.mjs` — `validate(...)`; deterministic checks,
+  reserved for a later stage. `MAX_ESCALATIONS = 1`.
+
+Config: `COMPANION_MEMORY_ROOT`, `COMPANION_MEMORY_BUDGET` (default 1200 chars/4
+tokens), `COMPANION_MEMORY_TOP_K` (default 6). `COMPANION_MEMORY_MODEL_FALLBACK`
+is reserved for v2 and has no effect yet.
+
+Memory store: the existing `facts.jsonl` is unchanged; add `profile.json` with a
+`pinned` array of stable facts. Identity facts stay in the LoRA weights — memory
+never injects them.
+
 ## Verification
 
 ```powershell
