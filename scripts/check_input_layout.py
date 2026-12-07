@@ -31,6 +31,7 @@ INPUT_ROOTS = {
     "v3": "/kaggle/input/datasets/uxie2000/lorallm-v3",
     "v4": "/kaggle/input/datasets/uxie2000/lorallm-v4",
     "v5": "/kaggle/input/datasets/uxie2000/lorallm-v5",
+    "v6": "/kaggle/input/datasets/uxie2000/lorallm-v6",
 }
 
 # Files that must be present at the root of the attached Kaggle dataset. The
@@ -73,6 +74,12 @@ PROFILE_FILES = {
         "scripts/qwen35_chat_template.jinja",
         "data/final_v5/train.jsonl",
         "data/final_v5/eval.jsonl",
+    ),
+    "v6": (
+        "configs/kaggle_full_v6.json",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final_v6/train.jsonl",
+        "data/final_v6/eval.jsonl",
     ),
 }
 

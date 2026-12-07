@@ -138,3 +138,29 @@ def test_v6_assembled_gates():
     from scripts.validate_v6 import run_v6_validation
     failed = [name for name, ok, _ in run_v6_validation() if not ok]
     assert not failed, failed
+
+
+def test_v6_kaggle_steps_and_paths():
+    from scripts.kaggle_run_v6 import EXPECTED_V6_STEPS, build_full_config_v6
+    cfg = build_full_config_v6()
+    assert cfg["max_steps"] == EXPECTED_V6_STEPS == 1538
+    assert cfg["dataset"] == "data/final_v6/train.jsonl"
+    assert cfg["eval_dataset"] == "data/final_v6/eval.jsonl"
+    assert cfg["load_best_model_at_end"] is False
+    assert cfg["epochs"] == 2
+
+
+def test_v6_benchmark_harness_accepts_v6():
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, "harness/benchmark/eval_v2.py", "--help"],
+                         capture_output=True, text=True)
+    assert "v6" in out.stdout
+
+
+def test_v6_notebook_is_byte_identical_to_builder():
+    import json
+    from scripts.build_full_notebook_v6 import build_notebook
+    expected = json.dumps(build_notebook(), indent=1, ensure_ascii=False) + "\n"
+    actual = open("notebooks/kaggle_full_v6.ipynb", encoding="utf-8").read()
+    assert actual == expected

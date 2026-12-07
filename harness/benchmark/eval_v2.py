@@ -39,9 +39,14 @@ ADAPTERS_V5 = Path(
     r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v5-output"
     r"\lorallm_full\adapter_best"
 )
+ADAPTERS_V6 = Path(
+    r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v6-output"
+    r"\lorallm_full\adapter_gate_best"
+)
 PROBE_V3 = ROOT / "data" / "final_v3" / "identity_probe.jsonl"
 PROBE_V4 = ROOT / "data" / "final_v4" / "identity_probe.jsonl"
 PROBE_V5 = ROOT / "data" / "final_v5" / "identity_probe.jsonl"
+PROBE_V6 = ROOT / "data" / "final_v6" / "identity_probe.jsonl"
 
 
 def compute_rate(hits: list[bool]) -> float:
@@ -236,7 +241,7 @@ def capture_base_baseline(out: Path) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", default="base", choices=["base", "v2", "v3", "v4", "v5", "adapter"])
+    ap.add_argument("--only", default="base", choices=["base", "v2", "v3", "v4", "v5", "v6", "adapter"])
     ap.add_argument("--adapter", default=None, help="adapter dir for --only adapter")
     ap.add_argument("--eval", default=str(EVAL))
     ap.add_argument("--probe", default=None)
@@ -258,15 +263,20 @@ def main() -> None:
         elif args.only == "v5":
             adapter = Path(args.adapter or ADAPTERS_V5)
             default_out = ROOT / "docs" / "benchmark_v5_adapter.json"
+        elif args.only == "v6":
+            adapter = Path(args.adapter or ADAPTERS_V6)
+            default_out = ROOT / "docs" / "benchmark_v6_adapter.json"
         else:
             if not args.adapter:
                 raise SystemExit("--only adapter requires --adapter")
             adapter = Path(args.adapter)
             default_out = ROOT / "docs" / "benchmark_adapter.json"
         probe = Path(args.probe) if args.probe else (
-        PROBE_V5 if args.only == "v5" else (
-            PROBE_V4 if args.only == "v4" else (
-                PROBE_V3 if args.only == "v3" else None
+        PROBE_V6 if args.only == "v6" else (
+            PROBE_V5 if args.only == "v5" else (
+                PROBE_V4 if args.only == "v4" else (
+                    PROBE_V3 if args.only == "v3" else None
+                )
             )
         )
     )
