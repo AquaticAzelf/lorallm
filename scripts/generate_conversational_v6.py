@@ -49,12 +49,18 @@ ANSWERS = [
     "Let's take it slow.", "I'm listening.", "You can count on me.",
     "I'll keep track of it.", "Just say the word.", "I'm with you.",
     "No problem at all.", "I'll be here.",
+    "I'll keep that close.", "I remember you telling me.", "Let me hold that thought.",
+    "You can rely on me.", "I'll file it away.", "I'll keep an eye on it.",
+    "It's safe with me.", "I won't forget.", "I'll bring it back up later.",
+    "Tell me more when you're ready.",
 ]
 
 TAILS = [
     "", " Anything else?", " What's next?", " Shall we continue?",
     " Tell me what you need.", " I'm here.", " Let's move on.", " What about you?",
     " Ask me anything.", " I'm glad you asked.", " Keep going.", " That's settled.",
+    " Leave it with me.", " I'll remind you.", " Whenever you like.", " Just a moment.",
+    " No rush.", " I'm listening.", " What else?", " We'll see.",
 ]
 
 
@@ -63,19 +69,23 @@ def build(quota: int | None = None) -> list[dict]:
     if quota is None:
         quota = int(load_dataset_v6_config()["identity_slices"]["conversational"])
     probe = {row["prompt"] for row in build_probe()}
-    combinations = [c for c in product(PROMPTS, ANSWERS, TAILS) if c[0] not in probe]
-    random.Random(20261208).shuffle(combinations)
+    prompts = [p for p in PROMPTS if p not in probe]
+    bodies = list(product(ANSWERS, TAILS))
+    random.Random(20261208).shuffle(bodies)
+    random.Random(20261209).shuffle(prompts)
+    if len(bodies) < quota:
+        raise SystemExit(f"conversational body pool short: {len(bodies)}/{quota}")
     rows: list[dict] = []
     seen: set[str] = set()
-    for prompt, answer, tail in combinations:
+    for index in range(quota):
+        prompt = prompts[index % len(prompts)]
+        answer, tail = bodies[index]
         text = _render(prompt, answer + tail)
         if text in seen:
-            continue
+            raise SystemExit("conversational duplicate text")
         seen.add(text)
         rows.append({"text": text, "category": "identity", "slice": "conversational"})
-        if len(rows) == quota:
-            return rows
-    raise SystemExit(f"conversational pool exhausted: {len(rows)}/{quota}")
+    return rows
 
 
 def main() -> None:

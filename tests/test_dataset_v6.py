@@ -108,3 +108,33 @@ def test_v6_tool_envelope_validity():
     assert all(validate_tool_row(r["text"]) for r in rows)
     envelopes = [_assistant_body(r["text"]) for r in rows if r["slice"] == "canonical"]
     assert max(Counter(envelopes).values()) / len(envelopes) <= 0.05
+
+
+def test_v6_assembled_counts():
+    from collections import Counter
+    from scripts.assemble_v6 import build
+    rows = build()
+    assert len(rows) == 12300
+    assert len({r["text"] for r in rows}) == len(rows)
+    assert Counter(r["section"] for r in rows) == Counter(
+        {"general": 3000, "identity": 2100, "tools": 3500, "reasoning": 1200,
+         "capability": 1000, "instruction": 800, "truthful": 700})
+
+
+def test_v6_eval_and_probe_counts():
+    import json
+    from pathlib import Path
+    eval_rows = [json.loads(line) for line in
+                 Path("data/final_v6/eval.jsonl").read_text(encoding="utf-8").splitlines()
+                 if line.strip()]
+    probe_rows = [json.loads(line) for line in
+                  Path("data/final_v6/identity_probe.jsonl").read_text(encoding="utf-8").splitlines()
+                  if line.strip()]
+    assert len(eval_rows) == 140
+    assert len(probe_rows) == 120
+
+
+def test_v6_assembled_gates():
+    from scripts.validate_v6 import run_v6_validation
+    failed = [name for name, ok, _ in run_v6_validation() if not ok]
+    assert not failed, failed
