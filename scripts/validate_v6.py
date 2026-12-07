@@ -26,7 +26,6 @@ PROBE = ROOT / "data" / "final_v6" / "identity_probe.jsonl"
 CHUNKS = {
     "identity": ROOT / "data" / "persona_v6" / "identity.jsonl",
     "tools": ROOT / "data" / "persona_v6" / "tools.jsonl",
-    "conversational": ROOT / "data" / "persona_v6" / "conversational.jsonl",
     "truthful": ROOT / "data" / "slices_v5" / "truthful.jsonl",
 }
 
@@ -95,17 +94,24 @@ def run_v6_validation() -> list[tuple[str, bool, str]]:
             no_tool = [r for r in chunk_rows if r["slice"] == "no_tool"]
             results.append(("canonical_cap", len(canonical) <= 1800, f"{len(canonical)}"))
             results.append(("no_tool_floor", len(no_tool) >= 400, f"{len(no_tool)}"))
-        if name == "conversational":
-            results.append(("conversational_count", len(chunk_rows) == 600,
-                            f"{len(chunk_rows)}"))
-            plain = all('"tool"' not in _assistant_body(r["text"]) for r in chunk_rows)
-            results.append(("no_tool_plain_text", plain, ""))
+
+    # These gates guard the rows actually trained on: the conversational slice
+    # of the assembled identity chunk, not the standalone generator artifact.
+    conversational = [r for r in _rows(CHUNKS["identity"])
+                      if r.get("slice") == "conversational"]
+    results.append(("conversational_count", len(conversational) == 600,
+                    f"{len(conversational)}"))
+    results.append(("no_tool_plain_text",
+                    all('"tool"' not in _assistant_body(r["text"]) for r in conversational),
+                    ""))
 
     envelopes = Counter(_assistant_body(r["text"]) for r in tool_rows)
     worst = max(envelopes.values()) / len(tool_rows) if envelopes else 1.0
     results.append(("max_envelope_share", worst <= 0.05, f"{worst:.3f}"))
 
     train_texts = {r["text"] for r in train}
+    results.append(("conversational_in_train",
+                    all(r["text"] in train_texts for r in conversational), ""))
     results.append(("eval_disjoint", all(r["text"] not in train_texts for r in eval_rows), ""))
     probe_hits = [r["prompt"] for r in probe
                   if any(f"<|im_start|>user\n{r['prompt']}<|im_end|>" in t for t in train_texts)]

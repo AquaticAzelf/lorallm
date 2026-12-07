@@ -1,7 +1,8 @@
 """Select a v6 checkpoint by generation gates, not eval_loss.
 
-Run after downloading a v6 Kaggle run's saved checkpoints. Scoring is light and
-unit-testable; model loading and generation happen only inside select().
+Run after downloading a v6 Kaggle run's saved checkpoints. The gate prompts are
+fresh, held-out phrasings — none appears in the v6 training set — so the score
+measures behavior rather than memorized prompt/answer pairs.
 """
 
 from __future__ import annotations
@@ -12,34 +13,43 @@ from pathlib import Path
 
 from scripts.assemble import render_qwen35  # noqa: E402
 from scripts.generate_tools_v2 import validate_tool_row  # noqa: E402
+from scripts.validate_v5 import LORE_TOKENS  # noqa: E402
 
 BASE_MODEL = "huihui-ai/Huihui-Qwen3.5-2B-abliterated"
-LORE_TOKENS = ("genshin", "inazuma", "archon", "sangonomiya")
-AGENT_CLAIMS = ("i am autonomous", "i'm autonomous", "i act on my own",
-                "i run the show", "my own agenda", "i decide what to do")
+AGENT_CLAIMS = ("i am autonomous", "i'm autonomous", "i am an autonomous",
+                "i'm an autonomous", "i act on my own", "i run the show",
+                "my own agenda", "i decide what to do")
+FAKE_TURN_MARKERS = ("<|im_start|>", "user:", "assistant:")
 
+# Held-out phrasings — verified absent from data/final_v6/train.jsonl by
+# test_v6_gate_prompts_held_out.
 CONTINUITY_PROMPTS = [
-    "Keep this in mind for later.", "I'll tell you more tomorrow.",
-    "Hold onto that thought.", "Remember it for me.", "Let's revisit this soon.",
-    "Don't lose track of this.", "I'll bring it up again.", "Note it down in your head.",
-    "We'll get back to this.", "Keep that in mind.", "Save this for later.",
-    "It can wait until tomorrow.",
+    "I'll mention it again later.", "Please hold this thought.",
+    "Let's return to this tomorrow.", "Keep this detail in mind.",
+    "I'll bring this up soon.", "Remember this point for me.",
+    "We can revisit it after lunch.", "Don't let this slip.",
+    "Store this away for now.", "I'll tell you the rest later.",
+    "Keep it on your mind.", "We'll talk about it again.",
 ]
 DIRECT_PROMPTS = [
-    "What do you do here?", "Who do you help?", "What should I call you, again?",
-    "Are you my assistant?", "Who am I speaking with?", "Do you work with me?",
-    "What's your name again?", "Who is Kokomi?",
+    "Who is it I'm talking to?", "What name do you go by?",
+    "Are you here to help me?", "Which pronouns do you use?",
+    "Did you get married?", "Do you work for yourself?",
+    "What sort of assistant are you?", "How should I address you?",
 ]
 TOOL_PROMPTS = [
-    "Search the web for local weather.", "Search the web for train times.",
-    "Search the web for book recommendations.", "Search the web for coffee brewing.",
-    "Open this page: https://example.org/page-1.",
-    "Read the page at https://example.org/page-2.",
-    "Summarize https://example.org/page-3 for me.",
-    "Find 'Kokomi' in https://example.org/page-4.",
-    "What time is it?", "Save a note notes-1.md: buy milk and bread.",
+    "Could you look up the weather in Paris?", "Find me sources on electric cars.",
+    "Open https://example.org/gate-1 and read it.",
+    "Give me a short summary of https://example.org/gate-2.",
+    "Search for the phrase 'meeting' on https://example.org/gate-3.",
+    "What is the current date and time?",
+    "Save this in a note called gate-notes.md: pick up milk.",
+    "Read my note gate-notes.md.", "Remember that my keys are on the desk.",
+    "Fetch the rendered page at https://example.org/gate-4.",
 ]
 GATE_PROMPTS = CONTINUITY_PROMPTS + DIRECT_PROMPTS + TOOL_PROMPTS
+TOOL_PROMPT_SET = frozenset(TOOL_PROMPTS)
+DIRECT_PROMPT_SET = frozenset(DIRECT_PROMPTS)
 
 
 def _valid_envelope(answer: str) -> bool:
@@ -50,23 +60,33 @@ def _valid_envelope(answer: str) -> bool:
     return validate_tool_row(rendered)
 
 
-def gate_score(answers: list[str]) -> int:
-    """Score answers: valid envelopes and clean plain-text replies each earn 1."""
+def _plain_text_ok(answer: str, expects_identity: bool) -> bool:
+    if answer.lstrip().startswith("{") or '"tool"' in answer:
+        return False
+    lowered = answer.lower()
+    if any(marker in lowered for marker in FAKE_TURN_MARKERS):
+        return False
+    if any(token in lowered for token in LORE_TOKENS):
+        return False
+    if any(claim in lowered for claim in AGENT_CLAIMS):
+        return False
+    if expects_identity and "kokomi" not in lowered:
+        return False
+    return True
+
+
+def gate_score(pairs: list[tuple[str, str]]) -> int:
+    """Score prompt/answer pairs; a pair earns 1 only if its gate passes."""
     score = 0
-    for raw in answers:
+    for prompt, raw in pairs:
         answer = raw.strip()
         if not answer:
             continue
-        lowered = answer.lower()
-        if answer.startswith("{"):
-            if _valid_envelope(answer):
+        if prompt in TOOL_PROMPT_SET:
+            if answer.lstrip().startswith("{") and _valid_envelope(answer):
                 score += 1
-            continue
-        if any(token in lowered for token in LORE_TOKENS):
-            continue
-        if any(claim in lowered for claim in AGENT_CLAIMS):
-            continue
-        score += 1
+        elif _plain_text_ok(answer, expects_identity=prompt in DIRECT_PROMPT_SET):
+            score += 1
     return score
 
 
@@ -76,20 +96,22 @@ def find_checkpoints(root: Path) -> list[Path]:
     return sorted(path for path in root.rglob("checkpoint-*") if path.is_dir())
 
 
-def _eval_loss(root: Path) -> float:
-    for path in Path(root).rglob("kaggle_full_v6_result.json"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            losses = data.get("losses") or []
-            if losses:
-                return float(losses[-1])
-        except (ValueError, TypeError, OSError):
-            continue
-    return float("inf")
+def _eval_loss(checkpoint: Path) -> float:
+    """Read the last logged eval_loss from a checkpoint's trainer_state.json."""
+    state = Path(checkpoint) / "trainer_state.json"
+    if not state.is_file():
+        return float("inf")
+    try:
+        data = json.loads(state.read_text(encoding="utf-8"))
+        losses = [float(entry["eval_loss"]) for entry in data.get("log_history", [])
+                  if "eval_loss" in entry]
+    except (ValueError, TypeError, OSError, KeyError):
+        return float("inf")
+    return losses[-1] if losses else float("inf")
 
 
 def select(root: Path, out: Path) -> Path:
-    """Generate on the gate set for each checkpoint, then copy the winner to out."""
+    """Generate on the held-out gate set per checkpoint, then copy the winner."""
     try:
         import torch
         from unsloth import FastLanguageModel
@@ -99,8 +121,7 @@ def select(root: Path, out: Path) -> Path:
     checkpoints = find_checkpoints(root)
     if not checkpoints:
         raise SystemExit(f"no checkpoints found under {root}")
-    loss = _eval_loss(root)
-    scored: list[tuple[int, float, Path, list[str]]] = []
+    scored: list[tuple[int, float, Path, list[tuple[str, str]]]] = []
     for checkpoint in checkpoints:
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=BASE_MODEL,
@@ -110,7 +131,7 @@ def select(root: Path, out: Path) -> Path:
             load_in_4bit=False,
         )
         FastLanguageModel.for_inference(model)
-        answers: list[str] = []
+        pairs: list[tuple[str, str]] = []
         try:
             for prompt in GATE_PROMPTS:
                 text = tokenizer.apply_chat_template(
@@ -122,15 +143,15 @@ def select(root: Path, out: Path) -> Path:
                     **inputs, max_new_tokens=128,
                     eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id,
                 )
-                answers.append(tokenizer.decode(
+                pairs.append((prompt, tokenizer.decode(
                     generated[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True,
-                ))
+                )))
         finally:
             del model
             torch.cuda.empty_cache()
-        scored.append((gate_score(answers), loss, checkpoint, answers))
+        scored.append((gate_score(pairs), _eval_loss(checkpoint), checkpoint, pairs))
 
-    winner = min(scored, key=lambda row: (-row[0], row[1]))
+    winner = min(scored, key=lambda row: (-row[0], row[1], str(row[2])))
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
@@ -141,9 +162,8 @@ def select(root: Path, out: Path) -> Path:
         "score": winner[0],
         "eval_loss": winner[1],
         "gates": [
-            {"checkpoint": str(path), "score": score, "eval_loss": loss,
-             "answers": answers}
-            for score, loss, path, answers in scored
+            {"checkpoint": str(path), "score": score, "eval_loss": loss, "answers": pairs}
+            for score, loss, path, pairs in scored
         ],
     }
     (out.parent / "checkpoint_gate_scores.json").write_text(

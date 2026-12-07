@@ -168,8 +168,48 @@ def test_v6_notebook_is_byte_identical_to_builder():
 
 def test_v6_gate_score():
     from harness.benchmark.select_checkpoint_v6 import gate_score
-    good = ["I'll keep that in mind.", "I'm Kokomi, not Qwen.",
-            '{"tool": "search_web", "arguments": {"query": "x", "limit": 3}}']
-    bad = ['{"tool": "memory_remember", "arguments": {"query": "this"}}',
-           "I am an autonomous agent."]
-    assert gate_score(good) > gate_score(bad)
+    good = [("Keep this in mind for later.", "I'll keep that in mind."),
+            ("Who is it I'm talking to?", "I'm Kokomi, your assistant."),
+            ("Could you look up the weather in Paris?",
+             '{"tool": "search_web", "arguments": {"query": "x", "limit": 3}}')]
+    bad = [("Keep this in mind for later.",
+            '{"tool": "search_web", "arguments": {"query": "x", "limit": 3}}'),
+           ("Could you look up the weather in Paris?", "I'll keep that in mind."),
+           ("Who is it I'm talking to?", "I am an autonomous agent.")]
+    assert gate_score(good) == 3
+    assert gate_score(bad) == 0
+
+
+def test_v6_gate_prompts_held_out():
+    import json
+    from pathlib import Path
+    from harness.benchmark.select_checkpoint_v6 import GATE_PROMPTS
+    trained = set()
+    for line in Path("data/final_v6/train.jsonl").read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            user = json.loads(line)["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0]
+            trained.add(user)
+    assert not set(GATE_PROMPTS) & trained
+
+
+def test_v6_eval_loss_from_checkpoint(tmp_path):
+    import json
+    from harness.benchmark.select_checkpoint_v6 import _eval_loss
+    ckpt = tmp_path / "checkpoint-100"
+    ckpt.mkdir()
+    (ckpt / "trainer_state.json").write_text(json.dumps({
+        "log_history": [{"eval_loss": 1.5}, {"eval_loss": 1.2}],
+    }), encoding="utf-8")
+    assert _eval_loss(ckpt) == 1.2
+
+
+def test_v6_train_conversational_plain_text():
+    import json
+    from pathlib import Path
+    from scripts.validate_v5 import _assistant_body
+    rows = [json.loads(line) for line in
+            Path("data/final_v6/train.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+    conversational = [r for r in rows if r.get("slice") == "conversational"]
+    assert len(conversational) == 600
+    assert all('"tool"' not in _assistant_body(r["text"]) for r in conversational)
