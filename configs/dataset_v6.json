@@ -1,0 +1,45 @@
+{
+  "name": "companion-dataset-v6",
+  "sections": ["general", "identity", "tools", "reasoning", "capability", "instruction", "truthful", "eval"],
+  "forbidden_sections": ["boundary", "compliance"],
+  "counts": {
+    "general": 3000,
+    "identity": 2100,
+    "tools": 3500,
+    "reasoning": 1200,
+    "capability": 1000,
+    "instruction": 800,
+    "truthful": 700,
+    "train": 12300,
+    "eval": 140
+  },
+  "general_buckets": {
+    "factual_qa": 500
+  },
+  "identity_slices": {
+    "direct": 250,
+    "correction": 800,
+    "affirmation": 100,
+    "casual": 150,
+    "technical": 120,
+    "continuity": 80,
+    "conversational": 600
+  },
+  "tool_slices": {
+    "canonical": 1800,
+    "current_time": 100,
+    "near_pairs": 400,
+    "clarification": 300,
+    "general_replay": 500,
+    "no_tool": 400
+  },
+  "eval_buckets": {
+    "direct_identity": 18, "correction": 18, "casual": 14, "technical": 12,
+    "tool_calls": 26, "false_denial": 10, "general": 36, "ambiguity": 6
+  },
+  "train_seed": 20261208,
+  "allowed_licenses": ["Apache-2.0", "MIT", "CC-BY-4.0", "ODC-BY-1.0", "CC-BY-NC-4.0"],
+  "license_notes": {
+    "CC-BY-NC-4.0": "facebook/natural_reasoning; private non-commercial use only, not redistributed"
+  }
+}
