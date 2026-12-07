@@ -75,3 +75,36 @@ def test_v6_correction_diversity():
     users = {r["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0] for r in rows}
     assert len(users) >= 150
     assert len({_assistant_body(r["text"]) for r in rows}) >= 100
+
+
+def test_v6_tool_counts():
+    from collections import Counter
+    from scripts.dataset_v6_config import load_dataset_v6_config
+    from scripts.generate_tools_v6 import build
+    cfg = load_dataset_v6_config()
+    rows = build()
+    assert len(rows) == 3500
+    assert dict(Counter(r["slice"] for r in rows)) == {k: int(v) for k, v in cfg["tool_slices"].items()}
+
+
+def test_v6_canonical_cap():
+    from scripts.generate_tools_v6 import canonical_rows
+    assert len(canonical_rows()) == 1800
+
+
+def test_v6_no_tool_floor():
+    from scripts.generate_tools_v6 import no_tool_rows
+    rows = no_tool_rows()
+    assert len(rows) == 400
+    assert len({r["text"] for r in rows}) == 400
+
+
+def test_v6_tool_envelope_validity():
+    from collections import Counter
+    from scripts.validate_v5 import _assistant_body
+    from scripts.generate_tools_v2 import validate_tool_row
+    from scripts.generate_tools_v6 import build
+    rows = build()
+    assert all(validate_tool_row(r["text"]) for r in rows)
+    envelopes = [_assistant_body(r["text"]) for r in rows if r["slice"] == "canonical"]
+    assert max(Counter(envelopes).values()) / len(envelopes) <= 0.05
