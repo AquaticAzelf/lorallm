@@ -1,6 +1,17 @@
 # v6 build status — 2026-12-07
 
-**LOCAL BUILD COMPLETE. NOT SUBMITTED.**
+**SUBMITTED. KERNEL `uxie2000/lorallm-v6-full-training-run` IS RUNNING.**
+
+- Dataset: `uxie2000/lorallm-v6` (private, `ready`; nested layout verified:
+  `configs/kaggle_full_v6.json`, `scripts/qwen35_chat_template.jinja`,
+  `data/final_v6/train.jsonl` 13,697,727 bytes, `data/final_v6/eval.jsonl` 153,590 bytes).
+- Kernel: https://www.kaggle.com/code/uxie2000/lorallm-v6-full-training-run
+  — pushed 2026-12-07 17:05, status `KernelWorkerStatus.RUNNING`.
+- Kernel metadata verified from Kaggle: `enable_internet: true`, `enable_gpu: true`,
+  `machine_shape: NvidiaTeslaT4`, `dataset_sources: [uxie2000/lorallm-v6]`, private.
+- Before submission, all 8 prior Kaggle items (v2–v5 kernels and v2–v5 datasets)
+  were deleted at the operator's explicit instruction. Their adapters and data
+  remain in `C:\Users\Azelf\Documents\lorallm\.superpowers\`.
 
 v6 targets the one defect v5 left: tool calls on ordinary conversation. It keeps
 v5's tool-envelope diversity and stop behavior while restoring v3's persona
@@ -60,17 +71,17 @@ surplus replacements. None blocks the local build.
 
 ## What is NOT done
 
-- No dataset upload, no Kaggle kernel push, no training run.
-- No benchmark of a v6 adapter; no merge to FP16; no GGUF.
-- No claim that v6 clears the behavior gates — that needs the actual run.
+- Training has not finished; no adapter has been downloaded or benchmarked.
+- No merge to FP16 and no GGUF.
+- No claim that v6 clears the behavior gates — that needs the finished run.
 
-## Next, requiring explicit approval
+## Next
 
-1. Upload `uxie2000/lorallm-v6` (private dataset with v6 config, template, train/eval).
-2. Push `uxie2000/lorallm-v6-full-training-run` (notebook `kaggle_full_v6.ipynb`,
-   internet enabled).
-3. After COMPLETE: download all saved checkpoints, run
-   `harness/benchmark/select_checkpoint_v6.py select` to pick the gate winner.
-4. Benchmark `--only v6` on the same 140 eval + 120 probe.
-5. Merge/GGUF only if direct >= 0.85, continuity >= 0.90, tool_valid >= 0.90,
+1. Wait for `uxie2000/lorallm-v6-full-training-run` to reach `COMPLETE`;
+   check with `$env:KAGGLE_API_TOKEN=(Get-Content -Raw '.kaggle\access_token').Trim()`
+   then `kaggle kernels status uxie2000/lorallm-v6-full-training-run`.
+2. Download all saved checkpoints, run the local generation-gate selector to pick
+   the winner (`harness/benchmark/select_checkpoint_v6.py`).
+3. Benchmark `--only v6` on the same 140 eval + 120 probe.
+4. Merge/GGUF only if direct >= 0.85, continuity >= 0.90, tool_valid >= 0.90,
    stop_ok >= 0.95. Otherwise iterate on the data again.
