@@ -16,6 +16,12 @@ function tokens(value) {
     .filter((word) => word && !STOPWORDS.has(word));
 }
 
+function quote(value) {
+  // Stored memory is untrusted data. Neutralize chat-control markers so a stored
+  // line cannot become a system instruction when injected into the prompt.
+  return String(value ?? "").replace(/<\|[^>]*\|>/g, (marker) => `[${marker.slice(2, -2)}]`);
+}
+
 async function readPinned(memoryRoot, readFile) {
   try {
     const raw = await readFile(join(memoryRoot, "profile.json"), "utf8");
@@ -52,7 +58,7 @@ export async function compileMemory({
   const items = [];
 
   for (const fact of pinned) {
-    items.push({ text: `- ${fact}`, source: "profile.json", pinned: true });
+    items.push({ text: `- ${quote(fact)}`, source: "profile.json", pinned: true });
   }
 
   if (tag !== "profile") {
@@ -106,7 +112,7 @@ export async function compileMemory({
     selected.sort((a, b) => b.score - a.score || a.line.localeCompare(b.line));
     for (const row of selected.slice(0, topK)) {
       items.push({
-        text: `- ${row.line} (Source: ${row.file})`,
+        text: `- ${quote(row.line)} (Source: ${quote(row.file)})`,
         source: row.file,
         pinned: false,
       });
@@ -118,7 +124,8 @@ export async function compileMemory({
   let used = 0;
   for (const item of items) {
     const cost = Math.max(1, Math.ceil(item.text.length / 4));
-    if (used + cost > budget) continue;
+    // Pinned profile facts are never truncated; only retrieved lines are budgeted.
+    if (!item.pinned && used + cost > budget) continue;
     used += cost;
     lines.push(item.text);
     if (!sources.includes(item.source)) sources.push(item.source);

@@ -95,9 +95,12 @@ Config: `COMPANION_MEMORY_ROOT`, `COMPANION_MEMORY_BUDGET` (default 1200 chars/4
 tokens), `COMPANION_MEMORY_TOP_K` (default 6). `COMPANION_MEMORY_MODEL_FALLBACK`
 is reserved for v2 and has no effect yet.
 
-Memory store: the existing `facts.jsonl` is unchanged; add `profile.json` with a
-`pinned` array of stable facts. Identity facts stay in the LoRA weights — memory
-never injects them.
+Memory store: `profile.json` is created automatically on session start with an empty
+`pinned` array; add stable facts there (e.g. "Azelf likes jasmine tea"). The existing
+`facts.jsonl` from `memory_remember` is unchanged. `episodes.jsonl` is optional and
+holds timestamped events (`topic=...` lines) for temporal/conflict queries. Identity
+facts stay in the LoRA weights — memory never injects them. Routing decisions are
+appended to `agentDir/tools.log` as `memory_route` entries.
 
 ## Verification
 
