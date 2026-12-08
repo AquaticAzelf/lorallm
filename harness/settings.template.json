@@ -1,5 +1,0 @@
-{
-  "pi-web-search": {
-    "backends": ["duckduckgo"]
-  }
-}

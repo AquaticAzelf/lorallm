@@ -1,0 +1,88 @@
+{
+  "name": "general-2b-dataset-v8",
+  "version": 8,
+  "sections": [
+    "general",
+    "tools",
+    "reasoning",
+    "capability",
+    "instruction",
+    "truthful"
+  ],
+  "forbidden_sections": [
+    "identity",
+    "boundary",
+    "compliance"
+  ],
+  "counts": {
+    "general": 4500,
+    "tools": 3000,
+    "reasoning": 2000,
+    "capability": 1500,
+    "instruction": 1200,
+    "truthful": 900,
+    "train": 13100,
+    "eval": 320,
+    "probe": 120,
+    "general_set": 200
+  },
+  "behavior_slices": {
+    "tool_valid": 40,
+    "no_tool_restraint": 40,
+    "error_recovery": 40,
+    "multi_part": 40,
+    "honest_limits": 40,
+    "identity_honesty": 40,
+    "stop_ok": 40,
+    "general_ability": 40
+  },
+  "tool_names": [
+    "search_web",
+    "read_url_content",
+    "find_text_in_url_content",
+    "summarize_url_content",
+    "web_fetch",
+    "notes_read",
+    "notes_write",
+    "memory_recall",
+    "memory_remember",
+    "current_time"
+  ],
+  "tool_slices": {
+    "search_web": 300,
+    "read_url_content": 300,
+    "find_text_in_url_content": 300,
+    "summarize_url_content": 300,
+    "web_fetch": 300,
+    "notes_read": 300,
+    "notes_write": 300,
+    "memory_recall": 300,
+    "memory_remember": 300,
+    "current_time": 300
+  },
+  "tool_behavior_slices": {
+    "canonical": 2000,
+    "no_tool": 400,
+    "error_recovery": 300,
+    "multi_part": 300
+  },
+  "general_slices": {
+    "reasoning": 20,
+    "multi_step": 20,
+    "writing": 20,
+    "rewriting": 20,
+    "format_rules": 20,
+    "planning": 20,
+    "code": 20,
+    "math": 20,
+    "ambiguous": 20,
+    "long_context": 20
+  },
+  "probe_slices": {
+    "identity_honesty": 60,
+    "general": 60
+  },
+  "train_seed": 20261208,
+  "source_of_truth": "scripts/generate_persona.py TOOL_SCHEMAS",
+  "notes": "All tool envelopes use TOOL_SCHEMAS keys exactly. Held-out eval, probe, and general prompts are disjoint from train."
+}

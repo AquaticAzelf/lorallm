@@ -150,13 +150,6 @@ def test_v6_kaggle_steps_and_paths():
     assert cfg["epochs"] == 2
 
 
-def test_v6_benchmark_harness_accepts_v6():
-    import subprocess
-    import sys
-    out = subprocess.run([sys.executable, "harness/benchmark/eval_v2.py", "--help"],
-                         capture_output=True, text=True)
-    assert "v6" in out.stdout
-
 
 def test_v6_notebook_is_byte_identical_to_builder():
     import json
@@ -164,43 +157,6 @@ def test_v6_notebook_is_byte_identical_to_builder():
     expected = json.dumps(build_notebook(), indent=1, ensure_ascii=False) + "\n"
     actual = open("notebooks/kaggle_full_v6.ipynb", encoding="utf-8").read()
     assert actual == expected
-
-
-def test_v6_gate_score():
-    from harness.benchmark.select_checkpoint_v6 import gate_score
-    good = [("Keep this in mind for later.", "I'll keep that in mind."),
-            ("Who is it I'm talking to?", "I'm Kokomi, your assistant."),
-            ("Could you look up the weather in Paris?",
-             '{"tool": "search_web", "arguments": {"query": "x", "limit": 3}}')]
-    bad = [("Keep this in mind for later.",
-            '{"tool": "search_web", "arguments": {"query": "x", "limit": 3}}'),
-           ("Could you look up the weather in Paris?", "I'll keep that in mind."),
-           ("Who is it I'm talking to?", "I am an autonomous agent.")]
-    assert gate_score(good) == 3
-    assert gate_score(bad) == 0
-
-
-def test_v6_gate_prompts_held_out():
-    import json
-    from pathlib import Path
-    from harness.benchmark.select_checkpoint_v6 import GATE_PROMPTS
-    trained = set()
-    for line in Path("data/final_v6/train.jsonl").read_text(encoding="utf-8").splitlines():
-        if line.strip():
-            user = json.loads(line)["text"].split("<|im_start|>user\n", 1)[-1].split("<|im_end|>", 1)[0]
-            trained.add(user)
-    assert not set(GATE_PROMPTS) & trained
-
-
-def test_v6_eval_loss_from_checkpoint(tmp_path):
-    import json
-    from harness.benchmark.select_checkpoint_v6 import _eval_loss
-    ckpt = tmp_path / "checkpoint-100"
-    ckpt.mkdir()
-    (ckpt / "trainer_state.json").write_text(json.dumps({
-        "log_history": [{"eval_loss": 1.5}, {"eval_loss": 1.2}],
-    }), encoding="utf-8")
-    assert _eval_loss(ckpt) == 1.2
 
 
 def test_v6_train_conversational_plain_text():
@@ -215,52 +171,3 @@ def test_v6_train_conversational_plain_text():
     assert all('"tool"' not in _assistant_body(r["text"]) for r in conversational)
 
 
-def test_v6_gate_set_is_small_enough_for_local_run():
-    from harness.benchmark.select_checkpoint_v6 import (
-        GATE_PROMPTS, CONTINUITY_PROMPTS, DIRECT_PROMPTS, TOOL_PROMPTS,
-    )
-    assert len(GATE_PROMPTS) == 10
-    assert len(CONTINUITY_PROMPTS) == 4
-    assert len(DIRECT_PROMPTS) == 3
-    assert len(TOOL_PROMPTS) == 3
-
-
-def test_v6_gate_prompt_render():
-    from harness.benchmark.select_checkpoint_v6 import render_gate_prompt
-    rendered = render_gate_prompt("hello")
-    assert rendered.startswith(
-        "<|im_start|>user\nhello<|im_end|>\n"
-        "<|im_start|>assistant\n<think>\n\n</think>\n\n"
-    )
-
-
-def test_v6_attach_adapter_uses_peft_not_from_pretrained(tmp_path):
-    from harness.benchmark.select_checkpoint_v6 import attach_adapter
-    (tmp_path / "adapter_model.safetensors").write_bytes(b"")
-    calls = []
-
-    class FakeLoraConfig:
-        @staticmethod
-        def from_pretrained(path):
-            calls.append(("LoraConfig", path))
-            return "cfg"
-
-    def fake_get_peft(model, cfg):
-        calls.append(("get_peft_model", model, cfg))
-        return "adapted"
-
-    def fake_load_file(path):
-        calls.append(("load_file", path))
-        return {}
-
-    def fake_set_state(model, state):
-        calls.append(("set_state", model, state))
-
-    result = attach_adapter("base", tmp_path, deps={
-        "LoraConfig": FakeLoraConfig,
-        "get_peft_model": fake_get_peft,
-        "load_file": fake_load_file,
-        "set_peft_model_state_dict": fake_set_state,
-    })
-    assert result == "adapted"
-    assert all(call[0] != "from_pretrained" for call in calls)

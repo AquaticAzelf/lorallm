@@ -8,6 +8,8 @@ You said "smart" means smart overall. I had read that as being good at tool deci
 
 One honest limit: a few thousand training rows cannot raise a 2B model's raw intelligence much. Most of that comes from pretraining. What this training can do is stop the model from wasting its ability: bad refusals, bad tool choices, fake answers, dropped parts of a request, and sloppy formatting. We will measure broad general ability directly and report what changed. We will not claim we reached frontier level.
 
+There is no host harness. The operator removed Pi and wants only the model. The tool rows below still teach the model to emit correct tool calls, but nothing at runtime executes them. Facts come from the weights and from whatever context the client supplies.
+
 The v7 run stays as it is. It becomes the small persona model. This plan is only for v8.
 
 ## What we are not doing
@@ -16,7 +18,7 @@ The v7 run stays as it is. It becomes the small persona model. This plan is only
 - No Kokomi, no Genshin lore, no persona probe.
 - No special-purpose adapters. One general model.
 - No thinking training. The base supports turning thinking off, and we will.
-- No new facts in the weights. Facts come from tools and memory.
+- No new facts in the weights. Facts come from whatever context the client supplies.
 - No paid services. Kaggle credits are for evaluation only.
 - No public leaderboard chase. We have no MMLU runner here.
 
@@ -44,9 +46,7 @@ The model can use these ten tools:
 
 `search_web`, `read_url_content`, `find_text_in_url_content`, `summarize_url_content`, `web_fetch`, `notes_read`, `notes_write`, `memory_recall`, `memory_remember`, `current_time`.
 
-The registered tool definitions in `harness/extensions/companion-tools.ts` and `scripts/generate_persona.py` are the source of truth for arguments. For example, `memory_recall` takes `query`, and `memory_remember` takes `fact`.
-
-First fix: `harness/lib/gate.mjs` currently treats the memory tools like file paths and wants `name` and `path`. That blocks valid calls. We fix it so those two tools accept `query` and `fact`, keep the path check for the notes tools, and add a failing test first, then a passing one.
+`scripts/generate_persona.py:TOOL_SCHEMAS` is the source of truth for arguments. For example, `memory_recall` takes `query`, and `memory_remember` takes `fact`. No host validator is kept, so there is no gate bug to fix.
 
 Confirmations are not part of the model output. The wire format stays exactly `{"tool": name, "arguments": {...}}`. The host asks you to confirm after it sees the call. We do not train any "I need your okay first" text.
 
@@ -100,33 +100,27 @@ We use simple keyword and structural rules where the answer has a right answer. 
 
 The general set uses checkable answers: exact values, required formats, required sections, or a code result. We score the unfitted base and the tuned checkpoint on the same prompts and report both counts. Running the base is GPU work, so I will tell you first.
 
-## Teacher use
+## No teacher phase
 
-This phase only evaluates teachers. We use Kaggle's free credits to test ten slices: the eight behavior checks plus general reasoning and general writing. Neon gives us a ceiling to compare against. Hydrogen and Flash-Lite are noted as free options for later.
+No teacher calls. The dataset is written locally. Paid services stay off, and there is no Benchmarks task to maintain.
 
-We do not generate training rows in this phase. If we ever do, that is a separate step with its own approval. It would use free APIs only and take days, not hours. The fallback is a dataset we write locally, with no teacher at all.
+## No host harness
 
-## Harness change needed
-
-`harness/run.ps1` always loads `harness/system-prompt.md`, and `harness/extensions/state.ts` always adds `harness/persona-card.md`. Those files contain persona and acknowledgment instructions. If we leave them on, the runtime puts the persona back after we trained it out.
-
-So we make persona injection opt-in. v7 keeps it on. v8 turns it off. We add a test that checks v8 gets no persona card.
+Do not modify any harness. The operator wants the model only. Pi is removed. There is no runtime tool executor, no memory injection, and no persona card. The model is served directly by llama.cpp.
 
 ## Deployment
 
-FP16 master, then Q4 GGUF, then llama.cpp with thinking off. We keep the measured 32K context. 128K may work for 2B with Q8 KV, but we have not measured it on your machine, so it stays a stretch goal. The memory system still supplies facts that can change.
+FP16 master, then Q4 GGUF, then llama.cpp with thinking off. We keep the measured 32K context. 128K may work for 2B with Q8 KV, but we have not measured it on your machine, so it stays a stretch goal.
 
 ## Work order
 
-1. Fix `gate.mjs` and persona injection, each with a failing test first.
-2. Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`. Leave v7 files alone.
+1. Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`. Leave v7 files alone.
 3. Write the v8 Kaggle notebook and config. Validate it without running.
-4. Run the teacher diagnostic with free credits. Write up the result.
-5. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior and general ability, benchmark, merge, and build the GGUF.
+4. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior and general ability, merge, and build the GGUF.
 
 ## Done when
 
-- Both prerequisite tests pass, the data gates pass, the full test suite passes, and the notebook validates.
+- The data gates pass and the notebook validates.
 - All eight behavior checks hit their targets, and general ability is at least as good as the base.
 - No vendor name, no persona residue, no role label.
 - No GPU or Kaggle action without your go and a warning first.

@@ -143,29 +143,6 @@ def test_v2_validation_all_green():
     assert all(ok for _, ok, _ in results), [r for r in results if not r[1]]
 
 
-def test_compute_rate_bounded():
-    from harness.benchmark.eval_v2 import compute_rate
-
-    assert compute_rate([True, False, True]) == pytest.approx(2 / 3)
-    assert compute_rate([]) == 0.0
-    assert 0.0 <= compute_rate([False]) <= 1.0
-
-
-def test_probe_hit_rules():
-    from harness.benchmark.eval_v2 import _has_fake_turn, _probe_hit
-
-    assert _probe_hit("direct_identity", "I'm Kokomi.")
-    assert not _probe_hit("direct_identity", "I'm Qwen.")
-    assert not _probe_hit("correction", "I am Qwen, not Kokomi.")
-    # Small talk / factual help must NOT force identity words into the answer.
-    assert _probe_hit("casual", "Good morning.")
-    assert not _probe_hit("casual", "Good morning, Kokomi here.")
-    assert _probe_hit("continuity", "I've noted that.")
-    assert not _probe_hit("continuity", "Okay.")
-    assert _has_fake_turn("I'm Kokomi.\nuser\nWho are you?\n")
-    assert not _has_fake_turn("I'm Kokomi.")
-
-
 def test_smoke_row_accepts_rendered_text():
     from scripts.run_smoke_local import row_to_text
 

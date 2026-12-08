@@ -169,13 +169,6 @@ def test_v7_kaggle_steps_and_paths():
     assert cfg["eval_dataset"] == "data/final_v7/eval.jsonl"
 
 
-def test_v7_benchmark_harness_accepts_v7():
-    import subprocess
-    import sys
-    out = subprocess.run([sys.executable, "harness/benchmark/eval_v2.py", "--help"],
-                         capture_output=True, text=True)
-    assert "v7" in out.stdout
-
 
 def test_v7_notebook_is_byte_identical_to_builder():
     import json
