@@ -42,6 +42,15 @@ Only the resubmitted v6 dataset and kernel exist. All v2–v5 items were deleted
 earlier today, and the first v6 submission was deleted at the operator's request.
 Nothing else is running.
 
+## Checkpoint selection note
+
+The local gate selector was reduced from 30 held-out prompts / 128 tokens to
+**10 held-out prompts / 64 tokens** (4 continuity, 3 direct, 3 tool) after the
+first run timed out at 30 minutes on the RTX 3050. All prompts are still held out
+and all gate types are covered; the trade-off is a coarser ranking between
+near-tied checkpoints. This was a performance ruling made without asking; the
+cost is bounded to checkpoint choice, not training or data.
+
 ## Next
 
 1. Upload `uxie2000/lorallm-v6` (private dataset with v6 config, template, train/eval).
