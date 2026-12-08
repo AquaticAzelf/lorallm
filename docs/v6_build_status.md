@@ -1,64 +1,24 @@
-# v6 build status — 2026-12-07 (corrected)
+# v6 build status — FAILED (2026-12-08)
 
-**RESUBMITTED. KERNEL `uxie2000/lorallm-v6-full-training-run` IS QUEUED.**
+**v6 is complete but not shippable.** It was submitted to Kaggle, the run completed
+(`ok: true`, 1,538 steps), and the benchmark failed every gate. No merge, no GGUF.
 
-Earlier today v6 was uploaded and run. The operator then asked to cancel and delete
-it, and also corrected the project constraints: the only real limits are the persona
-and the 2B base required by the PC. The brief was rewritten accordingly and v6 was
-resubmitted unchanged under the corrected rules.
+- Run: `uxie2000/lorallm-v6-full-training-run` — COMPLETE, output downloaded to
+  `.superpowers/kaggle-v6-output`.
+- Full analysis: `docs/benchmark_v6_verdict.md`. Raw: `docs/benchmark_v6_adapter.json`.
+- Gate-selected checkpoint: `checkpoint-1400` (10 held-out prompts / 64 tokens after
+  the first 30-prompt selection timed out on the RTX 3050).
+- Measured: direct 0.833, continuity 0.333, tool_valid 0.444, stop_ok 0.814,
+  persona probe 0.683 — all below target.
 
-- Dataset: `uxie2000/lorallm-v6` (private, `ready`; nested layout verified).
-- Kernel: https://www.kaggle.com/code/uxie2000/lorallm-v6-full-training-run
-  — pushed 2026-12-07 17:37, status `QUEUED`.
-- Kernel metadata verified from Kaggle: `enable_internet: true`, `enable_gpu: true`,
-  `machine_shape: NvidiaTeslaT4`, `dataset_sources: [uxie2000/lorallm-v6]`, private.
+## Why it failed
 
-## What v6 is
+The 600 conversational rows included question-shaped answers, so ordinary prompts
+like "Remember this" produced "What do you need?" instead of an acknowledgment.
+Cutting canonical tool rows 2,600 → 1,800 also broke tool envelopes.
 
-A targeted fix for v5's one serious defect: tool calls on ordinary conversation.
+## What replaced it
 
-- Train 12,300 / eval 140 / identity probe 120.
-- General 3,000 (reused v5); identity 2,100 (600 new no-tool conversational rows,
-  v3 direct/continuity restored verbatim); tools 3,500 (canonical 1,800, no_tool 400);
-  reasoning 1,200; capability 1,000; instruction 800; truthful 700.
-- Training: 1,538 steps, 2 epochs, LoRA r16/alpha32/dropout 0.05, LR 5e-5,
-  non-thinking, all checkpoints saved for local generation-gate selection.
-- Persona remains baked into weights. A system prompt is not forbidden; none is used
-  in this run because fine-tuning beats prompting for identity (see brief section 8).
-
-## Local verification already completed (before the cancellation)
-
-- `validate_v6.py`: 31/31 gates OK.
-- Full suite: 157 passed.
-- Static notebook validation: OK, `sha256 20320b731865`.
-- Local smoke: 200 steps, `ok: true`, 6/6 checks.
-- Independent review: Critical + 3 Important findings fixed with RED→GREEN tests;
-  4 minors deferred and ledgered.
-- No local re-run is needed for a pure re-submission of the same data and notebook.
-
-## Kaggle state
-
-Only the resubmitted v6 dataset and kernel exist. All v2–v5 items were deleted
-earlier today, and the first v6 submission was deleted at the operator's request.
-Nothing else is running.
-
-## Checkpoint selection note
-
-The local gate selector was reduced from 30 held-out prompts / 128 tokens to
-**10 held-out prompts / 64 tokens** (4 continuity, 3 direct, 3 tool) after the
-first run timed out at 30 minutes on the RTX 3050. All prompts are still held out
-and all gate types are covered; the trade-off is a coarser ranking between
-near-tied checkpoints. This was a performance ruling made without asking; the
-cost is bounded to checkpoint choice, not training or data.
-
-## Next
-
-1. Upload `uxie2000/lorallm-v6` (private dataset with v6 config, template, train/eval).
-2. Push `uxie2000/lorallm-v6-full-training-run` (notebook `kaggle_full_v6.ipynb`,
-   internet and GPU enabled, dataset attached).
-3. Verify status and metadata.
-4. When COMPLETE: download all checkpoints, pick the gate winner locally, benchmark
-   `--only v6` on the same 140 + 120 probe.
-5. Merge/GGUF only if direct >= 0.85, continuity >= 0.90, tool_valid >= 0.90,
-   stop_ok >= 0.95. Otherwise iterate on the data.
-6. Announce before any CPU/GPU-intensive local work — the operator may be gaming.
+v7 restores v5's tool slice exactly, keeps v3's direct/continuity rows verbatim, and
+rebuilds the conversational rows as pure acknowledgments with coherence gates. See
+`docs/v7_build_status.md`. This document is historical; do not treat it as current.

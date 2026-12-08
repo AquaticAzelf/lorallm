@@ -1,4 +1,4 @@
-# Distillation plan — teacher options under free-only constraint
+# Distillation plan — teacher options without paid services unless approved
 
 ## Facts (verified 2026-12-08)
 
@@ -50,8 +50,19 @@ general reasoning. SFT does not inject knowledge; it makes existing ability more
 reliable. So distillation is a *data-quality* tool for our gates, not a shortcut to
 a frontier model.
 
+## Current status (2026-12-08)
+
+Teacher evaluations are DONE using Kaggle's free Benchmarks quota (evaluation only):
+unwrapped Neon 7/10, persona-wrapped Neon 8/10, five-model matrix recorded. Total
+quota used .67 of  daily. See docs/neon_teacher_eval_result.md,
+docs/neon_persona_eval_result.md, docs/neon_teacher_matrix_result.md. No training
+data was harvested, and no paid service was used.
+
+Full research: docs/distillation_research.md. v7 is built locally but NOT submitted
+or benchmarked, so there is no v7 adapter to distill into yet.
+
 ## Next action
 
-No teacher calls now. After v7 is benchmarked, decide whether the remaining gaps are
-behavioral (distillation may help) or capacity-bound (it will not). Then choose
-Branch A or request Branch B explicitly.
+After v7 is submitted and benchmarked, decide whether remaining gaps are behavioral
+(distillation may help) or capacity-bound (it will not). Then choose the free-tier
+teacher branch or request explicit paid Neon approval.

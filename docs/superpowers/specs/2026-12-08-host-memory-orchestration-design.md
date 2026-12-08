@@ -37,7 +37,7 @@ without touching the queued v6 Kaggle run.
   modify `systemPrompt`. Use that; no provider-specific hooks.
 - Existing state lives under `.superpowers/kokomi-pi/memory/` (gitignored).
 - Host is the security boundary. Memory files are private and never leave the host.
-- Kaggle v6 is queued and must not be disturbed.
+- Kaggle v6 completed and failed; v7 is local-only. No Kaggle changes in this work.
 
 ## Approaches considered
 

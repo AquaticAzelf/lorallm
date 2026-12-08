@@ -1,6 +1,6 @@
 # Host Memory Orchestration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Add training-free, rules-first memory orchestration to the Pi host so a 2B model gets compact, query-appropriate evidence without extra model calls.
 
@@ -39,7 +39,7 @@
 **Interfaces:**
 - Produces: `async route(prompt: string, opts?: {classify?: (prompt: string) => Promise<string>}) -> Promise<{tag: string, reason: string, confidence: number}>`; `MEMORY_TAGS` frozen array.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 import { test } from "node:test";
@@ -78,21 +78,21 @@ test("classifier is used only when rules miss", async () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test harness/tests/memory-router.test.mjs`
 Expected: FAIL with `ERR_MODULE_NOT_FOUND`.
 
-- [ ] **Step 3: Implement the router**
+- [x] **Step 3: Implement the router**
 
 Export `MEMORY_TAGS` and `route`. Use an ordered frozen rule table of `{tag, re}` tested with `RegExp.test(String(prompt).toLowerCase())`; first match wins. Rules: profile for `what do i like|my prefer|what do i prefer|tell me about me|my name is|my favorite`; temporal for `when did|how long ago|first|before|after|last time|chronolog`; conflict for `latest rule|did i change my mind|now i prefer|instead of|no longer`; constraint for `did i say not to|my rules|never do|don't ever|must not`; summary for `catch me up|summarize our|what have we talked about`; state for `status of|where are we on|ongoing|current project`; targeted for `what did i say about|remind me about|do you remember|find.*memory`; default `none`. If no rule matches and `opts.classify` exists, call it, accept only a value in `MEMORY_TAGS`, else `none`. Return `{tag, reason: "rule"|"classifier"|"default", confidence: 1|0.8|0}`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test harness/tests/memory-router.test.mjs`
 Expected: PASS (5 tests).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add harness/lib/memory-router.mjs harness/tests/memory-router.test.mjs
@@ -111,7 +111,7 @@ git commit -m "feat(harness): rules-first memory intent router"
 - Consumes: `route` tags from Task 1.
 - Produces: `async compileMemory({tag, prompt, memoryRoot, budget = 1200, topK = 6, deps = {}}) -> Promise<{text: string, sources: string[]}>`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 import { test } from "node:test";
@@ -157,21 +157,21 @@ test("identity profile never routes to memory when tag is none", async () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test harness/tests/memory-compiler.test.mjs`
 Expected: FAIL with `ERR_MODULE_NOT_FOUND`.
 
-- [ ] **Step 3: Implement the compiler**
+- [x] **Step 3: Implement the compiler**
 
 `compileMemory` returns empty text/sources for `tag === "none"`. For `profile`, read `profile.json` via `deps.readFile ?? fsReadFile`, take `pinned` array, and return a `## Relevant memory` body with each pinned fact on a `- ` line and `sources: ["profile.json"]`. For other tags, read all files from `deps.readDir ?? readdir` under `memoryRoot`, read each via `deps.readFile`, split lines, score by term overlap with the prompt (lowercase word set, ignores stopwords `the/a/is/to/and/my/i/what/do/you`), take top `topK`, prefix each kept line with `- ` and append ` (Source: file)`; for `temporal` sort matched lines by leading ISO timestamp if present; for `conflict` keep only the newest entry per `topic=` key; for `constraint` keep lines containing `must not|never|don't`; for `summary` dedupe by topic word and take the first per topic; for `state` keep lines containing `project|status|ongoing`. Always prepend pinned profile facts if `profile.json` exists. Enforce `budget` by characters/4: keep pinned first, then sources in order, dropping lines that exceed the cap. Quote each line by prefixing `- `; never emit `<|im_start|>`, `<|im_end|>`, or a line that starts with an instruction verb without the `- ` prefix. Return `{text, sources}`.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test harness/tests/memory-compiler.test.mjs`
 Expected: PASS (4 tests).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add harness/lib/memory-compiler.mjs harness/tests/memory-compiler.test.mjs
@@ -189,7 +189,7 @@ git commit -m "feat(harness): tiered memory evidence compiler"
 **Interfaces:**
 - Produces: `validate({answer: string, evidence: string, tag: string}) -> {ok: boolean, reason: string, escalate: boolean}` and `MAX_ESCALATIONS = 1`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 import { test } from "node:test";
@@ -216,21 +216,21 @@ test("explicit uncertainty with evidence fails", () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test harness/tests/memory-validator.test.mjs`
 Expected: FAIL with `ERR_MODULE_NOT_FOUND`.
 
-- [ ] **Step 3: Implement the validator**
+- [x] **Step 3: Implement the validator**
 
 Export `MAX_ESCALATIONS = 1` and `validate`. Fail (`ok:false, escalate:true`) when answer is empty/whitespace or matches `/i don't know|i have no idea|not sure at all/i` while evidence is non-empty. Otherwise pass. Do not add a model call in v1. The one-escalation cap is a caller-side constant, not internal state.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `node --test harness/tests/memory-validator.test.mjs`
 Expected: PASS (3 tests).
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add harness/lib/memory-validator.mjs harness/tests/memory-validator.test.mjs
@@ -250,7 +250,7 @@ git commit -m "feat(harness): deterministic memory answer validator"
 - Consumes: `route` (Task 1), `compileMemory` (Task 2), `validate` (Task 3).
 - Produces: default-export Pi extension `(pi: ExtensionAPI) => void`; env vars `COMPANION_MEMORY_BUDGET`, `COMPANION_MEMORY_TOP_K`, `COMPANION_MEMORY_MODEL_FALLBACK`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 import { test } from "node:test";
@@ -283,25 +283,25 @@ test("preference question injects a memory block", async () => {
 });
 ```
 
-- [ ] **Step 2: Run tests to verify they fail**
+- [x] **Step 2: Run tests to verify they fail**
 
 Run: `node --test harness/tests/memory-extension.test.mjs`
 Expected: FAIL with missing module.
 
-- [ ] **Step 3: Implement the extension**
+- [x] **Step 3: Implement the extension**
 
 On `before_agent_start`, return early unless `messageType === "user"`. Call `route(event.prompt)`; if tag is `none`, return `{}`. Otherwise `compileMemory` with `memoryRoot` from `COMPANION_MEMORY_ROOT` or resolve(PI_CODING_AGENT_DIR/../memory), `budget` from `COMPANION_MEMORY_BUDGET` (default 1200), `topK` from `COMPANION_MEMORY_TOP_K` (default 6). If compiled text is empty, return `{}`. Return `{systemPrompt: event.systemPrompt + "\n\n" + text}`. Never register a tool. `COMPANION_MEMORY_MODEL_FALLBACK` is read but not used in v1 (document as reserved). `validate` is imported and exported for later stages but not called in v1.
 
-- [ ] **Step 4: Wire and document**
+- [x] **Step 4: Wire and document**
 
 Modify `harness/run.ps1` to load `harness/extensions/memory.ts` alongside the existing extensions. Document the three modules, env vars, tiers, and the fact that no model call happens by default in `harness/README.md`. Keep the existing Stage 0/1/2 notes intact.
 
-- [ ] **Step 5: Run the full harness suite**
+- [x] **Step 5: Run the full harness suite**
 
 Run: `node --test harness/tests/*.test.mjs`
 Expected: all green, including the four new test files and all pre-existing tests.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add harness/extensions/memory.ts harness/tests/memory-extension.test.mjs harness/run.ps1 harness/README.md
@@ -315,16 +315,16 @@ git commit -m "feat(harness): inject tiered memory context before agent start"
 **Files:**
 - None (verification only).
 
-- [ ] **Step 1: Re-run the full harness suite**
+- [x] **Step 1: Re-run the full harness suite**
 
 Run: `node --test harness/tests/*.test.mjs`
 Expected: all green.
 
-- [ ] **Step 2: Confirm no GPU/Kaggle action**
+- [x] **Step 2: Confirm no GPU/Kaggle action**
 
 Run: `git status --short` and a Kaggle status read if needed.
-Expected: clean tree; v6 kernel still `QUEUED` or later; no local training process.
+Expected: clean tree; v6 kernel completed and failed; v7 local-only; no local training process.
 
-- [ ] **Step 3: Report**
+- [x] **Step 3: Report**
 
 Report task results, the four deferred stages (model fallback, grounding validator, live measurement, memory ledger), and the announcement requirement before any intensive local run.

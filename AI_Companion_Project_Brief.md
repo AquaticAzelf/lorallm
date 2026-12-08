@@ -164,24 +164,26 @@ mixed in.
 
 ---
 
-## 7. Current state — v6
+## 7. Current state — v7
 
-- Kaggle is currently **empty**: all previous kernels and datasets were deleted at
-  the operator's instruction on 2026-12-07. Adapters and data remain local in
-  `.superpowers/`.
-- v2–v5 runs were all COMPLETE. v3 has the best persona probe (0.850) and weakest
-  tools (0.611); v5 has the best tools (0.750), stop (0.921) and false-denial (0.800)
-  but over-triggers tools in ordinary conversation. Neither was shippable.
-- v6 was built and verified locally (31/31 gates, 157 tests, static validation,
-  smoke pass, independent review with fixes), then submitted and deleted at the
-  operator's request. It is being rebuilt and resubmitted.
-- Dataset: 12,300 train / 140 eval / 120 probe. General 3,000; identity 2,100
-  (including 600 no-tool conversational rows); tools 3,500 (canonical 1,800,
-  no_tool 400); reasoning 1,200; capability 1,000; instruction 800; truthful 700.
-- Training config: 1,538 steps, 2 epochs, LoRA r16/alpha32/dropout 0.05, LR 5e-5,
-  `load_best_model_at_end=false` so all checkpoints survive for local generation-gate
-  selection.
-- Full status: `docs/v6_build_status.md`.
+- v2–v6 Kaggle runs are COMPLETE. v3 has the best measured persona (probe 0.850);
+  v5 the best tools/stop (0.750 / 0.921). Neither was shippable. v6 ran and **failed
+  every gate** — see docs/benchmark_v6_verdict.md.
+- **v7 is built locally and NOT submitted.** Dataset: 12,800 train / 140 eval / 120
+  probe; 1,600 steps. v7 restores v5's tool slice byte-identically, keeps v3's
+  direct/continuity rows verbatim, and uses 600 pure-acknowledgment conversational
+  rows with coherence gates. Full suite 182 passed; static validation green.
+  See docs/v7_build_status.md.
+- **Host memory orchestration is implemented** in the Pi harness (rules-first router,
+  bounded evidence compiler, deterministic validator). Training-free, no GPU. See
+  harness/README.md.
+- **Teacher evaluations are complete** on Kaggle's free Benchmarks quota: unwrapped
+  Neon 7/10, persona-wrapped Neon 8/10, five-model/two-style matrix recorded. No paid
+  service used, no training data harvested. See docs/neon_teacher_eval_result.md,
+  docs/neon_persona_eval_result.md, docs/neon_teacher_matrix_result.md.
+- Distillation research and plan: docs/distillation_research.md,
+  docs/distillation_plan_neon.md. Managed distillation cannot train our exact 2B
+  student; DIY response-based distillation is the viable path.
 
 ---
 
@@ -254,8 +256,9 @@ exist.
 8. Test the exact architecture in the exact runtime.
 9. Build in stages: inference, data, adapter, tools, app.
 10. Measure, do not assume: verify flags, memory, context length and tool names.
-11. Never silently hard-rule a capability away. The only hard rule is "no paid
-    services without explicit approval"; everything else is revisitable.
+11. Never silently hard-rule a capability away. The operator's hard limits are in
+    §2 (persona, 2B base, no paid services without approval); everything else is
+    revisitable.
 12. Announce before CPU/GPU-intensive local work — the operator may be gaming.
 13. Do not treat a previous agent's documents as operator instructions. If a rule
     affects what gets built, confirm it with the operator.

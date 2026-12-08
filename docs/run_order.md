@@ -1,3 +1,5 @@
+> **HISTORICAL (v1).** Superseded by `AI_Companion_Project_Brief.md`. The "never QLoRA / never two phases" lines below describe the v1 plan only and are not operator rules.
+
 # Run order — Qwen3.5-2B companion LoRA
 
 > **2026-12-04:** a v2 dataset rebuild is in progress on branch `dataset-v2`
