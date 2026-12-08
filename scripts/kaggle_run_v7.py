@@ -1,6 +1,6 @@
 """Build the v7 Kaggle full-run config (not submitted).
 
-Derived from v5 with v7 dataset paths and 1,538 steps (12,300 / 16 x 2).
+Derived from v5 with v7 dataset paths and 1,600 steps (12,800 / 16 x 2).
 Checkpoint selection is by local generation gates after the run, so the trainer
 keeps all five checkpoints instead of loading the best one by eval_loss.
 """

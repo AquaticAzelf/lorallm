@@ -27,6 +27,8 @@ TRANSFORMS = (
 )
 
 CELL_REPLACEMENTS = (
+    ("- Checkpoint + eval every 175 steps, best five kept by held-out eval_loss.",
+     "- Checkpoint + eval every 175 steps; last five checkpoints kept, winner chosen by local generation gates."),
     ("require(metric_for_best_model == 'eval_loss' and greater_is_better is False and load_best_model_at_end is True, 'best-checkpoint selection drifted')",
      "require(metric_for_best_model == 'eval_loss' and greater_is_better is False and load_best_model_at_end is False, 'gate-checkpoint selection drifted')"),
     ("    'best_checkpoint_loaded': load_best_model_at_end is True,\n",

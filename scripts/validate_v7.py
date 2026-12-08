@@ -30,6 +30,11 @@ CHUNKS = {
 }
 
 
+def is_single_turn(text: str) -> bool:
+    return (text.count("<|im_start|>user") == 1
+            and text.count("<|im_start|>assistant") == 1)
+
+
 def run_v7_validation() -> list[tuple[str, bool, str]]:
     cfg = load_dataset_v7_config()
     train = _rows(TRAIN)
@@ -107,8 +112,9 @@ def run_v7_validation() -> list[tuple[str, bool, str]]:
     bodies = [_assistant_body(r["text"]) for r in conversational]
     results.append(("no_question_marks", all("?" not in body for body in bodies), ""))
     results.append(("no_fake_turns",
-                    all("<|im_start|>user" not in r["text"].split("<|im_start|>assistant")[-1]
-                        for r in conversational), ""))
+                    all(is_single_turn(r["text"]) for r in conversational), ""))
+    results.append(("no_tell_me",
+                    all("Tell me" not in body for body in bodies), ""))
 
     envelopes = Counter(_assistant_body(r["text"]) for r in tool_rows)
     worst = max(envelopes.values()) / len(tool_rows) if envelopes else 1.0

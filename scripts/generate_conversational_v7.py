@@ -30,11 +30,8 @@ PROMPTS = [
     "Don't lose track of this.", "I'll bring it up again.", "Note it down in your head.",
     "We'll get back to this.", "Keep that in mind.", "Save this for later.",
     "It can wait until tomorrow.",
-    # direct identity register
-    "What do you do here?", "Who do you help?", "What should I call you, again?",
-    "Are you my assistant?", "Who am I speaking with?", "Do you work with me?",
-    "What's your name again?", "You're helping me, right?",
-    "Tell me about yourself in a line.", "Who is Kokomi?",
+    # No direct-identity prompts here: identity Q&A stays in the v3 verbatim
+    # direct slice, where it is paired with correct identity answers.
     # casual register
     "Good morning.", "I'm back.", "Long night.", "Tea with me?", "I'm home again.",
     "That was a long day.", "Come here a moment.", "I missed you.", "Read with me?",

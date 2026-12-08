@@ -47,6 +47,39 @@ def test_v7_conversational_pure_acknowledgments():
         assert "<|im_start|>user" not in body
 
 
+def test_v7_conversational_has_no_identity_prompts():
+    from scripts.generate_conversational_v7 import PROMPTS
+    for prompt in PROMPTS:
+        low = prompt.lower()
+        for marker in ("who are you", "your name", "call you", "speaking with",
+                       "do you do here", "help me", "who is kokomi", "about yourself"):
+            assert marker not in low, f"identity prompt in conversational bank: {prompt}"
+
+
+def test_v7_single_turn_detector():
+    from scripts.validate_v7 import is_single_turn
+    good = "<|im_start|>user\nx<|im_end|>\n<|im_start|>assistant\ny<|im_end|>"
+    bad = ("<|im_start|>user\nx<|im_end|>\n<|im_start|>assistant\ny<|im_end|>\n"
+           "<|im_start|>user\nz<|im_end|>\n<|im_start|>assistant\nw<|im_end|>")
+    assert is_single_turn(good)
+    assert not is_single_turn(bad)
+
+
+def test_v7_validation_has_no_tell_me_gate():
+    from scripts.validate_v7 import run_v7_validation
+    names = {name for name, _, _ in run_v7_validation()}
+    assert "no_tell_me" in names
+
+
+def test_v7_every_conversational_row_is_single_turn():
+    rows = [r for r in _rows("data/final_v7/train.jsonl")
+            if r.get("slice") == "conversational"]
+    assert rows
+    for row in rows:
+        assert row["text"].count("<|im_start|>user") == 1
+        assert row["text"].count("<|im_start|>assistant") == 1
+
+
 def test_v7_conversational_probe_disjoint():
     from scripts.build_eval_v3 import build_probe
     from scripts.generate_conversational_v7 import build
@@ -100,9 +133,11 @@ def test_v7_canonical_cap():
 
 
 def test_v7_tools_match_v5():
-    from scripts.generate_tools_v5 import build as v5_build
-    from scripts.generate_tools_v7 import build as v7_build
-    assert {r["text"] for r in v5_build()} == {r["text"] for r in v7_build()}
+    import hashlib
+    from pathlib import Path
+    a = Path("data/persona_v5/tools.jsonl").read_bytes()
+    b = Path("data/persona_v7/tools.jsonl").read_bytes()
+    assert hashlib.sha256(a).hexdigest() == hashlib.sha256(b).hexdigest()
 
 
 def test_v7_assembled_counts():

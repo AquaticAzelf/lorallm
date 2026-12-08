@@ -1,4 +1,4 @@
-"""Assemble the v7 training set (12,300 rows) from seven chunks."""
+"""Assemble the v7 training set (12,800 rows) from seven chunks."""
 
 from __future__ import annotations
 
