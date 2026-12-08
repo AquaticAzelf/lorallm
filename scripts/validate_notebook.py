@@ -73,6 +73,9 @@ V5_REPORT_PATH = ROOT / "docs" / "kaggle_full_v5_static_report.json"
 V6_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v6.json"
 V6_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v6.ipynb"
 V6_REPORT_PATH = ROOT / "docs" / "kaggle_full_v6_static_report.json"
+V7_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v7.json"
+V7_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v7.ipynb"
+V7_REPORT_PATH = ROOT / "docs" / "kaggle_full_v7_static_report.json"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
 FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
@@ -195,6 +198,19 @@ PROFILES = {
             "generation_gate_checkpoint_selected", "saved_checkpoints",
         ),
     },
+    "v7": {
+        "config": V7_CONFIG_PATH,
+        "notebook": V7_NOTEBOOK_PATH,
+        "report": V7_REPORT_PATH,
+        "name": "kaggle_full_v7",
+        "max_steps": 1600,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1600", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+        ),
+    },
 }
 
 FLAG_RE = re.compile(r"(?<![\w/])(--[A-Za-z][A-Za-z0-9-]*|-[A-Za-z])(?![A-Za-z0-9])")
@@ -243,6 +259,7 @@ V5_RECIPE_PINS = dict(V3_RECIPE_PINS)
 # v6 keeps all checkpoints for local generation-gate selection instead of
 # loading the best one by eval_loss.
 V6_RECIPE_PINS = {**V5_RECIPE_PINS, "load_best_model_at_end": False}
+V7_RECIPE_PINS = dict(V6_RECIPE_PINS)
 
 
 def _load_json(path: Path) -> dict:
@@ -326,10 +343,12 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
     else:
         # Full profile: the config IS the canonical spec, so check the recipe
         # pins directly (not against itself).
-        pins = V6_RECIPE_PINS if profile == "v6" else (
-            V5_RECIPE_PINS if profile == "v5" else (
-                V4_RECIPE_PINS if profile == "v4" else (
-                    V3_RECIPE_PINS if profile == "v3" else FULL_RECIPE_PINS
+        pins = V7_RECIPE_PINS if profile == "v7" else (
+            V6_RECIPE_PINS if profile == "v6" else (
+                V5_RECIPE_PINS if profile == "v5" else (
+                    V4_RECIPE_PINS if profile == "v4" else (
+                        V3_RECIPE_PINS if profile == "v3" else FULL_RECIPE_PINS
+                    )
                 )
             )
         )
@@ -364,6 +383,8 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
         expected_train, expected_eval = "data/final_v5/train.jsonl", "data/final_v5/eval.jsonl"
     elif profile == "v6":
         expected_train, expected_eval = "data/final_v6/train.jsonl", "data/final_v6/eval.jsonl"
+    elif profile == "v7":
+        expected_train, expected_eval = "data/final_v7/train.jsonl", "data/final_v7/eval.jsonl"
     else:
         expected_train, expected_eval = "data/final/train.jsonl", "data/final/eval.jsonl"
     if cfg.get("dataset") != expected_train:
