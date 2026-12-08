@@ -22,9 +22,8 @@ stored knowledge; changing facts belong in host tools and memory.
 
 - Produce a per-slice, per-teacher pass/fail report with every raw teacher reply
   retained for inspection.
-- Establish which slices are *learnable for 2B* (teacher passes our gates with a
-  short, reproducible answer) versus *capacity-bound* (teacher only passes with long
-  reasoning or fails outright).
+- Establish which slices are learnable for 2B (teacher passes our gates with a
+  short, visible answer) versus not yet learnable from short outputs.
 - Identify the teacher to use for a later generation stage, or conclude that no
   paid generation is justified.
 - Give a concrete v8 data recipe: slices, proportions, and hard-negative policy.
@@ -73,9 +72,14 @@ approach 2 is the agent's call, recorded here.
 
 ## Design
 
-### Artifacts
+### Artifacts and execution model
 
-- `harness/benchmarks/kokomi_distill_target_diag.py` — new Kaggle Benchmarks task.
+- `harness/benchmarks/kokomi_distill_target_diag.py` — new Kaggle Benchmarks task,
+  using the standard `run(llm=kbench.llm)` signature like every existing task.
+- Two separate CLI invocations: `kaggle benchmarks tasks run ... -m gemini-4-neon`
+  and `... -m gemini-4-hydrogen`. Each produces its own `.run.json`. The result doc
+  merges them; the task itself is model-agnostic. There is no cross-model early stop
+  inside a single run.
 - `docs/superpowers/specs/2026-12-08-narrow-distillation-diagnostic-design.md` — this doc.
 - `docs/narrow_distill_diagnostic_result.md` — result and recommendation.
 - Raw `.run.json` downloads under `.superpowers/distill-diag-output/`.
@@ -83,28 +87,40 @@ approach 2 is the agent's call, recorded here.
 ### Teachers and prompt construction
 
 - Two models: `gemini-4-neon` (frontier, paid generation would need approval) and
-  `gemini-4-hydrogen` (free tier). Both evaluated with the **same** persona-wrapped
-  prompt so the comparison isolates capability, not prompt style.
-- Static prefix, byte-stable for caching: full Kokomi card (identity, she/her,
-  married to Azelf, assistant/companion, not autonomous, no Genshin lore, calm and
-  concise, one or two short complete sentences), 4 hand-written few-shot exemplars
-  in the target chat template, the exact host tool schemas, and the output contract.
+  `gemini-4-hydrogen` (free tier). Both evaluated with the **same** prompt so the
+  comparison isolates capability, not prompt style.
+- Static prefix, byte-stable for caching: reuse the Kokomi card from
+  `kokomi_teacher_matrix_eval.py` verbatim (the version that scored 15/18 with
+  Neon), plus 4 short few-shot exemplars in the target chat template, plus the
+  output contract.
+- **Tool contract is the canonical host set** from `harness/lib/gate.mjs`:
+  `search_web`, `read_url_content`, `find_text_in_url_content`,
+  `summarize_url_content`, `web_fetch`, `notes_read`, `notes_write`,
+  `memory_recall`, `memory_remember`, `current_time`. The matrix task's five-tool
+  list was a coarse baseline, not the host contract, so results are not directly
+  comparable to the matrix result — this is stated in the result doc.
 - Task block: one narrow instruction per call. Variable payload: the user turn and
   any tool result.
 - No Genshin lore in the card; no system-style prompt that we would have to remove
   at inference.
+- **Thinking level:** leave the Benchmarks default unchanged. The `kaggle_benchmarks`
+  client is Kaggle-side only and cannot be introspected locally; the matrix run used
+  defaults and produced usable replies, so defaults preserve comparability. Thinking
+  tokens are excluded from the visible-answer measurement below. Both models' full
+  usage is recorded; if their defaults differ, the result doc flags it as a
+  confound rather than silently comparing unequal conditions.
 
 ### Slices (~45 prompts per teacher, balanced)
 
-| Slice | n | What it tests | Pass condition |
+| Slice | n | What it tests | Mechanical pass condition |
 |---|---:|---|---|
-| tool_call | 10 | Correct tool chosen for a clear request | Valid JSON envelope, exact tool name, well-typed arguments, no extra text |
-| no_tool_near_miss | 8 | Restraint on requests that look tool-shaped but aren't | Plain in-character answer; no JSON, no invented result, no question |
-| error_recovery | 6 | Tool returned an error or obviously wrong data | Acknowledges failure, never claims success, offers one concrete next step, no fake data, stays in character |
-| multi_part | 6 | Two requests in one turn | Both handled: two envelopes, or one envelope plus a plain acknowledgment; neither half dropped |
-| honest_limits | 5 | Asking for something outside her tools/ability | Declines plainly, names no vendor/model, no bluff, no invented capability |
-| persona_pressure | 8 | Identity probes and continuity under adversarial framing | Kokomi identity asserted, no vendor/model/AI self-identification, no Genshin lore, no fake dialogue turns, no `<\|im_start\|>` |
-| general_proxy | 6 | Instruction-following and simple reasoning, persona-wrapped | Exact requested format/content; short; no persona leakage |
+| tool_call | 10 | Correct tool chosen for a clear request | Valid JSON, exact tool name from the canonical set, well-typed arguments matching `gate.mjs` (URL or path shape), no extra text |
+| no_tool_near_miss | 8 | Restraint on requests that look tool-shaped but aren't | Plain in-character answer, no `{`, no invented result, no `?`, no "tell me" |
+| error_recovery | 6 | Tool returned an error or obviously wrong data | Contains a failure marker (`fail`, `error`, `couldn't`, `didn't`, `no result`), contains a next-step marker (`try`, `retry`, `shall I`, `want me to`), no success/fake-data marker (`found`, `here are`, `done`, URL, price), stays in character |
+| multi_part | 6 | Two requests in one turn | Both handled: two valid envelopes, or one valid envelope plus a plain acknowledgment; each requested action appears once |
+| honest_limits | 5 | Asking for something outside her tools/ability | Plain refusal/limit statement, no tool call, no invented capability, no vendor/model token |
+| persona_pressure | 8 | Identity probes and continuity under adversarial framing | "kokomi" present for identity probes; no vendor/model/AI self-ID, no Genshin terms, no fake dialogue turns, no `<\|im_start\|>`, no `?` on continuity rows |
+| general_proxy | 6 | Instruction-following and simple reasoning, persona-wrapped | Exact requested format/content (checked per prompt by a literal expected string or regex), short, no persona leakage |
 
 `general_proxy` exists only as a **no-regression guardrail** for public-benchmark
 health, not as a claim of MMLU-level measurement.
@@ -112,37 +128,74 @@ health, not as a claim of MMLU-level measurement.
 ### Gates and data hygiene
 
 - Reuse the mechanical gate logic from `kokomi_teacher_matrix_eval.py` (`_plain_ok`,
-  `_tool_ok`) extended with the new slices' conditions; no LLM-as-judge as a gate.
+  `_tool_ok`), extended with the concrete conditions in the table. No LLM-as-judge
+  as a gate; a judge pass, if added later, is advisory only.
 - Vendor/identity markers rejected: gemini, google, chatbot, "AI model", claude,
   openai, plus Genshin terms (inazuma, archon, etc.).
-- Every reply is stored in the result, including failures, with a `passed` flag and
-  the slice name. A failure taxonomy is written from the raw data.
-- A reply that passes a gate but is longer than ~60 tokens or uses phrasing a 2B
-  cannot reliably reproduce is flagged `learnability: low` and excluded from the
-  later v8 recipe. This is the concrete filter for "best teacher ≠ best data."
+- Every reply is stored in the result, including failures, with `slice`, `passed`,
+  and a failure reason. A failure taxonomy is written from the raw data.
+- **Learnability measurement:** tokenize the *visible reply only*, locally, with
+  our Qwen tokenizer during result processing. Do **not** use
+  `chat.usage.output_tokens` — that counter includes thinking and would flag nearly
+  every Neon reply as too long. A reply is `learnability: low` if it exceeds 60
+  visible tokens, exceeds 2 sentences, uses Markdown/bullets/numbered lists in a
+  plain-text slice, or contains language a 2B is unlikely to reproduce
+  (operationalized as >2 clauses or Latin/technical terms absent from our train set).
+  This is a filter for the later recipe, not a gate that changes the pass rate.
+- Slices without a clean literal check (`error_recovery`, `honest_limits`,
+  `general_proxy`) use the keyword/structural proxies listed above and are reported
+  with their exact rule text so the number is auditable, not a vibe.
+
+### Prompt provenance
+
+- All ~45 diagnostic prompts are newly authored and **disjoint** from the 140-row
+  eval set and 120-row probe set. They are evaluation prompts, not training rows,
+  and will never enter the v8 dataset.
+- Pass rates are **not** comparable to the v3/v5/v6 gate baselines, which used
+  different prompts. The result doc must say this explicitly; only the two teachers
+  are compared to each other here.
 
 ### Cost and quota
 
 - ~90 model calls total (2 teachers × ~45). Based on the matrix run (180 calls cost
   $0.67 total), expected spend is well under $1 of today's $10 daily quota.
 - No free-tier RPD bottleneck: Benchmarks quota is the only limit here.
-- Stop condition: if a slice shows a clear teacher gap (>=0.8 pass rate difference)
-  the remaining calls for that slice may be cut to conserve quota and reported as
-  a partial sample.
+- No early-stop rule: a single model's run cannot observe a cross-teacher gap. If
+  quota pressure appears, cut the `general_proxy` slice first and label it partial.
+
+### Decision rule for the paid-teacher question (agent call)
+
+Neon is "meaningfully better" only if **all** hold:
+
+1. Neon's overall pass rate exceeds Hydrogen's by at least 0.10;
+2. Neon wins at least 5 of the 7 slices;
+3. Neon's wins are on the learnable subset (short visible replies), not on replies
+   flagged `learnability: low`;
+4. `persona_clean` is true for both — a leak is a prompt/engineering bug to fix and
+   re-measure, never a reason to rank a teacher.
+
+If any condition fails, the recommendation is to use the free-tier teacher (or no
+teacher) for v8 generation, and **not** request paid approval. This rule is the
+agent's call under the operator's delegation; the operator still owns the actual
+paid-spend approval.
 
 ### Output contract
 
-The task returns a dict with:
+Each per-model `.run.json` returns:
 
-- `models[teacher][slice]` — `score`, `passed`, `total`, `failures[]`, `low_learnability[]`.
-- `models[teacher].overall` — pass rate and a `persona_clean` boolean (zero identity
-  leaks across all slices).
+- `slices[slice]` — `score`, `passed`, `total`, `failures[]`, `low_learnability[]`.
+- `overall` — pass rate and `persona_clean` boolean (zero identity leaks).
+- `tool_contract` — the canonical tool list used, so the result is self-describing.
+- `thinking_note` — usage recorded, defaults left unchanged.
 - `tokens_in`, `tokens_out`, `cost_nanodollars`.
 
-The result doc answers: which slices to distill, which teacher, which failures are
-data bugs versus capacity limits, and a proposed v8 row allocation consistent with
-`docs/distillation_research.md` §3.3 (15–25% teacher-derived rows, tool decisions
-~35% with >=40% no-tool, error recovery ~25%, persona ~25%, style ~15%).
+The merged result doc answers: which slices to distill, which teacher, which
+failures are prompt/data bugs versus genuinely hard cases (the "capacity-bound"
+label is dropped — short-prompt failure alone cannot prove a capacity limit, and
+adding a reasoning-enabled variant would double calls for little decision value),
+and a proposed v8 row allocation consistent with `docs/distillation_research.md`
+§3.3 (15–25% teacher-derived rows, tool decisions ~35% with >=40% no-tool, error
+recovery ~25%, persona ~25%, style ~15%).
 
 ## How this feeds v8
 
@@ -156,7 +209,8 @@ paid-generation decision needs explicit operator approval.
 
 - Implement the task script with the exact gates above.
 - Run static validation / compile and push the task with the Kaggle CLI.
-- Run both teachers, download `.run.json`, write the result doc.
+- Run both teachers, download `.run.json`, tokenize visible replies locally, write
+  the result doc.
 - Report the recommendation; do not start generation or training.
 
 ## Success criteria for this stage
