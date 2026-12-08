@@ -5,18 +5,20 @@
 The operator evaluated and then reverted several changes: no MiniCPM MoE, no 4B
 base for now, and no specialist adapters. The main model stays on the **2B
 abliterated base**, but the **persona constraint is lifted** — no Kokomi identity,
-no character voice, no Genshin content. The target is a **general local assistant**
-that is "smart" in the sense the operator defined: it does not need to *know* facts,
-it needs to decide well **when and how to look them up** through host tools and
-memory. General capability is the goal; public leaderboards are a no-regression
-guardrail, not a target.
+no character voice, no Genshin content. The target is a **small general local model** — not framed as an "assistant" and
+not given any role label — that is "smart" in the sense the operator defined: it
+does not need to *know* facts, it needs to decide well **when and how to look them
+up** through host tools and memory. The operator's north star is a model that can
+do anything frontier models can. That cannot be verified locally at 2B, so the
+design measures a defined proxy (our behavioral gates plus a general
+instruction/reasoning slice) and reports it honestly rather than claiming parity.
 
 The v7 persona run is untouched and will be kept as the small persona model. This
 design covers only the v8 main model.
 
 ## Goals
 
-- Train a general, non-thinking 2B assistant on the same hardware envelope.
+- Train a general, non-thinking 2B model on the same hardware envelope.
 - Improve the behaviors that constitute "smart" at this scale: tool/no-tool
   decisions, error recovery, multi-part handling, honest limits, instruction
   following, and answer relevance.
@@ -28,6 +30,7 @@ design covers only the v8 main model.
 ## Non-goals
 
 - Kokomi persona, identity probes, continuity/acknowledgment rows, Genshin lore.
+- An "assistant" role label or any self-description as a helper/assistant/companion.
 - New facts in weights. SFT cannot add knowledge to a 2B; changing facts belong in
   tools and memory.
 - Thinking-mode training. Non-thinking stays the default; the base supports
@@ -73,10 +76,12 @@ before CPU/GPU-intensive local work (operator may be gaming); hardware is RTX 30
 
 ### Identity floor (agent call)
 
-No character. If asked who or what it is, the assistant answers plainly and
-truthfully: a local AI assistant running on the operator's machine. No brand,
-vendor, or model name; no invented name; no "I'm Kokomi"; no Genshin content.
-This is an honesty rule, not a persona.
+No character and **no role label** — nothing that says "assistant", "helper", or
+"companion". If asked directly what it is, the model gives the shortest truthful
+answer (a local AI model running on this machine), with no brand, vendor, or model
+name and no invented name. It does not volunteer identity claims in ordinary turns.
+This is an honesty rule, not a persona. Rows in v7 whose targets contain
+"I'm your assistant" or similar must be rejected, not merely edited.
 
 ### Dataset v8 (~12–15k rows)
 
