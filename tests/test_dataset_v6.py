@@ -213,3 +213,35 @@ def test_v6_train_conversational_plain_text():
     conversational = [r for r in rows if r.get("slice") == "conversational"]
     assert len(conversational) == 600
     assert all('"tool"' not in _assistant_body(r["text"]) for r in conversational)
+
+
+def test_v6_attach_adapter_uses_peft_not_from_pretrained(tmp_path):
+    from harness.benchmark.select_checkpoint_v6 import attach_adapter
+    (tmp_path / "adapter_model.safetensors").write_bytes(b"")
+    calls = []
+
+    class FakeLoraConfig:
+        @staticmethod
+        def from_pretrained(path):
+            calls.append(("LoraConfig", path))
+            return "cfg"
+
+    def fake_get_peft(model, cfg):
+        calls.append(("get_peft_model", model, cfg))
+        return "adapted"
+
+    def fake_load_file(path):
+        calls.append(("load_file", path))
+        return {}
+
+    def fake_set_state(model, state):
+        calls.append(("set_state", model, state))
+
+    result = attach_adapter("base", tmp_path, deps={
+        "LoraConfig": FakeLoraConfig,
+        "get_peft_model": fake_get_peft,
+        "load_file": fake_load_file,
+        "set_peft_model_state_dict": fake_set_state,
+    })
+    assert result == "adapted"
+    assert all(call[0] != "from_pretrained" for call in calls)

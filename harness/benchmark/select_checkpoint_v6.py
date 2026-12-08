@@ -110,6 +110,28 @@ def _eval_loss(checkpoint: Path) -> float:
     return losses[-1] if losses else float("inf")
 
 
+def attach_adapter(model, checkpoint: Path, deps: dict | None = None):
+    """Attach a LoRA checkpoint to a loaded base model (Unsloth-compatible)."""
+    deps = deps or {}
+    lora_config = deps.get("LoraConfig")
+    get_peft_model = deps.get("get_peft_model")
+    load_file = deps.get("load_file")
+    set_state = deps.get("set_peft_model_state_dict")
+    if lora_config is None:
+        from peft import LoraConfig as lora_config  # type: ignore
+    if get_peft_model is None:
+        from peft import get_peft_model as get_peft_model  # type: ignore
+    if load_file is None:
+        from safetensors.torch import load_file as load_file  # type: ignore
+    if set_state is None:
+        from peft import set_peft_model_state_dict as set_state  # type: ignore
+    cfg = lora_config.from_pretrained(str(checkpoint))
+    adapted = get_peft_model(model, cfg)
+    state = load_file(str(Path(checkpoint) / "adapter_model.safetensors"))
+    set_state(adapted, state)
+    return adapted
+
+
 def select(root: Path, out: Path) -> Path:
     """Generate on the held-out gate set per checkpoint, then copy the winner."""
     try:
@@ -124,12 +146,10 @@ def select(root: Path, out: Path) -> Path:
     scored: list[tuple[int, float, Path, list[tuple[str, str]]]] = []
     for checkpoint in checkpoints:
         model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=BASE_MODEL,
-            adapter=str(checkpoint),
-            max_seq_length=2048,
-            dtype=torch.bfloat16,
-            load_in_4bit=False,
+            str(BASE_MODEL), max_seq_length=2048,
+            dtype=torch.bfloat16, load_in_4bit=False,
         )
+        model = attach_adapter(model, checkpoint)
         FastLanguageModel.for_inference(model)
         pairs: list[tuple[str, str]] = []
         try:
