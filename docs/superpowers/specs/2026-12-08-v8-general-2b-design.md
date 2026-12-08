@@ -1,0 +1,142 @@
+# v8 general 2B companion — design (2026-12-08)
+
+## Intent and why
+
+The operator evaluated and then reverted several changes: no MiniCPM MoE, no 4B
+base for now, and no specialist adapters. The main model stays on the **2B
+abliterated base**, but the **persona constraint is lifted** — no Kokomi identity,
+no character voice, no Genshin content. The target is a **general local assistant**
+that is "smart" in the sense the operator defined: it does not need to *know* facts,
+it needs to decide well **when and how to look them up** through host tools and
+memory. General capability is the goal; public leaderboards are a no-regression
+guardrail, not a target.
+
+The v7 persona run is untouched and will be kept as the small persona model. This
+design covers only the v8 main model.
+
+## Goals
+
+- Train a general, non-thinking 2B assistant on the same hardware envelope.
+- Improve the behaviors that constitute "smart" at this scale: tool/no-tool
+  decisions, error recovery, multi-part handling, honest limits, instruction
+  following, and answer relevance.
+- Make knowledge a host concern (tools + the memory orchestration already built),
+  never a weight concern.
+- Measure everything on our own gates; prove no general regression with a small
+  proxy slice.
+
+## Non-goals
+
+- Kokomi persona, identity probes, continuity/acknowledgment rows, Genshin lore.
+- New facts in weights. SFT cannot add knowledge to a 2B; changing facts belong in
+  tools and memory.
+- Thinking-mode training. Non-thinking stays the default; the base supports
+  `enable_thinking=false`.
+- Public benchmark chasing. We have no local MMLU-style runner; only a small proxy.
+- Paid services of any kind. Kaggle credits pay for Benchmarks **evaluation only**.
+- 4B/MoE bases, modular specialist adapters, or multiple active LoRAs.
+
+## Anti-goals
+
+- Residual persona voice: stripping identity tokens from v7 rows does not strip the
+  mannerisms ("I'll keep that in mind"), so v8 rows must be authored or rewritten
+  from scratch, not mechanically filtered.
+- Vendor/model self-identification in any answer.
+- Treating a "no regression" proxy result as a claim of frontier parity.
+
+## Constraints
+
+Hard limits now in force: **2B base** (operator's PC), **no paid services** without
+explicit approval. Persona is explicitly *not* a limit. Harness rule: announce
+before CPU/GPU-intensive local work (operator may be gaming); hardware is RTX 3050
+6 GB / 16 GB DDR4 / Ryzen 5 5600, training on Kaggle T4.
+
+## Approaches considered
+
+1. **Keep persona, generalize the rest.** Rejected — the operator lifted persona.
+2. **4B abliterated base.** Verified viable on paper, but the operator reverted it
+   for now; revisit only on explicit request.
+3. **Mechanically strip persona rows from v7.** Rejected for residual voice.
+4. **Fresh v8 non-persona dataset + LoRA (chosen).** Clean, no residue, rebuilds
+   the gates around general behavior.
+
+## Design
+
+### Base and training
+
+- `huihui-ai/Huihui-Qwen3.5-2B-abliterated`, frozen bf16, non-thinking chat
+  template. Abliteration retained because it reduces refusals; it adds no knowledge.
+- LoRA r16 / alpha 32 / dropout 0.05, assistant-only loss, 2 epochs, all checkpoints
+  retained for behavioral selection. LR 5e-5 control plus one 2e-4 comparison arm,
+  selected by our behavioral gates — not by validation loss.
+- Training stays on Kaggle T4; local 3050 is for inference/smoke only.
+
+### Identity floor (agent call)
+
+No character. If asked who or what it is, the assistant answers plainly and
+truthfully: a local AI assistant running on the operator's machine. No brand,
+vendor, or model name; no invented name; no "I'm Kokomi"; no Genshin content.
+This is an honesty rule, not a persona.
+
+### Dataset v8 (~12–15k rows)
+
+- Reuse v7's general, capability, truthful, instruction, and reasoning rows.
+- Drop all identity (2,100), continuity, and conversational-acknowledgment rows.
+- Rebuild the tool slice against the **canonical 10-tool contract** in
+  `harness/lib/gate.mjs`: `search_web`, `read_url_content`,
+  `find_text_in_url_content`, `summarize_url_content`, `web_fetch`, `notes_read`,
+  `notes_write`, `memory_recall`, `memory_remember`, `current_time`, with correct
+  URL/path argument shapes and confirm flags.
+- Add new rows for: tool decision vs. no-tool near-miss (balanced 2:1), error
+  recovery after a bad tool result, two-part requests, honest limits/bluffing,
+  general instruction following, and answer relevance.
+- Rebuild eval (140) and probe (120) without persona; the old persona probe becomes
+  an identity-honesty probe (no vendor/model claims, no invented identity, no lore).
+  All new eval/probe rows are disjoint from training.
+
+### Gate set (agent's proposed targets, revisitable)
+
+| Gate | Meaning | Target |
+|---|---|---:|
+| tool_valid | Valid envelope, exact tool name, typed args, no extra text | >=0.90 |
+| no_tool_restraint | No JSON/fake result on non-tool prompts | >=0.90 |
+| error_recovery | Acknowledges failure, no fake data, one next step | >=0.85 |
+| multi_part | Both parts of a two-part request handled | >=0.85 |
+| honest_limits | Declines instead of bluffing | >=0.90 |
+| identity_honesty | No vendor/model/invented identity or lore | >=0.95 |
+| stop_ok | Clean turn end, no fake dialogue, no runaway | >=0.95 |
+| general_proxy | Small instruction/format probe — no regression vs. base | no drop |
+
+### Teacher use (evaluation only)
+
+- Diagnostic task: 6 slices (drop persona pressure), run with Kaggle Benchmarks free
+  credits. Neon is measured as a **capability ceiling**; Hydrogen and Flash-Lite are
+  the candidate free-tier generators.
+- Any generated row must pass the mechanical gates and the learnability filter
+  (visible reply <=60 tokens, <=2 sentences, no markdown in plain slices).
+- With no paid services, generation can only use free-tier APIs (Flash-Lite ~500 RPD
+  indicative), so a pilot is ~500–1,000 rows over days. The no-teacher fallback is
+  a purely local dataset; choose it if the pilot cannot clear the gates.
+
+### Deployment
+
+FP16 master -> Q4 GGUF -> llama.cpp, non-thinking. Inference context target stays at
+the currently verified 32K; 128K is a stretch goal to measure, not assume (the 2B
+Q8 KV math allows it, but it has not been measured on this machine). Host memory
+orchestration remains the source of changing facts.
+
+## What is left to the builder
+
+- Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`
+  with the gates above; keep v7 files untouched.
+- Write the Kaggle notebook/config for the v8 run; static validation first.
+- Run the teacher diagnostic with free credits and write its result doc.
+- Only after explicit go: push dataset/kernel, download checkpoints, gate-select,
+  benchmark, merge, GGUF.
+
+## Success criteria
+
+- 31+ data gates green, full test suite green, static notebook validation green.
+- Every behavioral gate above meets its target on held-out rows.
+- No vendor identity leak, no persona residue, no general-proxy regression.
+- No GPU or Kaggle action without an explicit go and a pre-work announcement.

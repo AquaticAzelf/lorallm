@@ -1,5 +1,10 @@
 # Narrow distillation diagnostic — design (2026-12-08)
 
+> **SUPERSEDED.** The operator later dropped the persona constraint, reverted the 4B
+> change, and redefined the main model as a general 2B assistant with no
+> specialization. See `docs/superpowers/specs/2026-12-08-v8-general-2b-design.md`.
+> This remains as history for the v7 small persona model.
+
 ## Intent and why
 
 The operator wants Kokomi to act as intelligently as possible for a 2B local model,
