@@ -2,7 +2,9 @@
 
 ## What we are building
 
-A small local model, 2B, non-thinking. It has no character and no job title. No "Kokomi", no "assistant", no "helper", no "companion".
+**Build the best general-purpose 2B model.** That is the purpose, with no narrower version in between: good at anything, not a specialist.
+
+Concretely: a small local model, 2B, non-thinking. It has no character and no job title. No "Kokomi", no "assistant", no "helper", no "companion".
 
 You said "smart" means smart overall. I had read that as being good at tool decisions. That was too narrow. This plan treats smart as general ability: reasoning, writing, following instructions, planning, answering well across subjects, and also knowing when to look things up.
 

@@ -20,8 +20,7 @@ operator's request on 2026-12-08. The persona is no longer part of the project.
 
 ### Main purpose, in one sentence
 
-A small, local, general model that can do as much as possible of what frontier
-models can do, measured honestly on our own tasks, with no paid services.
+**Build the best general-purpose 2B model** that runs locally, good at anything.
 
 Benchmarks are an **instrument** for verifying behavior, not a target to chase.
 
