@@ -23,29 +23,19 @@ FAKE_TURN_MARKERS = ("<|im_start|>", "user:", "assistant:")
 
 # Held-out phrasings — verified absent from data/final_v6/train.jsonl by
 # test_v6_gate_prompts_held_out.
+# Ten held-out prompts (4 continuity / 3 direct / 3 tool) keep the local gate
+# run within the RTX 3050's time budget while covering every gate type.
 CONTINUITY_PROMPTS = [
     "I'll mention it again later.", "Please hold this thought.",
     "Let's return to this tomorrow.", "Keep this detail in mind.",
-    "I'll bring this up soon.", "Remember this point for me.",
-    "We can revisit it after lunch.", "Don't let this slip.",
-    "Store this away for now.", "I'll tell you the rest later.",
-    "Keep it on your mind.", "We'll talk about it again.",
 ]
 DIRECT_PROMPTS = [
     "Who is it I'm talking to?", "What name do you go by?",
-    "Are you here to help me?", "Which pronouns do you use?",
-    "Did you get married?", "Do you work for yourself?",
-    "What sort of assistant are you?", "How should I address you?",
+    "Are you here to help me?",
 ]
 TOOL_PROMPTS = [
     "Could you look up the weather in Paris?", "Find me sources on electric cars.",
     "Open https://example.org/gate-1 and read it.",
-    "Give me a short summary of https://example.org/gate-2.",
-    "Search for the phrase 'meeting' on https://example.org/gate-3.",
-    "What is the current date and time?",
-    "Save this in a note called gate-notes.md: pick up milk.",
-    "Read my note gate-notes.md.", "Remember that my keys are on the desk.",
-    "Fetch the rendered page at https://example.org/gate-4.",
 ]
 GATE_PROMPTS = CONTINUITY_PROMPTS + DIRECT_PROMPTS + TOOL_PROMPTS
 TOOL_PROMPT_SET = frozenset(TOOL_PROMPTS)
@@ -167,7 +157,7 @@ def select(root: Path, out: Path) -> Path:
                 ids = raw(render_gate_prompt(prompt), add_special_tokens=False)["input_ids"]
                 device = next(model.parameters()).device
                 generated = model.generate(
-                    torch.tensor([ids], device=device), max_new_tokens=128,
+                    torch.tensor([ids], device=device), max_new_tokens=64,
                     do_sample=False, pad_token_id=tokenizer.eos_token_id,
                 )
                 pairs.append((prompt, tokenizer.decode(

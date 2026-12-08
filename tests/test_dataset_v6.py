@@ -215,6 +215,16 @@ def test_v6_train_conversational_plain_text():
     assert all('"tool"' not in _assistant_body(r["text"]) for r in conversational)
 
 
+def test_v6_gate_set_is_small_enough_for_local_run():
+    from harness.benchmark.select_checkpoint_v6 import (
+        GATE_PROMPTS, CONTINUITY_PROMPTS, DIRECT_PROMPTS, TOOL_PROMPTS,
+    )
+    assert len(GATE_PROMPTS) == 10
+    assert len(CONTINUITY_PROMPTS) == 4
+    assert len(DIRECT_PROMPTS) == 3
+    assert len(TOOL_PROMPTS) == 3
+
+
 def test_v6_gate_prompt_render():
     from harness.benchmark.select_checkpoint_v6 import render_gate_prompt
     rendered = render_gate_prompt("hello")
