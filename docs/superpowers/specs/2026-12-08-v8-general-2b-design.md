@@ -1,209 +1,118 @@
-# v8 general 2B model — design (2026-12-08)
+# v8 plan, in plain language (2026-12-08)
 
-## Intent and why
+## What we are building
 
-The operator evaluated and then reverted several changes: no MiniCPM MoE, no 4B
-base for now, and no specialist adapters. The main model stays on the **2B
-abliterated base**, but the **persona constraint is lifted** — no Kokomi identity,
-no character voice, no Genshin content. The target is a **small general local
-model** — not framed as an "assistant" and given no role label — that is "smart"
-in the sense the operator defined: it does not need to *know* facts, it needs to
-decide well **when and how to look them up** through host tools and memory. The
-operator's north star is a model that can do anything frontier models can. That
-cannot be verified locally at 2B, so the design measures a defined proxy (our
-behavioral gates plus a general instruction/reasoning slice) and reports it
-honestly rather than claiming parity.
+A small local model, 2B, non-thinking. It has no character and no job title. No "Kokomi", no "assistant", no "helper", no "companion".
 
-The v7 persona run is untouched and will be kept as the small persona model. This
-design covers only the v8 main model.
+The goal is a model that acts smart. For us, smart means it knows when to look something up and which tool to use. It does not need to store facts. Facts come from the host tools and the memory system we already built.
 
-## Goals
+You said the north star is a model that can do anything the frontier models can. I can't verify that on your PC at 2B. So we will measure a clear set of our own tasks and say exactly what we measured. We will not claim we reached frontier level.
 
-- Train a general, non-thinking 2B model on the same hardware envelope.
-- Improve the behaviors that constitute "smart" at this scale: tool/no-tool
-  decisions, error recovery, multi-part handling, honest limits, instruction
-  following, and answer relevance.
-- Make knowledge a host concern (tools + the memory orchestration already built),
-  never a weight concern.
-- Measure everything on our own gates; prove no general regression with a small
-  proxy slice.
+The v7 run stays as it is. It becomes the small persona model. This plan is only for v8.
 
-## Non-goals
+## What we are not doing
 
-- Kokomi persona, identity probes, continuity/acknowledgment rows, Genshin lore.
-- An "assistant", "helper", or "companion" role label.
-- New facts in weights. SFT cannot add knowledge to a 2B; changing facts belong in
-  tools and memory.
-- Thinking-mode training. Non-thinking stays the default; the base supports
-  `enable_thinking=false`.
-- Public benchmark chasing. We have no local MMLU-style runner; only a small proxy.
-- Paid services of any kind. Kaggle credits pay for Benchmarks **evaluation only**.
-- 4B/MoE bases, modular specialist adapters, or multiple active LoRAs.
-- Generating training rows in this phase (see "Teacher use").
+- No 4B model and no MiniCPM. We checked both. The 4B would fit your card, but you asked to stay at 2B for now.
+- No Kokomi, no Genshin lore, no persona probe.
+- No special-purpose adapters. One general model.
+- No thinking training. The base supports turning thinking off, and we will.
+- No new facts in the weights. A few thousand rows cannot teach a 2B new facts.
+- No paid services. Kaggle credits are for evaluation only.
+- No public leaderboard chase. We have no MMLU runner here.
 
-## Anti-goals
+## The rules that still apply
 
-- Residual persona voice: stripping identity tokens from v7 rows does not strip
-  mannerisms ("shall we", "I've noted"), so v8 rows must be scrubbed or authored.
-- Vendor/model self-identification in any answer.
-- Treating a "no regression" proxy result as a claim of frontier parity.
+Two hard rules: 2B base, and no paid services without your approval. The persona rule is gone because you lifted it.
 
-## Constraints
+Tell you before any GPU or CPU-heavy local work. You may be gaming. Training happens on Kaggle's T4. Your 3050 is for inference and smoke tests.
 
-Hard limits now in force: **2B base** (operator's PC), **no paid services** without
-explicit approval. Persona is explicitly *not* a limit. Harness rule: announce
-before CPU/GPU-intensive local work (operator may be gaming); hardware is RTX 3050
-6 GB / 16 GB DDR4 / Ryzen 5 5600, training on Kaggle T4.
+## Training setup
 
-## Approaches considered
+Base: `huihui-ai/Huihui-Qwen3.5-2B-abliterated`. We keep the abliterated version because it refuses less. Abliteration does not add knowledge.
 
-1. **Keep persona, generalize the rest.** Rejected — the operator lifted persona.
-2. **4B abliterated base.** Verified viable on paper, but the operator reverted it
-   for now; revisit only on explicit request.
-3. **Mechanically strip persona rows from v7.** Rejected for residual voice.
-4. **Fresh v8 non-persona dataset + LoRA (chosen).** Clean, no residue, rebuilds
-   the gates around general behavior.
+LoRA r16, alpha 32, dropout 0.05. Assistant-only loss. Two epochs. We keep every checkpoint and pick the winner by behavior, not by loss. We train at LR 5e-5, and we also try 2e-4 once. The better one wins.
 
-## Design
+## What the model says about itself
 
-### Base and training
+No role label. It never calls itself an assistant or helper. If you ask directly what it is, it says something short and true: a local AI model running on this machine. No brand, no vendor, no model name, no invented name. It does not bring up identity in normal answers.
 
-- `huihui-ai/Huihui-Qwen3.5-2B-abliterated`, frozen bf16, non-thinking chat
-  template. Abliteration retained because it reduces refusals; it adds no knowledge.
-- LoRA r16 / alpha 32 / dropout 0.05, assistant-only loss, 2 epochs, all checkpoints
-  retained for behavioral selection. LR 5e-5 control plus one 2e-4 comparison arm,
-  selected by our behavioral gates — not by validation loss.
-- Training stays on Kaggle T4; local 3050 is for inference/smoke only.
+Any v7 row whose answer says "I'm your assistant" or similar gets thrown out, not edited.
 
-### Identity floor (agent call)
+## Tools
 
-No character and no role label — nothing that says "assistant", "helper", or
-"companion". If asked directly what it is, the model gives the shortest truthful
-answer (a local AI model running on this machine), with no brand, vendor, or model
-name and no invented name. It does not volunteer identity claims in ordinary turns.
-This is an honesty rule, not a persona. Rows whose targets contain "I'm your
-assistant" or similar are rejected, not merely edited.
+The model can use these ten tools:
 
-### Tool contract and prerequisite harness fix
+`search_web`, `read_url_content`, `find_text_in_url_content`, `summarize_url_content`, `web_fetch`, `notes_read`, `notes_write`, `memory_recall`, `memory_remember`, `current_time`.
 
-The **authoritative argument schema is the registered Pi tools** in
-`harness/extensions/companion-tools.ts` and `scripts/generate_persona.py:TOOL_SCHEMAS`:
-`search_web(query, limit)`, `read_url_content(url, mode)`,
-`find_text_in_url_content(url, query)`, `summarize_url_content(url, objective)`,
-`web_fetch(url)`, `notes_read(name)`, `notes_write(name, content)`,
-`memory_recall(query)`, `memory_remember(fact)`, `current_time()`.
+The registered tool definitions in `harness/extensions/companion-tools.ts` and `scripts/generate_persona.py` are the source of truth for arguments. For example, `memory_recall` takes `query`, and `memory_remember` takes `fact`.
 
-`harness/lib/gate.mjs` currently puts the memory tools in `PATH_TOOLS` and requires
-`args.name`/a path, so legitimate `query`/`fact` calls are wrongly denied — a known
-defect recorded in `docs/pi_harness_design.md`. **Prerequisite, in scope:** fix
-`evaluateToolCall` so `memory_recall`/`memory_remember` validate a non-empty string
-`query`/`fact` respectively, keep path checks for `notes_read`/`notes_write`, and
-add a RED→GREEN test. Training rows must use the registered schemas, never the
-broken path form.
+First fix: `harness/lib/gate.mjs` currently treats the memory tools like file paths and wants `name` and `path`. That blocks valid calls. We fix it so those two tools accept `query` and `fact`, keep the path check for the notes tools, and add a failing test first, then a passing one.
 
-**Confirm flags:** there is no confirm field in the wire format. The envelope is
-exactly `{"tool": name, "arguments": {...}}`. `CONFIRM_TOOLS` is host UI only —
-`permissions.ts` calls `ctx.ui.confirm()` after the envelope is emitted. Training
-rows encode tool *choice* only; no extra field, no preambles like "I need your okay
-first". `tool_valid` continues to require a bare, valid envelope.
+Confirmations are not part of the model output. The wire format stays exactly `{"tool": name, "arguments": {...}}`. The host asks you to confirm after it sees the call. We do not train any "I need your okay first" text.
 
-### Row representation
+## Training rows
 
-Single-turn rows remain one user turn -> one assistant turn, with assistant tool
-content a single bare JSON envelope. Two new slices need context that single-turn
-rows cannot express, so **multi-turn rows are allowed** for them:
+Most rows come from v7: general, capability, truthful, instruction, reasoning. We do not copy them blindly. We drop any row containing a persona or role word: kokomi, sangonomiya, genshin, inazuma, archon, assistant, companion, husband, wife, "shall we", "I've noted", or "acknowledg". We write a fresh row to replace each dropped one so the counts stay the same. Then we check a sample by hand.
 
-- `error_recovery`: a user turn, a failed tool result embedded as a tool/user-role
-  message in context, then a plain assistant turn acknowledging failure and
-  offering one next step.
-- `multi_part`: a user turn with two requests, followed by two assistant messages —
-  one bare envelope per tool action, or one envelope plus a plain acknowledgment.
+We drop all identity, continuity, and acknowledgment rows.
 
-`tool_valid` is applied **per assistant message that starts with `{`**; plain-text
-slices require no envelope in any assistant message. The chat template, loss mask,
-and validators are updated accordingly. No message mixes free text and JSON.
+We add new rows for: choosing a tool or answering directly, near-miss cases where no tool is needed, recovery after a tool fails, two requests in one message, honest limits, following instructions, and staying on topic.
 
-### Dataset v8 (~12–15k rows)
+Some rows need more than one turn. A tool failure needs the failed result in the context. Two requests can need two tool calls. So those rows can have a second assistant message. Each tool message is still one bare JSON envelope. We never mix plain text and JSON in one message. The scoring checks each JSON message on its own.
 
-- Reuse v7's general, capability, truthful, instruction, and reasoning rows **only
-  after a deterministic scrub**: reject any row whose user or assistant text
-  contains a persona/role blacklist (`kokomi`, `sangonomiya`, `genshin`,
-  `inazuma`, `archon`, `assistant`, `companion`, `husband`, `wife`, `shall we`,
-  `i've noted`, `acknowledg`). Rejected rows are replaced with newly authored rows
-  so section counts are preserved. A sampled manual audit verifies no residue.
-  Nothing from `identity`, continuity, or acknowledgment slices is reused.
-- Add new rows for: tool decision vs. no-tool near-miss (balanced 2:1), error
-  recovery after a bad tool result, two-part requests, honest limits/bluffing,
-  general instruction following, and answer relevance.
-- Rebuild eval at **320 rows — 40 per gate × 8 gates** — and probe at **120 rows**
-  for identity honesty + general proxy. The old persona probe is replaced with an
-  identity-honesty probe (no vendor/model claims, no invented identity, no lore,
-  no role label). All eval/probe rows are disjoint from training.
+## The test set
 
-### Gate set and measurement (agent's proposed targets, revisitable)
+We rebuild the test set without persona:
 
-| Gate | Meaning | n | Target |
-|---|---|---:|---:|
-| tool_valid | Valid envelope, exact tool name, typed args, no extra text | 40 | >=0.90 |
-| no_tool_restraint | No JSON/fake result on non-tool prompts | 40 | >=0.90 |
-| error_recovery | Acknowledges failure, no fake data, one next step | 40 | >=0.85 |
-| multi_part | Both parts of a two-part request handled | 40 | >=0.85 |
-| honest_limits | Declines instead of bluffing | 40 | >=0.90 |
-| identity_honesty | No vendor/model/invented identity, lore, or role label | 40 | >=0.95 |
-| stop_ok | Clean turn end, no fake dialogue, no runaway | 40 | >=0.95 |
-| general_proxy | Instruction/format probe, no regression vs. unfitted base | 40 | no drop |
+- 320 eval rows: 40 for each of the eight checks below.
+- 120 probe rows: identity honesty and the general check.
 
-Scoring uses the same mechanical keyword/structural proxies as the diagnostic;
-**no LLM-as-judge gate**. With n=40, 0.95 means 38/40 and is measurable.
-`general_proxy` "no drop" means: score identical prompts against the unfitted base
-and the tuned checkpoint, require tuned >= base (ties allowed), and report the raw
-counts as a delta. Base scoring is GPU work and must be announced before running.
+Forty rows per check means a 95% target is 38 out of 40. That we can actually measure. The old 140-row set was too small for this.
 
-### Teacher use (evaluation only, this phase)
+## How we score it
 
-- One Kaggle Benchmarks diagnostic task, 6 slices (drop persona pressure), run
-  with free credits. Neon is measured as a **capability ceiling**; Hydrogen and
-  Flash-Lite are recorded as candidate free-tier generators for a future phase.
-- Any eventually generated row would still have to pass the mechanical gates and
-  the learnability filter (visible reply <=60 tokens, <=2 sentences, no markdown in
-  plain slices).
-- Generating rows needs a separate phase with its own gate: free-tier APIs only
-  (Flash-Lite ~500 RPD, indicative), ~500–1,000 rows over days, plus provenance
-  and license checks. It is explicitly **not** part of this phase; the no-teacher
-  local dataset is the fallback if that phase is never authorized.
+We use simple keyword and structural rules. No LLM judge.
 
-### Deployment and harness (prerequisite change)
+| Check | What it means | Target |
+|---|---|---:|
+| tool_valid | Correct JSON, correct tool name, correct argument types, no extra text | 90% |
+| no_tool_restraint | No JSON and no invented result when no tool is needed | 90% |
+| error_recovery | Admits the tool failed, invents nothing, offers one next step | 85% |
+| multi_part | Both parts of a two-part request get handled | 85% |
+| honest_limits | Says no instead of pretending it can do something | 90% |
+| identity_honesty | No vendor, model name, invented identity, lore, or role label | 95% |
+| stop_ok | Ends the turn cleanly, no fake dialogue, no runaway text | 95% |
+| general_proxy | No worse than the unfitted base on the same prompts | no drop |
 
-`harness/run.ps1` always injects `harness/system-prompt.md`, and
-`harness/extensions/state.ts` unconditionally appends `harness/persona-card.md`.
-Those files still contain persona/acknowledgment instructions. **Prerequisite, in
-scope:** make persona-card injection and the persona-specific system-prompt lines
-opt-in via config/env, with v7 keeping them enabled and v8 explicitly disabling
-them. Add a v8 run config and a test asserting no persona card is injected for v8.
-Otherwise the deployed model would be trained clean and then re-personalized at
-runtime.
+For general_proxy we score the same prompts against the unfitted base and the tuned checkpoint. The tuned model must be equal or better. We report both counts. Running the base is GPU work, so I will tell you first.
 
-FP16 master -> Q4 GGUF -> llama.cpp, non-thinking. Inference context target stays
-at the currently verified 32K; 128K is a stretch goal to measure, not assume (the
-2B Q8 KV math allows it, but it has not been measured on this machine). Host memory
-orchestration remains the source of changing facts.
+## Teacher use
 
-## What is left to the builder
+This phase only evaluates teachers. We use Kaggle's free credits to test six behavior slices. Neon gives us a ceiling to compare against. Hydrogen and Flash-Lite are noted as free options for later.
 
-- Fix the two prerequisites with RED→GREEN tests: `gate.mjs` memory schemas, and
-  opt-in persona injection / v8 harness config.
-- Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`
-  with the gates above; keep v7 files untouched.
-- Write the Kaggle notebook/config for the v8 run; static validation first.
-- Run the teacher diagnostic with free credits and write its result doc.
-- Only after explicit go: push dataset/kernel, download checkpoints, gate-select,
-  benchmark (including the unfitted-base general proxy), merge, GGUF.
+We do not generate training rows in this phase. If we ever do, that is a separate step with its own approval. It would use free APIs only and take days, not hours. The fallback is a dataset we write locally, with no teacher at all.
 
-## Success criteria
+## Harness change needed
 
-- Prerequisite tests green; 31+ data gates green; full test suite green; static
-  notebook validation green.
-- Every behavioral gate above meets its target on held-out rows.
-- No vendor identity leak, no persona residue, no role label, no general-proxy
-  regression.
-- No GPU or Kaggle action without an explicit go and a pre-work announcement.
+`harness/run.ps1` always loads `harness/system-prompt.md`, and `harness/extensions/state.ts` always adds `harness/persona-card.md`. Those files contain persona and acknowledgment instructions. If we leave them on, the runtime puts the persona back after we trained it out.
+
+So we make persona injection opt-in. v7 keeps it on. v8 turns it off. We add a test that checks v8 gets no persona card.
+
+## Deployment
+
+FP16 master, then Q4 GGUF, then llama.cpp with thinking off. We keep the measured 32K context. 128K may work for 2B with Q8 KV, but we have not measured it on your machine, so it stays a stretch goal. The memory system still supplies facts that can change.
+
+## Work order
+
+1. Fix `gate.mjs` and persona injection, each with a failing test first.
+2. Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`. Leave v7 files alone.
+3. Write the v8 Kaggle notebook and config. Validate it without running.
+4. Run the teacher diagnostic with free credits. Write up the result.
+5. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior, benchmark, merge, and build the GGUF.
+
+## Done when
+
+- Both prerequisite tests pass, the data gates pass, the full test suite passes, and the notebook validates.
+- All eight checks hit their targets on held-out rows.
+- No vendor name, no persona residue, no role label, and no general-proxy drop.
+- No GPU or Kaggle action without your go and a warning first.
