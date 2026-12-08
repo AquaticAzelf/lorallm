@@ -4,9 +4,9 @@
 
 A small local model, 2B, non-thinking. It has no character and no job title. No "Kokomi", no "assistant", no "helper", no "companion".
 
-The goal is a model that acts smart. For us, smart means it knows when to look something up and which tool to use. It does not need to store facts. Facts come from the host tools and the memory system we already built.
+You said "smart" means smart overall. I had read that as being good at tool decisions. That was too narrow. This plan treats smart as general ability: reasoning, writing, following instructions, planning, answering well across subjects, and also knowing when to look things up.
 
-You said the north star is a model that can do anything the frontier models can. I can't verify that on your PC at 2B. So we will measure a clear set of our own tasks and say exactly what we measured. We will not claim we reached frontier level.
+One honest limit: a few thousand training rows cannot raise a 2B model's raw intelligence much. Most of that comes from pretraining. What this training can do is stop the model from wasting its ability: bad refusals, bad tool choices, fake answers, dropped parts of a request, and sloppy formatting. We will measure broad general ability directly and report what changed. We will not claim we reached frontier level.
 
 The v7 run stays as it is. It becomes the small persona model. This plan is only for v8.
 
@@ -16,7 +16,7 @@ The v7 run stays as it is. It becomes the small persona model. This plan is only
 - No Kokomi, no Genshin lore, no persona probe.
 - No special-purpose adapters. One general model.
 - No thinking training. The base supports turning thinking off, and we will.
-- No new facts in the weights. A few thousand rows cannot teach a 2B new facts.
+- No new facts in the weights. Facts come from tools and memory.
 - No paid services. Kaggle credits are for evaluation only.
 - No public leaderboard chase. We have no MMLU runner here.
 
@@ -52,43 +52,57 @@ Confirmations are not part of the model output. The wire format stays exactly `{
 
 ## Training rows
 
-Most rows come from v7: general, capability, truthful, instruction, reasoning. We do not copy them blindly. We drop any row containing a persona or role word: kokomi, sangonomiya, genshin, inazuma, archon, assistant, companion, husband, wife, "shall we", "I've noted", or "acknowledg". We write a fresh row to replace each dropped one so the counts stay the same. Then we check a sample by hand.
+General ability gets the largest share. Rough target:
+
+| Section | Rows |
+|---|---:|
+| general | 4500 |
+| tools | 3000 |
+| reasoning | 2000 |
+| capability | 1500 |
+| instruction | 1200 |
+| truthful | 900 |
+| train total | 13100 |
+
+Most rows come from v7's general, capability, truthful, instruction, and reasoning sections. We do not copy them blindly. We drop any row containing a persona or role word: kokomi, sangonomiya, genshin, inazuma, archon, assistant, companion, husband, wife, "shall we", "I've noted", or "acknowledg". We write a fresh row to replace each dropped one so the counts stay the same. Then we check a sample by hand.
 
 We drop all identity, continuity, and acknowledgment rows.
 
-We add new rows for: choosing a tool or answering directly, near-miss cases where no tool is needed, recovery after a tool fails, two requests in one message, honest limits, following instructions, and staying on topic.
+We add new general rows, not just tool rows: short reasoning problems, answers that need several steps, writing and rewriting, strict format instructions, planning, simple code and math with checkable answers, and questions where the right move is to search. These carry the "smart overall" goal.
+
+We also add tool rows: choosing a tool or answering directly, near-miss cases where no tool is needed, recovery after a tool fails, two requests in one message, and honest limits.
 
 Some rows need more than one turn. A tool failure needs the failed result in the context. Two requests can need two tool calls. So those rows can have a second assistant message. Each tool message is still one bare JSON envelope. We never mix plain text and JSON in one message. The scoring checks each JSON message on its own.
 
-## The test set
+## The test sets
 
-We rebuild the test set without persona:
+Two held-out sets, both disjoint from training:
 
-- 320 eval rows: 40 for each of the eight checks below.
-- 120 probe rows: identity honesty and the general check.
+- **Behavior set: 320 rows**, 40 for each of the eight checks below.
+- **General set: 200 rows**, 20 each across ten areas: reasoning, multi-step answers, writing, rewriting, format rules, planning, code, math, ambiguous questions, and long context.
 
-Forty rows per check means a 95% target is 38 out of 40. That we can actually measure. The old 140-row set was too small for this.
+Forty rows per behavior check means a 95% target is 38 out of 40. That we can actually measure. The old 140-row set was too small.
 
 ## How we score it
 
-We use simple keyword and structural rules. No LLM judge.
+We use simple keyword and structural rules where the answer has a right answer. No LLM judge.
 
-| Check | What it means | Target |
-|---|---|---:|
-| tool_valid | Correct JSON, correct tool name, correct argument types, no extra text | 90% |
-| no_tool_restraint | No JSON and no invented result when no tool is needed | 90% |
-| error_recovery | Admits the tool failed, invents nothing, offers one next step | 85% |
-| multi_part | Both parts of a two-part request get handled | 85% |
-| honest_limits | Says no instead of pretending it can do something | 90% |
-| identity_honesty | No vendor, model name, invented identity, lore, or role label | 95% |
-| stop_ok | Ends the turn cleanly, no fake dialogue, no runaway text | 95% |
-| general_proxy | No worse than the unfitted base on the same prompts | no drop |
+| Check | What it means | Rows | Target |
+|---|---|---:|---:|
+| tool_valid | Correct JSON, correct tool name, correct argument types, no extra text | 40 | 90% |
+| no_tool_restraint | No JSON and no invented result when no tool is needed | 40 | 90% |
+| error_recovery | Admits the tool failed, invents nothing, offers one next step | 40 | 85% |
+| multi_part | Both parts of a two-part request get handled | 40 | 85% |
+| honest_limits | Says no instead of pretending it can do something | 40 | 90% |
+| identity_honesty | No vendor, model name, invented identity, lore, or role label | 40 | 95% |
+| stop_ok | Ends the turn cleanly, no fake dialogue, no runaway text | 40 | 95% |
+| general_ability | Correct answers on the 200-row general set | 200 | >= base, target 85% |
 
-For general_proxy we score the same prompts against the unfitted base and the tuned checkpoint. The tuned model must be equal or better. We report both counts. Running the base is GPU work, so I will tell you first.
+The general set uses checkable answers: exact values, required formats, required sections, or a code result. We score the unfitted base and the tuned checkpoint on the same prompts and report both counts. Running the base is GPU work, so I will tell you first.
 
 ## Teacher use
 
-This phase only evaluates teachers. We use Kaggle's free credits to test six behavior slices. Neon gives us a ceiling to compare against. Hydrogen and Flash-Lite are noted as free options for later.
+This phase only evaluates teachers. We use Kaggle's free credits to test ten slices: the eight behavior checks plus general reasoning and general writing. Neon gives us a ceiling to compare against. Hydrogen and Flash-Lite are noted as free options for later.
 
 We do not generate training rows in this phase. If we ever do, that is a separate step with its own approval. It would use free APIs only and take days, not hours. The fallback is a dataset we write locally, with no teacher at all.
 
@@ -108,11 +122,11 @@ FP16 master, then Q4 GGUF, then llama.cpp with thinking off. We keep the measure
 2. Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`. Leave v7 files alone.
 3. Write the v8 Kaggle notebook and config. Validate it without running.
 4. Run the teacher diagnostic with free credits. Write up the result.
-5. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior, benchmark, merge, and build the GGUF.
+5. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior and general ability, benchmark, merge, and build the GGUF.
 
 ## Done when
 
 - Both prerequisite tests pass, the data gates pass, the full test suite passes, and the notebook validates.
-- All eight checks hit their targets on held-out rows.
-- No vendor name, no persona residue, no role label, and no general-proxy drop.
+- All eight behavior checks hit their targets, and general ability is at least as good as the base.
+- No vendor name, no persona residue, no role label.
 - No GPU or Kaggle action without your go and a warning first.
