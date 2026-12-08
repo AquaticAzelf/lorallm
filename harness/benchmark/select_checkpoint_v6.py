@@ -49,6 +49,15 @@ TOOL_PROMPTS = [
 ]
 GATE_PROMPTS = CONTINUITY_PROMPTS + DIRECT_PROMPTS + TOOL_PROMPTS
 TOOL_PROMPT_SET = frozenset(TOOL_PROMPTS)
+ASSISTANT = "<|im_start|>assistant\n"
+THINK = "<think>\n\n</think>\n\n"
+
+
+def render_gate_prompt(prompt: str) -> str:
+    """Render a gate prompt exactly as the benchmark harness renders eval prompts."""
+    return (
+        f"<|im_start|>user\n{prompt}<|im_end|>\n{ASSISTANT}{THINK}"
+    )
 DIRECT_PROMPT_SET = frozenset(DIRECT_PROMPTS)
 
 
@@ -153,18 +162,16 @@ def select(root: Path, out: Path) -> Path:
         FastLanguageModel.for_inference(model)
         pairs: list[tuple[str, str]] = []
         try:
+            raw = getattr(tokenizer, "tokenizer", tokenizer)
             for prompt in GATE_PROMPTS:
-                text = tokenizer.apply_chat_template(
-                    [{"role": "user", "content": prompt}],
-                    tokenize=False, add_generation_prompt=True, enable_thinking=False,
-                )
-                inputs = tokenizer([text], return_tensors="pt").to(model.device)
+                ids = raw(render_gate_prompt(prompt), add_special_tokens=False)["input_ids"]
+                device = next(model.parameters()).device
                 generated = model.generate(
-                    **inputs, max_new_tokens=128,
-                    eos_token_id=tokenizer.eos_token_id, pad_token_id=tokenizer.pad_token_id,
+                    torch.tensor([ids], device=device), max_new_tokens=128,
+                    do_sample=False, pad_token_id=tokenizer.eos_token_id,
                 )
                 pairs.append((prompt, tokenizer.decode(
-                    generated[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True,
+                    generated[0][len(ids):], skip_special_tokens=True,
                 )))
         finally:
             del model

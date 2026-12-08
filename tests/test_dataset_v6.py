@@ -215,6 +215,15 @@ def test_v6_train_conversational_plain_text():
     assert all('"tool"' not in _assistant_body(r["text"]) for r in conversational)
 
 
+def test_v6_gate_prompt_render():
+    from harness.benchmark.select_checkpoint_v6 import render_gate_prompt
+    rendered = render_gate_prompt("hello")
+    assert rendered.startswith(
+        "<|im_start|>user\nhello<|im_end|>\n"
+        "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    )
+
+
 def test_v6_attach_adapter_uses_peft_not_from_pretrained(tmp_path):
     from harness.benchmark.select_checkpoint_v6 import attach_adapter
     (tmp_path / "adapter_model.safetensors").write_bytes(b"")
