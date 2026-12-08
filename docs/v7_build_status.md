@@ -27,7 +27,7 @@ kept for local generation-gate selection.
 - `scripts/validate_v7.py`: all gates green, including new conversational gates.
 - `tests/test_dataset_v7.py`: 18 passed (purity, verbatim, tool equality, assembly).
 - `scripts/validate_notebook.py --profile v7`: OK, `sha256 7fa5ab38ea4e`.
-- Full suite: see most recent run result in `.superpowers/v7-full-suite.log`.
+- Full suite: **178 passed** in 4:13 (`pytest tests -q`).
 - No smoke (GPU) and no Kaggle submission without explicit go.
 
 ## Next
