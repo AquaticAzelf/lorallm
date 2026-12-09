@@ -9,8 +9,8 @@ decisions and plans; it is not evidence that implementation is complete.
 
 ## 1. Purpose
 
-Build a **general-purpose local AI model** for Windows 11: a small 2B model with no
-persona and no role label that acts as smartly as possible for its size. "Smart"
+Build a **general-purpose local AI model** for Windows 11: a ~4B model (see §2/§3)
+with no persona and no role label that acts as smartly as possible for its size. "Smart"
 means general ability across subjects (reasoning, writing, instruction following,
 planning, code, math) plus knowing when to look something up instead of guessing.
 It is deployed on the operator's own PC through llama.cpp, with no host harness.
@@ -20,7 +20,7 @@ operator's request on 2026-12-08. The persona is no longer part of the project.
 
 ### Main purpose, in one sentence
 
-**Build the best general-purpose 2B model** that runs locally, good at anything.
+**Build the best general-purpose local model** that runs locally, good at anything.
 
 Benchmarks are an **instrument** for verifying behavior, not a target to chase.
 
@@ -32,7 +32,7 @@ These are the only hard constraints. Do not silently add to this list.
 
 | Item | Limit |
 |---|---|
-| Base size | **2B only**, because the operator's PC can realistically run only that size locally. |
+| Base size | No fixed limit. The operator lifted "2B only" on 2026-12-09 and picked ~4B: the largest size that fits the operator's 6 GB GPU fully resident and trains on a Kaggle T4. |
 | Money | **No paid services without explicit approval.** Everything else is a preference that can be revisited. |
 
 Persona was a limit until 2026-12-08, when the operator explicitly lifted it. The
@@ -53,7 +53,7 @@ changed when there is evidence or an explicit request.
 
 | Item | Current choice | Why | Revisit when |
 |---|---|---|---|
-| Base model | `huihui-ai/Huihui-Qwen3.5-2B-abliterated` | 2B, Apache-2.0, matches hardware | A different 2B or a hardware change |
+| Base model | `huihui-ai/Huihui-Qwen3.5-4B-abliterated` (conditional on pivot gates G2/G3; flip target official `Qwen/Qwen3.5-4B`) | ~4B, Apache-2.0, same family/template as the proven 2B recipe, fits 6 GB at Q4/Q5 + 32K | Gate failure (see `docs/superpowers/specs/2026-12-09-v9-4b-pivot-design.md`) |
 | Training | LoRA on a frozen full-precision base, 16-bit, no QLoRA | Unsloth discourages 4-bit QLoRA on Qwen3.5; full fine-tuning costs ~4× VRAM | Evidence another method works better within memory |
 | Stages | One mixed ("stacked") SFT phase | A cited small-model study found it slightly better and more sample-efficient than phased training | A measured need for a second focused/preference pass |
 | System prompt | No system prompt in training, and no harness at runtime | The model is served directly by llama.cpp; there is nothing to inject one | A client that wants to supply context can; the model does not depend on it |

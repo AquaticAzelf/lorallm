@@ -1,6 +1,9 @@
 # v8 build status
 
-**TRAINING COMPLETE. BENCHMARK INVALID — RE-RUNNING WITH FIXED PROMPT.**
+**2B LINE FROZEN 2026-12-09 (tag `2b-line-freeze` at `17872e0`). Superseded by
+the 4B pivot — see `docs/v9_4b_build_status.md`.**
+
+TRAINING COMPLETE. BENCHMARK INVALID — RE-RUNNING WITH FIXED PROMPT.
 
 - Run: `uxie2000/lorallm-v8-full-training-run` COMPLETE, `ok: true`, 1,638 steps.
   Output downloaded to `.superpowers/kaggle-v8-output`.
