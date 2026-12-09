@@ -59,7 +59,7 @@ def _rows(path: Path) -> list[dict]:
         return [json.loads(line) for line in handle if line.strip()]
 
 
-THINK_OPEN = "<\u200bthink>\n\n\u200b"
+THINK_OPEN = "<think>\n\n</think>\n\n"
 
 
 def _prompt(text: str) -> str:
@@ -73,7 +73,7 @@ def _user_prompt(text: str) -> str:
     return segment.split("<|im_end|>")[0]
 
 
-THINK_CLOSE = "</\u200bthink>"
+THINK_CLOSE = "</think>"
 
 
 def _answer(text: str) -> str:

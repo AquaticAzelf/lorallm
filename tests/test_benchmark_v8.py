@@ -1,9 +1,12 @@
 """Pure-helper tests for scripts/benchmark_v8.py (no GPU, no model load)."""
 
+import json
+from pathlib import Path
+
 from scripts import benchmark_v8 as B
 
 ROW = ("<|im_start|>user\nWhat is 2 + 2?<|im_end|>\n<|im_start|>assistant\n"
-       "<\u200bthink>\n\n\u200b</\u200bthink>\n\n4<|im_end|>")
+       "<think>\n\n</think>\n\n4<|im_end|>")
 
 
 def test_prompt_rebuilds_pinned_prefix():
@@ -15,7 +18,7 @@ def test_prompt_rebuilds_pinned_prefix():
 
 def test_prompt_uses_last_assistant_turn():
     multi = ("<|im_start|>user\nfirst<|im_end|>\n<|im_start|>assistant\n"
-             "<\u200bthink>\n\n\u200b</\u200bthink>\n\nok<|im_end|>\n" + ROW)
+             "<think>\n\n</think>\n\nok<|im_end|>\n" + ROW)
     prompt = B._prompt(multi)
     assert "What is 2 + 2?" in prompt
     assert "ok<|im_end|>" in prompt  # earlier turn stays as context
@@ -23,8 +26,21 @@ def test_prompt_uses_last_assistant_turn():
     assert prompt.endswith(B.THINK_OPEN)
 
 
+def test_prompt_is_exact_prefix_of_real_train_row():
+    root = Path(__file__).resolve().parents[1]
+    train = root / "data" / "final_v8" / "train.jsonl"
+    for line in train.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if row.get("section") == "tools":
+            assert row["text"].startswith(B._prompt(row["text"]))
+            return
+    raise AssertionError("no tool row found in v8 train set")
+
+
 def test_answer_strips_think_block_and_eos():
-    assert B._answer("<\u200bthink>\n\n\u200b</\u200bthink>\n\nhello<|im_end|>") == "hello"
+    assert B._answer("<think>\n\n</think>\n\nhello<|im_end|>") == "hello"
 
 
 def test_tool_gate_accepts_valid_envelope():
