@@ -69,8 +69,11 @@ page contents instead of emitting envelopes — the format SFT must teach),
 stop_ok 1.000, no_tool_restraint 1.000. Benchmark path proven at 4B. The
 frontier-lite kernel is still running for the capability floor.
 
-G3 frontier-lite -> G4 masked control -> G5 capacity arms -> G6 soup ->
-G7 deployment gates. No full arm launches until G3 passes. Frontier-lite
+G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
+QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
+Beat-Nanbeige tactic stack: `docs/superpowers/specs/2026-12-10-beat-nanbeige-campaign.md`
+(distill-from-Nanbeige, self-improvement, DPO, GRPO pilot, grammar/MTP
+deployment exps). Frontier-lite
 suite implemented (`scripts/frontier_lite.py`, 841 items —
 643 when GPQA skips gated; ~45-75 min per checkpoint on T4): MMLU-Pro
 subset 180, GPQA Diamond full 198 (gated — needs HF terms acceptance or
