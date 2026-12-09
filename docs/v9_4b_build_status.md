@@ -1,6 +1,6 @@
 # v9_4b build status
 
-**PIVOT DESIGN COMPLETE. NOTHING LAUNCHED.**
+**G1 COMPLETE. G2 SMOKE QUEUED ON KAGGLE.**
 
 - Operator lifted the 2B-only restriction on 2026-12-09 and picked 4B as the
   main model size.
@@ -17,9 +17,20 @@
   the 2B `tool_valid = 0` anomaly under the corrected prompt is unresolved
   and is a G3 halt condition at 4B too.
 
+## Progress
+
+- G1 CPU prep DONE (commit `0624e06`): `v9_4b_masked_{r16,r64,lr2e4}`
+  configs/notebooks (1,750 steps), `v9_4b_preflight` smoke (25 steps, peak
+  memory + steps/sec prints), base-only benchmark notebook, validator/layout/
+  staging updates, benchmark BASE fail-loud, masked-tokenizer tests re-pointed
+  at the 4B snapshot and passing against it.
+- Training dataset `uxie2000/lorallm-v8-4b` created via
+  `scripts/stage_kaggle_dataset.py` (8 files, manifest-verified, `ready`).
+- G2 smoke kernel `uxie2000/lorallm-v9-4b-preflight`: QUEUED.
+- Probe2 (`uxie2000/lorallm-v8-probe2-tool-diagnostic`): still QUEUED.
+
 ## Next (gated, in order)
 
-G1 CPU prep (builder/configs/validators/staging fixes) -> G2 Kaggle smoke
-(~25 steps, memory/step-time/trainable-count) -> G3 stock-base benchmark ->
-G4 masked control -> G5 capacity arms -> G6 soup -> G7 deployment gates.
-No Kaggle launch without the previous gate passing.
+G2 smoke verdict (OOM? peak VRAM, sec/step, trainable count) -> G3
+stock-base benchmark -> G4 masked control -> G5 capacity arms -> G6 soup ->
+G7 deployment gates. No full arm launches until G2/G3 pass.
