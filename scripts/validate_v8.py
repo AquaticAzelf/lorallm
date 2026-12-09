@@ -19,7 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.generate_persona import TOOL_SCHEMAS, validate_tool_call  # noqa: E402
+from scripts.audit_contamination import audit as contamination_audit  # noqa: E402
+from scripts.tool_schemas import TOOL_SCHEMAS, validate_tool_call  # noqa: E402
 
 CONFIG_PATH = ROOT / "configs" / "dataset_v8.json"
 DATA_DIR = ROOT / "data" / "final_v8"
@@ -184,6 +185,8 @@ def main() -> int:
             if "text" not in row or not isinstance(row["text"], str):
                 fail(where, "row has no text")
                 continue
+            if "\u200b" in row["text"]:
+                fail(where, "row text contains U+200B zero-width space")
             if row["text"] in texts:
                 fail(where, "duplicate row text within the file")
             texts.add(row["text"])
@@ -323,6 +326,24 @@ def main() -> int:
         if overlap:
             fail(name, f"{len(overlap)} held-out prompts also appear in train: "
                        f"{sorted(overlap)[:3]}")
+
+    # ---- contamination audit (13-gram overlap with train) ----------------
+    audit_paths = [DATA_DIR / f"{name}.jsonl" for name in ("eval", "probe", "general")]
+    if (DATA_DIR / "train.jsonl").exists() and all(p.exists() for p in audit_paths):
+        try:
+            report = contamination_audit(DATA_DIR / "train.jsonl", audit_paths)
+        except Exception as exc:  # noqa: BLE001 - surface as a validation failure
+            fail("contamination", f"audit failed to run: {exc}")
+        else:
+            for file_name, entry in report.items():
+                if entry["flagged_prompts"]:
+                    fail(file_name, "contamination audit flagged "
+                         f"{len(entry['flagged_prompts'])} prompt(s): "
+                         f"{entry['flagged_prompts'][:5]}")
+                if entry["flagged_answers"]:
+                    warn(file_name, "contamination audit flagged "
+                         f"{len(entry['flagged_answers'])} answer(s): "
+                         f"{entry['flagged_answers'][:5]}")
 
     # ---- summary ---------------------------------------------------------
     print("v8 dataset validation")
