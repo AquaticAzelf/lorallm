@@ -83,6 +83,14 @@ def test_general_exact_and_contains():
     assert B._general_ok({"check": "contains", "expected": "69"}, "69 years old.")
 
 
+def test_limited_keeps_n_per_gate():
+    rows = ([{"gate": "a"}, {"gate": "a"}, {"gate": "a"},
+             {"gate": "b"}, {"gate": "b"}])
+    kept = B._limited(rows, 2)
+    assert [row["gate"] for row in kept] == ["a", "a", "b", "b"]
+    assert B._limited(rows, None) == rows
+
+
 def test_score_answer_dispatch():
     row = {"gate": "tool_valid", "expected_tool": "current_time"}
     assert B.score_answer(row, '{"tool": "current_time", "arguments": {}}', "")

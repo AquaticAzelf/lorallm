@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import defaultdict
@@ -22,10 +23,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:  # allow running as a script
     sys.path.insert(0, str(ROOT))
-BASE = Path(
+BASE = Path(os.environ.get(
+    "LORALLM_BASE",
     r"C:\Users\Azelf\.cache\huggingface\hub\models--huihui-ai--Huihui-Qwen3.5-2B-abliterated"
-    r"\snapshots\b2e291a65f29a9b148981fa5299caea5d35bd4c8"
-)
+    r"\snapshots\b2e291a65f29a9b148981fa5299caea5d35bd4c8",
+))
 ADAPTER_V8_DEFAULT = Path(
     r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v8-output"
     r"\lorallm_full\adapter_best"
@@ -218,7 +220,7 @@ def generate(model, tok, text: str, max_new: int = 96) -> str:
     return _answer(tok.decode(out[0][len(ids):], skip_special_tokens=True))
 
 
-MAX_SEQ = 1024
+MAX_SEQ = 512  # held-out prompts are <=177 tokens; keeps the 6 GB card happy
 
 
 def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
@@ -256,12 +258,25 @@ def load_base_model(load_4bit: bool = False):
     return model, tok
 
 
+def _limited(rows: list[dict], limit: int | None) -> list[dict]:
+    """Keep up to `limit` rows per gate (or all rows when no limit)."""
+    if not limit:
+        return rows
+    kept: dict[str, int] = {}
+    chosen = []
+    for row in rows:
+        key = row.get("gate") or row.get("area") or row.get("probe_slice", "")
+        if kept.get(key, 0) >= limit:
+            continue
+        kept[key] = kept.get(key, 0) + 1
+        chosen.append(row)
+    return chosen
+
+
 def capture(model, tok, out: Path, max_new: int, limit: int | None) -> dict:
     result = {}
     for name, path in (("eval", EVAL), ("general", GENERAL), ("probe", PROBE)):
-        rows = _rows(path)
-        if limit:
-            rows = rows[:limit]
+        rows = _limited(_rows(path), limit)
         result[name] = score_rows(model, tok, rows, max_new=max_new)
         print(f"{name}: overall {result[name]['overall']:.3f}")
         for gate, stats in result[name]["per_gate"].items():
@@ -277,23 +292,26 @@ def rank_checkpoints(trainer_dir: Path, limit: int, max_new: int,
         (path for path in trainer_dir.glob("checkpoint-*") if path.is_dir()),
         key=lambda path: int(path.name.split("-")[1]),
     )
-    rows = _rows(EVAL)
-    chosen = []
-    seen: set[str] = set()
-    for row in rows:
-        if row["gate"] in seen:
-            continue
-        seen.add(row["gate"])
-        chosen.extend([r for r in rows if r["gate"] == row["gate"]][:limit])
+    chosen = _limited(_rows(EVAL), limit)
     print(f"ranking {len(checkpoints)} checkpoints on {len(chosen)} gate rows")
+    import subprocess
+    import sys
+    import tempfile
+    ranked = []
     for checkpoint in checkpoints:
-        model, tok = load_adapter_model(checkpoint, load_4bit)
-        result = score_rows(model, tok, chosen, max_new=max_new)
-        print(f"{checkpoint.name}: overall {result['overall']:.3f} "
-              f"{ {gate: round(stats['rate'], 3) for gate, stats in result['per_gate'].items()} }")
-        del model
-        import torch
-        torch.cuda.empty_cache()
+        out = Path(tempfile.gettempdir()) / f"rank-{checkpoint.name}.json"
+        # One process per checkpoint: the 6 GB card cannot reliably release a
+        # previous model before the next load.
+        subprocess.run([sys.executable, __file__, "--only", "adapter",
+                        "--adapter", str(checkpoint), "--limit", str(limit),
+                        "--max-new", str(max_new), "--out", str(out)],
+                       check=True)
+        result = json.loads(out.read_text(encoding="utf-8"))
+        scores = {key: value["overall"] for key, value in result.items()}
+        overall = sum(scores.values()) / len(scores)
+        ranked.append((overall, checkpoint.name))
+        print(f"{checkpoint.name}: overall {overall:.3f} {scores}")
+    print("ranking:", sorted(ranked, reverse=True))
 
 
 def main() -> None:
