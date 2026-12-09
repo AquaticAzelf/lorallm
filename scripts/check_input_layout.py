@@ -36,6 +36,9 @@ INPUT_ROOTS = {
     "v8": "/kaggle/input/datasets/uxie2000/lorallm-v8",
     "v9_r64": "/kaggle/input/datasets/uxie2000/lorallm-v8",
     "v9_lr2e4": "/kaggle/input/datasets/uxie2000/lorallm-v8",
+    "v9_masked_r16": "/kaggle/input/datasets/uxie2000/lorallm-v8",
+    "v9_masked_r64": "/kaggle/input/datasets/uxie2000/lorallm-v8",
+    "v9_masked_lr2e4": "/kaggle/input/datasets/uxie2000/lorallm-v8",
 }
 
 # Files that must be present at the root of the attached Kaggle dataset. The
@@ -105,6 +108,27 @@ PROFILE_FILES = {
     ),
     "v9_lr2e4": (
         "configs/kaggle_full_v9_lr2e4.json",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final_v8/train.jsonl",
+        "data/final_v8/eval.jsonl",
+    ),
+    "v9_masked_r16": (
+        "configs/kaggle_full_v9_masked_r16.json",
+        "scripts/masked_dataset.py",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final_v8/train.jsonl",
+        "data/final_v8/eval.jsonl",
+    ),
+    "v9_masked_r64": (
+        "configs/kaggle_full_v9_masked_r64.json",
+        "scripts/masked_dataset.py",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final_v8/train.jsonl",
+        "data/final_v8/eval.jsonl",
+    ),
+    "v9_masked_lr2e4": (
+        "configs/kaggle_full_v9_masked_lr2e4.json",
+        "scripts/masked_dataset.py",
         "scripts/qwen35_chat_template.jinja",
         "data/final_v8/train.jsonl",
         "data/final_v8/eval.jsonl",
