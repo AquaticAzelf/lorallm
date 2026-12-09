@@ -1,6 +1,6 @@
 # v9_4b build status
 
-**G1 COMPLETE. G2 SMOKE QUEUED ON KAGGLE.**
+**G1 + G2 COMPLETE (PASS). G3 NEXT.**
 
 - Operator lifted the 2B-only restriction on 2026-12-09 and picked 4B as the
   main model size.
@@ -26,11 +26,23 @@
   at the 4B snapshot and passing against it.
 - Training dataset `uxie2000/lorallm-v8-4b` created via
   `scripts/stage_kaggle_dataset.py` (8 files, manifest-verified, `ready`).
-- G2 smoke kernel `uxie2000/lorallm-v9-4b-preflight`: QUEUED.
-- Probe2 (`uxie2000/lorallm-v8-probe2-tool-diagnostic`): still QUEUED.
+- G2 smoke kernel `uxie2000/lorallm-v9-4b-preflight`: COMPLETE, `ok: true`.
+  Peak CUDA memory 9.30 GB (no OOM, no FP32 blowup on T4), 25 steps in
+  240.7s (9.6 s/step -> ~4.7h projected per 1,750-step arm), trainable
+  21,233,664 params (1.95x the 2B r16 count of 10,911,744), loss finite and
+  decreasing (1.690 -> 1.172 over the logged points). G2 PASS.
+- Probe2 (`lorallm-v8-probe2-tool-diagnostic`): DELETED 2026-12-09 while
+  still QUEUED. It diagnosed a frozen 2B artifact on pre-fix data; the G3
+  stock-4B benchmark tests the same halt condition (`tool_valid` ~0) on the
+  actual shipped model/data, so probe2 could not change any decision.
 
 ## Next (gated, in order)
 
-G2 smoke verdict (OOM? peak VRAM, sec/step, trainable count) -> G3
-stock-base benchmark -> G4 masked control -> G5 capacity arms -> G6 soup ->
-G7 deployment gates. No full arm launches until G2/G3 pass.
+G3 stock-base benchmark (custom held-out sets + frontier-lite suite, see
+`docs/code_review_2026-12-09.md` follow-ups) -> G4 masked control -> G5
+capacity arms -> G6 soup -> G7 deployment gates. No full arm launches until
+G3 passes. Frontier-lite suite selected by research (821 items, ~45-60 min
+per checkpoint on T4): MMLU-Pro subset, GPQA Diamond full (gated — needs HF
+terms acceptance or drop, never mirror), GSM8K canary, AIME 2026 + HMMT
+Feb 2026, LiveCodeBench latest-60, HumanEval+ subset, IFBench, BFCL-lite
+prompt-mode subset. Implementation pending.
