@@ -79,6 +79,12 @@ V7_REPORT_PATH = ROOT / "docs" / "kaggle_full_v7_static_report.json"
 V8_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v8.json"
 V8_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v8.ipynb"
 V8_REPORT_PATH = ROOT / "docs" / "kaggle_full_v8_static_report.json"
+V9_R64_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_r64.json"
+V9_R64_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_r64.ipynb"
+V9_R64_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_r64_static_report.json"
+V9_LR_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_lr2e4.json"
+V9_LR_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_lr2e4.ipynb"
+V9_LR_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_lr2e4_static_report.json"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
 FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
@@ -227,6 +233,32 @@ PROFILES = {
             "generation_gate_checkpoint_selected", "saved_checkpoints",
         ),
     },
+    "v9_r64": {
+        "config": V9_R64_CONFIG_PATH,
+        "notebook": V9_R64_NOTEBOOK_PATH,
+        "report": V9_R64_REPORT_PATH,
+        "name": "kaggle_full_v9_r64",
+        "max_steps": 1638,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1638", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+        ),
+    },
+    "v9_lr2e4": {
+        "config": V9_LR_CONFIG_PATH,
+        "notebook": V9_LR_NOTEBOOK_PATH,
+        "report": V9_LR_REPORT_PATH,
+        "name": "kaggle_full_v9_lr2e4",
+        "max_steps": 1638,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1638", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+        ),
+    },
 }
 
 FLAG_RE = re.compile(r"(?<![\w/])(--[A-Za-z][A-Za-z0-9-]*|-[A-Za-z])(?![A-Za-z0-9])")
@@ -277,6 +309,8 @@ V5_RECIPE_PINS = dict(V3_RECIPE_PINS)
 V6_RECIPE_PINS = {**V5_RECIPE_PINS, "load_best_model_at_end": False}
 V7_RECIPE_PINS = dict(V6_RECIPE_PINS)
 V8_RECIPE_PINS = {**V7_RECIPE_PINS, "save_steps": 200, "eval_steps": 200}
+V9_R64_RECIPE_PINS = {**V8_RECIPE_PINS, "lora_rank": 64}
+V9_LR_RECIPE_PINS = {**V8_RECIPE_PINS, "learning_rate": 2e-4}
 
 
 def _load_json(path: Path) -> dict:
@@ -360,17 +394,17 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
     else:
         # Full profile: the config IS the canonical spec, so check the recipe
         # pins directly (not against itself).
-        pins = V8_RECIPE_PINS if profile == "v8" else (
-            V7_RECIPE_PINS if profile == "v7" else (
-                V6_RECIPE_PINS if profile == "v6" else (
-                    V5_RECIPE_PINS if profile == "v5" else (
-                        V4_RECIPE_PINS if profile == "v4" else (
-                            V3_RECIPE_PINS if profile == "v3" else FULL_RECIPE_PINS
-                        )
-                    )
-                )
-            )
-        )
+        recipe_pins = {
+            "v9_r64": V9_R64_RECIPE_PINS,
+            "v9_lr2e4": V9_LR_RECIPE_PINS,
+            "v8": V8_RECIPE_PINS,
+            "v7": V7_RECIPE_PINS,
+            "v6": V6_RECIPE_PINS,
+            "v5": V5_RECIPE_PINS,
+            "v4": V4_RECIPE_PINS,
+            "v3": V3_RECIPE_PINS,
+        }
+        pins = recipe_pins.get(profile, FULL_RECIPE_PINS)
         for key, value in sorted(pins.items()):
             if cfg.get(key) != value:
                 errors.append(
@@ -404,7 +438,7 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
         expected_train, expected_eval = "data/final_v6/train.jsonl", "data/final_v6/eval.jsonl"
     elif profile == "v7":
         expected_train, expected_eval = "data/final_v7/train.jsonl", "data/final_v7/eval.jsonl"
-    elif profile == "v8":
+    elif profile in ("v8", "v9_r64", "v9_lr2e4"):
         expected_train, expected_eval = "data/final_v8/train.jsonl", "data/final_v8/eval.jsonl"
     else:
         expected_train, expected_eval = "data/final/train.jsonl", "data/final/eval.jsonl"
