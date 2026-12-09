@@ -218,6 +218,9 @@ def generate(model, tok, text: str, max_new: int = 96) -> str:
     return _answer(tok.decode(out[0][len(ids):], skip_special_tokens=True))
 
 
+MAX_SEQ = 1024
+
+
 def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
     import torch
     from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
@@ -227,8 +230,8 @@ def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
     if not (adapter_dir / "adapter_model.safetensors").is_file():
         raise FileNotFoundError(f"adapter not found: {adapter_dir}")
     model, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=2048, dtype=torch.float16,
-        load_in_4bit=load_4bit,
+        str(BASE), max_seq_length=MAX_SEQ, dtype=torch.bfloat16,
+        load_in_4bit=load_4bit, offload_layers="auto",
     )
     cfg = LoraConfig.from_pretrained(str(adapter_dir))
     model = get_peft_model(model, cfg)
@@ -246,8 +249,8 @@ def load_base_model(load_4bit: bool = False):
     from unsloth import FastLanguageModel
 
     model, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=2048, dtype=torch.float16,
-        load_in_4bit=load_4bit,
+        str(BASE), max_seq_length=MAX_SEQ, dtype=torch.bfloat16,
+        load_in_4bit=load_4bit, offload_layers="auto",
     )
     model.eval()
     return model, tok
