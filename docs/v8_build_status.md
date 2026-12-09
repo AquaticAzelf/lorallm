@@ -11,6 +11,10 @@
 - Contamination audit (`scripts/audit_contamination.py`): no held-out prompt
   leakage; 16 eval and 20 general answers reuse train templates exactly (a
   test-validity issue for v9, not prompt contamination).
+- Local scoring on the RTX 3050 is not practical: BF16 + layer offload runs at
+  roughly 1 token/s (about 4.5 h for one checkpoint, ~22 h for five), so the run
+  was stopped. Checkpoint 400 partial: eval 0.578, general 0.375, probe 0.875.
+  Scoring moves to the Kaggle T4 kernel `uxie2000/lorallm-v8-benchmark`.
 
 Historical submission details:
 
