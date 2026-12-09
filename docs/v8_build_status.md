@@ -1,6 +1,18 @@
 # v8 build status
 
-**SUBMITTED. KERNEL `uxie2000/lorallm-v8-full-training-run` IS RUNNING.**
+**TRAINING COMPLETE. NOT YET BENCHMARKED.**
+
+- Run: `uxie2000/lorallm-v8-full-training-run` COMPLETE, `ok: true`, 1,638 steps.
+  Output downloaded to `.superpowers/kaggle-v8-output`.
+- Checkpoints kept: 400, 1200, 1400, 1600, 1638; final adapter saved.
+- Loss 1.948 -> 0.935 (min 0.790).
+- The T4 reported `bf16_supported: False`; the run still completed in bfloat16.
+  Future runs should consider FP16 with loss scaling.
+- Contamination audit (`scripts/audit_contamination.py`): no held-out prompt
+  leakage; 16 eval and 20 general answers reuse train templates exactly (a
+  test-validity issue for v9, not prompt contamination).
+
+Historical submission details:
 
 - Dataset: `uxie2000/lorallm-v8` (private, `ready`): config, chat template,
   13,100 train rows, 320 eval rows.
