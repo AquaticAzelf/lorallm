@@ -10,6 +10,9 @@ from scripts.stage_kaggle_dataset import pinned_files, sha256_of, stage
 
 def test_pinned_files_training_and_benchmark():
     assert "configs/kaggle_full_v8.json" in pinned_files("training", "v8")
+    assert "scripts/masked_dataset.py" in pinned_files("training", "v8")
+    assert "scripts/masked_dataset.py" in pinned_files(
+        "training", "v9_4b_masked_r16")
     assert "data/final_v8/train.jsonl" in pinned_files("training", "v8")
     bench = pinned_files("benchmark", None)
     assert "scripts/benchmark_v8.py" in bench

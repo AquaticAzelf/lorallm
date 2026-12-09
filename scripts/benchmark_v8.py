@@ -23,11 +23,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:  # allow running as a script
     sys.path.insert(0, str(ROOT))
-BASE = Path(os.environ.get(
-    "LORALLM_BASE",
-    r"C:\Users\Azelf\.cache\huggingface\hub\models--huihui-ai--Huihui-Qwen3.5-2B-abliterated"
-    r"\snapshots\b2e291a65f29a9b148981fa5299caea5d35bd4c8",
-))
+# No silent default base: loaders fail loud unless LORALLM_BASE is set
+# (see _require_base). BASE mirrors the env at import time for introspection.
+BASE = Path(os.environ["LORALLM_BASE"]) if os.environ.get("LORALLM_BASE") else None
+# Legacy 2B v8 adapter path (kept only for old v8 adapter scoring).
 ADAPTER_V8_DEFAULT = Path(
     r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v8-output"
     r"\lorallm_full\adapter_best"
@@ -272,10 +271,23 @@ def generate(model, tok, text: str, max_new: int = 96) -> str:
     return _answer(tok.decode(out[0][len(ids):], skip_special_tokens=True))
 
 
-MAX_SEQ = 512  # held-out prompts are <=177 tokens; keeps the 6 GB card happy
+MAX_SEQ = 512  # measured held-out max prompt is 190 tokens; keeps the card happy
+
+
+def _require_base() -> Path:
+    """Return the env-pinned base snapshot; fail loud when unset."""
+    env_base = os.environ.get("LORALLM_BASE")
+    if not env_base:
+        raise RuntimeError(
+            "LORALLM_BASE is not set: set LORALLM_BASE to the base model "
+            "snapshot directory (e.g. the Huihui-Qwen3.5-4B-abliterated "
+            "snapshot) before loading a model; there is no silent 2B default"
+        )
+    return Path(env_base)
 
 
 def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
+    base = _require_base()
     import torch
     from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
     from safetensors.torch import load_file
@@ -284,7 +296,7 @@ def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
     if not (adapter_dir / "adapter_model.safetensors").is_file():
         raise FileNotFoundError(f"adapter not found: {adapter_dir}")
     model, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=MAX_SEQ, dtype=torch.bfloat16,
+        str(base), max_seq_length=MAX_SEQ, dtype=torch.bfloat16,
         load_in_4bit=load_4bit, offload_layers="auto",
     )
     cfg = LoraConfig.from_pretrained(str(adapter_dir))
@@ -299,11 +311,12 @@ def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
 
 
 def load_base_model(load_4bit: bool = False):
+    base = _require_base()
     import torch
     from unsloth import FastLanguageModel
 
     model, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=MAX_SEQ, dtype=torch.bfloat16,
+        str(base), max_seq_length=MAX_SEQ, dtype=torch.bfloat16,
         load_in_4bit=load_4bit, offload_layers="auto",
     )
     model.eval()

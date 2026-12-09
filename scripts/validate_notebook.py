@@ -94,6 +94,18 @@ V9_MASKED_R64_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_masked_r64_static_re
 V9_MASKED_LR_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_masked_lr2e4.json"
 V9_MASKED_LR_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_masked_lr2e4.ipynb"
 V9_MASKED_LR_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_masked_lr2e4_static_report.json"
+V9_4B_MASKED_R16_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_masked_r16.json"
+V9_4B_MASKED_R16_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_masked_r16.ipynb"
+V9_4B_MASKED_R16_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_masked_r16_static_report.json"
+V9_4B_MASKED_R64_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_masked_r64.json"
+V9_4B_MASKED_R64_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_masked_r64.ipynb"
+V9_4B_MASKED_R64_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_masked_r64_static_report.json"
+V9_4B_MASKED_LR_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_masked_lr2e4.json"
+V9_4B_MASKED_LR_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_masked_lr2e4.ipynb"
+V9_4B_MASKED_LR_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_masked_lr2e4_static_report.json"
+V9_4B_PREFLIGHT_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_preflight.json"
+V9_4B_PREFLIGHT_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_preflight.ipynb"
+V9_4B_PREFLIGHT_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_preflight_static_report.json"
 REPORT_PATH = ROOT / "docs" / "kaggle_preflight_static_report.json"
 FULL_REPORT_PATH = ROOT / "docs" / "kaggle_full_static_report.json"
 
@@ -313,6 +325,68 @@ PROFILES = {
             "expand_rendered_texts", "len(train_examples) == 14000",
         ),
     },
+    "v9_4b_masked_r16": {
+        "config": V9_4B_MASKED_R16_CONFIG_PATH,
+        "notebook": V9_4B_MASKED_R16_NOTEBOOK_PATH,
+        "report": V9_4B_MASKED_R16_REPORT_PATH,
+        "name": "kaggle_full_v9_4b_masked_r16",
+        "max_steps": 1750,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1750", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+            "completion_only_loss=True", "assistant_only_loss=False",
+            "expand_rendered_texts", "len(train_examples) == 14000",
+        ),
+    },
+    "v9_4b_masked_r64": {
+        "config": V9_4B_MASKED_R64_CONFIG_PATH,
+        "notebook": V9_4B_MASKED_R64_NOTEBOOK_PATH,
+        "report": V9_4B_MASKED_R64_REPORT_PATH,
+        "name": "kaggle_full_v9_4b_masked_r64",
+        "max_steps": 1750,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1750", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+            "completion_only_loss=True", "assistant_only_loss=False",
+            "expand_rendered_texts", "len(train_examples) == 14000",
+        ),
+    },
+    "v9_4b_masked_lr2e4": {
+        "config": V9_4B_MASKED_LR_CONFIG_PATH,
+        "notebook": V9_4B_MASKED_LR_NOTEBOOK_PATH,
+        "report": V9_4B_MASKED_LR_REPORT_PATH,
+        "name": "kaggle_full_v9_4b_masked_lr2e4",
+        "max_steps": 1750,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 1750", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+            "completion_only_loss=True", "assistant_only_loss=False",
+            "expand_rendered_texts", "len(train_examples) == 14000",
+        ),
+    },
+    "v9_4b_preflight": {
+        "config": V9_4B_PREFLIGHT_CONFIG_PATH,
+        "notebook": V9_4B_PREFLIGHT_NOTEBOOK_PATH,
+        "report": V9_4B_PREFLIGHT_REPORT_PATH,
+        "name": "kaggle_full_v9_4b_preflight",
+        "max_steps": 25,
+        "warmup_steps": 5,
+        "markers": (
+            "MAX_STEPS == 25", "warmup_steps == 5",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+            "completion_only_loss=True", "assistant_only_loss=False",
+            "expand_rendered_texts", "len(train_examples) == 14000",
+            "elapsed_seconds", "torch.cuda.max_memory_allocated",
+            "steps_per_sec",
+        ),
+    },
 }
 
 FLAG_RE = re.compile(r"(?<![\w/])(--[A-Za-z][A-Za-z0-9-]*|-[A-Za-z])(?![A-Za-z0-9])")
@@ -372,6 +446,11 @@ V9_LR_RECIPE_PINS = {**V8_RECIPE_PINS, "learning_rate": 2e-4}
 V9_MASKED_R16_RECIPE_PINS = dict(V8_RECIPE_PINS)
 V9_MASKED_R64_RECIPE_PINS = {**V8_RECIPE_PINS, "lora_rank": 64}
 V9_MASKED_LR_RECIPE_PINS = {**V8_RECIPE_PINS, "learning_rate": 2e-4}
+# 4B masked arms: mirror the v9 masked pins exactly (same recipe, 4B base).
+V9_4B_MASKED_R16_RECIPE_PINS = dict(V8_RECIPE_PINS)
+V9_4B_MASKED_R64_RECIPE_PINS = {**V8_RECIPE_PINS, "lora_rank": 64}
+V9_4B_MASKED_LR_RECIPE_PINS = {**V8_RECIPE_PINS, "learning_rate": 2e-4}
+V9_4B_PREFLIGHT_RECIPE_PINS = dict(V9_4B_MASKED_R16_RECIPE_PINS)
 
 
 def _load_json(path: Path) -> dict:
@@ -459,6 +538,10 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
             "v9_masked_r16": V9_MASKED_R16_RECIPE_PINS,
             "v9_masked_r64": V9_MASKED_R64_RECIPE_PINS,
             "v9_masked_lr2e4": V9_MASKED_LR_RECIPE_PINS,
+            "v9_4b_masked_r16": V9_4B_MASKED_R16_RECIPE_PINS,
+            "v9_4b_masked_r64": V9_4B_MASKED_R64_RECIPE_PINS,
+            "v9_4b_masked_lr2e4": V9_4B_MASKED_LR_RECIPE_PINS,
+            "v9_4b_preflight": V9_4B_PREFLIGHT_RECIPE_PINS,
             "v9_r64": V9_R64_RECIPE_PINS,
             "v9_lr2e4": V9_LR_RECIPE_PINS,
             "v8": V8_RECIPE_PINS,
@@ -503,7 +586,9 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
     elif profile == "v7":
         expected_train, expected_eval = "data/final_v7/train.jsonl", "data/final_v7/eval.jsonl"
     elif profile in ("v8", "v9_r64", "v9_lr2e4", "v9_masked_r16",
-                     "v9_masked_r64", "v9_masked_lr2e4"):
+                     "v9_masked_r64", "v9_masked_lr2e4",
+                     "v9_4b_masked_r16", "v9_4b_masked_r64",
+                     "v9_4b_masked_lr2e4", "v9_4b_preflight"):
         expected_train, expected_eval = "data/final_v8/train.jsonl", "data/final_v8/eval.jsonl"
     else:
         expected_train, expected_eval = "data/final/train.jsonl", "data/final/eval.jsonl"

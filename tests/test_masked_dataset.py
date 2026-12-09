@@ -1,7 +1,8 @@
 """CPU tests for scripts/masked_dataset.py (v9 masked-loss expansion).
 
 Pure-string tests always run. Tokenizer tests use the real
-huihui-ai/Huihui-Qwen3.5-2B-abliterated tokenizer from the local HF cache:
+huihui-ai/Huihui-Qwen3.5-4B-abliterated tokenizer from the local HF cache
+(env ``LORALLM_TEST_TOKENIZER_SNAPSHOT``, else globbed 4B snapshots):
 directly via transformers when importable, otherwise by shelling out to
 .superpowers/train-venv (which has transformers but no pytest; this venv
 has pytest but no transformers). They skip gracefully when neither the
@@ -15,6 +16,7 @@ prefix -100 (completion_only_loss=True).
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -31,11 +33,36 @@ from scripts.masked_dataset import (  # noqa: E402
     expand_rendered_texts,
 )
 
-SNAPSHOT = Path(
-    r"C:\Users\Azelf\.cache\huggingface\hub"
-    r"\models--huihui-ai--Huihui-Qwen3.5-2B-abliterated"
-    r"\snapshots\b2e291a65f29a9b148981fa5299caea5d35bd4c8"
-)
+def _find_tokenizer_snapshot() -> Path:
+    env_snapshot = os.environ.get("LORALLM_TEST_TOKENIZER_SNAPSHOT")
+    if env_snapshot:
+        return Path(env_snapshot)
+    hub_roots: list[Path] = []
+    if os.environ.get("HF_HUB_CACHE"):
+        hub_roots.append(Path(os.environ["HF_HUB_CACHE"]))
+    if os.environ.get("HF_HOME"):
+        hub_roots.append(Path(os.environ["HF_HOME"]) / "hub")
+    hub_roots.append(Path.home() / ".cache" / "huggingface" / "hub")
+    model_dir = "models--huihui-ai--Huihui-Qwen3.5-4B-abliterated"
+    for hub_root in hub_roots:
+        snapshots_dir = hub_root / model_dir / "snapshots"
+        if snapshots_dir.is_dir():
+            dirs = sorted(p for p in snapshots_dir.glob("*") if p.is_dir())
+            with_tokenizer = [
+                p for p in dirs
+                if (p / "tokenizer_config.json").is_file()
+                or (p / "tokenizer.json").is_file()
+            ]
+            candidates = with_tokenizer or dirs
+            if candidates:
+                preferred = snapshots_dir / "5581467dfd52bf338c782006a6cdce05c42594be"
+                if preferred in candidates:
+                    return preferred
+                return candidates[0]
+    return hub_roots[-1] / model_dir / "snapshots" / "5581467dfd52bf338c782006a6cdce05c42594be"
+
+
+SNAPSHOT = _find_tokenizer_snapshot()
 TRAIN_PY = ROOT / ".superpowers" / "train-venv" / "Scripts" / "python.exe"
 if not TRAIN_PY.is_file():
     TRAIN_PY = ROOT / ".superpowers" / "train-venv" / "bin" / "python"

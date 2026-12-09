@@ -8,8 +8,10 @@ before running, so a stale snapshot fails loudly instead of silently.
 
 Examples:
     python scripts/stage_kaggle_dataset.py --purpose training --run v8 --out stage/v8
-    python scripts/stage_kaggle_dataset.py --purpose training --run v9_masked_r16 \
-        --out stage/v9m --extra-files scripts/masked_dataset.py
+    python scripts/stage_kaggle_dataset.py --purpose training --run v9_4b_masked_r16 \
+        --out stage/v9_4b --extra-files configs/kaggle_full_v9_4b_masked_r64.json \
+        --extra-files configs/kaggle_full_v9_4b_masked_lr2e4.json \
+        --extra-files configs/kaggle_full_v9_4b_preflight.json
     python scripts/stage_kaggle_dataset.py --purpose benchmark \
         --out stage/bench --checkpoints .superpowers/kaggle-v8-output/lorallm_full/trainer
 """
@@ -42,6 +44,7 @@ def pinned_files(purpose: str, run: str | None) -> list[str]:
             raise ValueError("--run is required for training staging")
         return [
             f"configs/kaggle_full_{run}.json",
+            "scripts/masked_dataset.py",
             "scripts/qwen35_chat_template.jinja",
             "data/final_v8/train.jsonl",
             "data/final_v8/eval.jsonl",
