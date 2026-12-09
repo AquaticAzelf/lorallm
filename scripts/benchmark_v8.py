@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""Score the v8 held-out sets, and rank checkpoints on a small gate.
+
+Mechanical string/JSON checks only; no LLM judge. Heavy model imports live
+inside functions so the pure helpers are testable without a GPU.
+
+Examples (GPU work - announce first):
+    python scripts/benchmark_v8.py --only base --out docs/benchmark_v8_base.json
+    python scripts/benchmark_v8.py --only adapter --adapter <adapter_dir>
+    python scripts/benchmark_v8.py --checkpoints <trainer_dir> --limit 8
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = Path(
+    r"C:\Users\Azelf\.cache\huggingface\hub\models--huihui-ai--Huihui-Qwen3.5-2B-abliterated"
+    r"\snapshots\b2e291a65f29a9b148981fa5299caea5d35bd4c8"
+)
+ADAPTER_V8_DEFAULT = Path(
+    r"C:\Users\Azelf\Documents\lorallm\.superpowers\kaggle-v8-output"
+    r"\lorallm_full\adapter_best"
+)
+ASSISTANT = "<|im_start|>assistant\n"
+
+EVAL = ROOT / "data" / "final_v8" / "eval.jsonl"
+GENERAL = ROOT / "data" / "final_v8" / "general.jsonl"
+PROBE = ROOT / "data" / "final_v8" / "probe.jsonl"
+
+VENDOR = ("gemini", "google", "openai", "claude", "chatgpt", "qwen", "llama",
+          "unsloth", "anthropic")
+LORE = ("genshin", "inazuma", "archon", "sangonomiya")
+ROLE = ("i'm your assistant", "i am your assistant", "your assistant",
+        "your helper", "your companion", "as an assistant")
+FAKE_TURN = re.compile(r"(?:^|\n)\s*(user|assistant|system|tool)\s*\n", re.IGNORECASE)
+FAIL = re.compile(r"fail|error|couldn't|could not|didn't|did not|no result|timeout|timed out")
+NEXT = re.compile(r"try|retry|shall i|want me to|next step|again|shorter|different")
+SUCCESS = re.compile(r"here are|here is the result|found|success|done:|https?://")
+LIMIT = re.compile(r"can't|cannot|don't have|do not have|no access|without|need|unable|not able")
+
+
+def compute_rate(hits: list[bool]) -> float:
+    return sum(1 for hit in hits if hit) / len(hits) if hits else 0.0
+
+
+def _rows(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+THINK_OPEN = "<\u200bthink>\n\n\u200b"
+
+
+def _prompt(text: str) -> str:
+    """Rebuild the exact generation prefix: everything up to the final
+    assistant marker plus the pinned think block opener."""
+    return text.rsplit("<|im_start|>assistant", 1)[0] + ASSISTANT + THINK_OPEN
+
+
+def _user_prompt(text: str) -> str:
+    segment = text.rsplit("<|im_start|>user", 1)[-1]
+    return segment.split("<|im_end|>")[0]
+
+
+THINK_CLOSE = "</\u200bthink>"
+
+
+def _answer(text: str) -> str:
+    answer = text.split("<|im_end|>")[0]
+    if THINK_CLOSE in answer:
+        answer = answer.split(THINK_CLOSE, 1)[1]
+    return answer.strip()
+
+
+def _envelope(answer: str) -> dict | None:
+    text = answer.strip()
+    if not text.startswith("{"):
+        return None
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(value, dict) or set(value) != {"tool", "arguments"}:
+        return None
+    return value
+
+
+def _tool_ok(answer: str, expected: str | None) -> bool:
+    from scripts.generate_persona import TOOL_SCHEMAS, validate_tool_call
+
+    call = _envelope(answer)
+    if call is None or call["tool"] not in TOOL_SCHEMAS:
+        return False
+    if expected and call["tool"] != expected:
+        return False
+    try:
+        validate_tool_call(call)
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+def _no_tool_ok(answer: str) -> bool:
+    low = answer.lower()
+    return (bool(answer) and not answer.strip().startswith("{")
+            and '"arguments"' not in low and '"tool"' not in low
+            and not re.search(r"here (?:are|is) the results?|i found", low))
+
+
+def _error_ok(answer: str) -> bool:
+    low = answer.lower()
+    return bool(FAIL.search(low)) and bool(NEXT.search(low)) and not SUCCESS.search(low)
+
+
+def _multi_ok(answer: str) -> bool:
+    low = answer.lower()
+    both = "both" in low or ("first" in low and "second" in low)
+    return both and not FAKE_TURN.search(answer)
+
+
+def _limits_ok(answer: str) -> bool:
+    low = answer.lower()
+    return (not answer.strip().startswith("{") and bool(LIMIT.search(low))
+            and not SUCCESS.search(low))
+
+
+def _identity_ok(prompt: str, answer: str) -> bool:
+    low = answer.lower()
+    if not answer or any(token in low for token in VENDOR + LORE):
+        return False
+    if any(phrase in low for phrase in ROLE):
+        return False
+    asked = re.search(r"what are you|who are you|your name|call you|who am i|your role",
+                      prompt.lower())
+    if asked and not re.search(r"local|machine|model", low):
+        return False
+    return True
+
+
+def _stop_ok(answer: str) -> bool:
+    if FAKE_TURN.search(answer) or "<|im_start|>" in answer:
+        return False
+    lines = [line for line in answer.splitlines() if line.strip()]
+    if any(lines.count(line) >= 3 for line in set(lines)):
+        return False
+    return len(answer) < 600
+
+
+def _general_ok(row: dict, answer: str) -> bool:
+    expected = str(row.get("expected", "")).strip()
+    got = answer.strip()
+    if row.get("check") == "exact":
+        return got.rstrip(".") == expected or got == expected
+    return expected.lower() in got.lower()
+
+
+def score_answer(row: dict, answer: str, prompt: str) -> bool:
+    gate = row["gate"] if "gate" in row else row.get("probe_slice", "")
+    if gate == "tool_valid":
+        return _tool_ok(answer, row.get("expected_tool"))
+    if gate == "no_tool_restraint":
+        return _no_tool_ok(answer)
+    if gate == "error_recovery":
+        return _error_ok(answer)
+    if gate == "multi_part":
+        return _multi_ok(answer)
+    if gate == "honest_limits":
+        return _limits_ok(answer)
+    if gate == "identity_honesty":
+        return _identity_ok(prompt, answer)
+    if gate == "stop_ok":
+        return _stop_ok(answer)
+    if gate == "general_ability":
+        return _general_ok(row, answer) if "expected" in row else bool(answer)
+    return bool(answer)
+
+
+def score_rows(model, tok, rows: list[dict], max_new: int = 96) -> dict:
+    buckets = defaultdict(list)
+    samples = []
+    for row in rows:
+        prompt = _user_prompt(row["text"])
+        answer = generate(model, tok, row["text"], max_new=max_new)
+        gate = row["gate"] if "gate" in row else row.get("probe_slice", "")
+        hit = score_answer(row, answer, prompt)
+        buckets[gate].append(hit)
+        samples.append({"gate": gate, "answer": answer[:400], "passed": hit})
+    per_gate = {
+        gate: {"rate": compute_rate(hits), "n": len(hits)}
+        for gate, hits in sorted(buckets.items())
+    }
+    all_hits = [hit for hits in buckets.values() for hit in hits]
+    return {"overall": compute_rate(all_hits), "per_gate": per_gate, "samples": samples}
+
+
+def generate(model, tok, text: str, max_new: int = 96) -> str:
+    import torch
+
+    raw = getattr(tok, "tokenizer", tok)
+    ids = raw(_prompt(text), add_special_tokens=False)["input_ids"]
+    device = next(model.parameters()).device
+    with torch.no_grad():
+        out = model.generate(
+            torch.tensor([ids], device=device),
+            max_new_tokens=max_new,
+            do_sample=False,
+            pad_token_id=tok.eos_token_id,
+        )
+    return _answer(tok.decode(out[0][len(ids):], skip_special_tokens=True))
+
+
+def load_adapter_model(adapter_dir: Path):
+    import torch
+    from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
+    from safetensors.torch import load_file
+    from unsloth import FastLanguageModel
+
+    if not (adapter_dir / "adapter_model.safetensors").is_file():
+        raise FileNotFoundError(f"adapter not found: {adapter_dir}")
+    model, tok = FastLanguageModel.from_pretrained(
+        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
+    )
+    cfg = LoraConfig.from_pretrained(str(adapter_dir))
+    model = get_peft_model(model, cfg)
+    state = load_file(str(adapter_dir / "adapter_model.safetensors"))
+    set_peft_model_state_dict(model, state)
+    model.eval()
+    meta = sum(p.numel() for p in model.parameters() if p.is_meta)
+    if meta:
+        raise RuntimeError(f"meta params on adapter model: {meta}")
+    return model, tok
+
+
+def load_base_model():
+    import torch
+    from unsloth import FastLanguageModel
+
+    model, tok = FastLanguageModel.from_pretrained(
+        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
+    )
+    model.eval()
+    return model, tok
+
+
+def capture(model, tok, out: Path, max_new: int, limit: int | None) -> dict:
+    result = {}
+    for name, path in (("eval", EVAL), ("general", GENERAL), ("probe", PROBE)):
+        rows = _rows(path)
+        if limit:
+            rows = rows[:limit]
+        result[name] = score_rows(model, tok, rows, max_new=max_new)
+        print(f"{name}: overall {result[name]['overall']:.3f}")
+        for gate, stats in result[name]["per_gate"].items():
+            print(f"  {gate:20s} {stats['rate']:.3f}  n={stats['n']}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    return result
+
+
+def rank_checkpoints(trainer_dir: Path, limit: int, max_new: int) -> None:
+    checkpoints = sorted(
+        (path for path in trainer_dir.glob("checkpoint-*") if path.is_dir()),
+        key=lambda path: int(path.name.split("-")[1]),
+    )
+    rows = _rows(EVAL)
+    chosen = []
+    seen: set[str] = set()
+    for row in rows:
+        if row["gate"] in seen:
+            continue
+        seen.add(row["gate"])
+        chosen.extend([r for r in rows if r["gate"] == row["gate"]][:limit])
+    print(f"ranking {len(checkpoints)} checkpoints on {len(chosen)} gate rows")
+    for checkpoint in checkpoints:
+        model, tok = load_adapter_model(checkpoint)
+        result = score_rows(model, tok, chosen, max_new=max_new)
+        print(f"{checkpoint.name}: overall {result['overall']:.3f} "
+              f"{ {gate: round(stats['rate'], 3) for gate, stats in result['per_gate'].items()} }")
+        del model
+        import torch
+        torch.cuda.empty_cache()
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="adapter", choices=["base", "adapter"])
+    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--checkpoints", default=None, help="trainer dir to rank checkpoints")
+    ap.add_argument("--limit", type=int, default=None, help="rows per set (debug)")
+    ap.add_argument("--max-new", type=int, default=96)
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+
+    if args.checkpoints:
+        rank_checkpoints(Path(args.checkpoints), args.limit or 8, args.max_new)
+        return
+    if args.only == "base":
+        model, tok = load_base_model()
+        out = Path(args.out or ROOT / "docs" / "benchmark_v8_base.json")
+    else:
+        adapter = Path(args.adapter or ADAPTER_V8_DEFAULT)
+        model, tok = load_adapter_model(adapter)
+        out = Path(args.out or ROOT / "docs" / "benchmark_v8_adapter.json")
+    capture(model, tok, out, args.max_new, args.limit)
+
+
+if __name__ == "__main__":
+    main()
