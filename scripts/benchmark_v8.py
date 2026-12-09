@@ -15,10 +15,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:  # allow running as a script
+    sys.path.insert(0, str(ROOT))
 BASE = Path(
     r"C:\Users\Azelf\.cache\huggingface\hub\models--huihui-ai--Huihui-Qwen3.5-2B-abliterated"
     r"\snapshots\b2e291a65f29a9b148981fa5299caea5d35bd4c8"
@@ -215,7 +218,7 @@ def generate(model, tok, text: str, max_new: int = 96) -> str:
     return _answer(tok.decode(out[0][len(ids):], skip_special_tokens=True))
 
 
-def load_adapter_model(adapter_dir: Path):
+def load_adapter_model(adapter_dir: Path, load_4bit: bool = False):
     import torch
     from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
     from safetensors.torch import load_file
@@ -224,7 +227,8 @@ def load_adapter_model(adapter_dir: Path):
     if not (adapter_dir / "adapter_model.safetensors").is_file():
         raise FileNotFoundError(f"adapter not found: {adapter_dir}")
     model, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
+        str(BASE), max_seq_length=2048, dtype=torch.float16,
+        load_in_4bit=load_4bit,
     )
     cfg = LoraConfig.from_pretrained(str(adapter_dir))
     model = get_peft_model(model, cfg)
@@ -237,12 +241,13 @@ def load_adapter_model(adapter_dir: Path):
     return model, tok
 
 
-def load_base_model():
+def load_base_model(load_4bit: bool = False):
     import torch
     from unsloth import FastLanguageModel
 
     model, tok = FastLanguageModel.from_pretrained(
-        str(BASE), max_seq_length=2048, dtype=torch.float16, load_in_4bit=False
+        str(BASE), max_seq_length=2048, dtype=torch.float16,
+        load_in_4bit=load_4bit,
     )
     model.eval()
     return model, tok
@@ -263,7 +268,8 @@ def capture(model, tok, out: Path, max_new: int, limit: int | None) -> dict:
     return result
 
 
-def rank_checkpoints(trainer_dir: Path, limit: int, max_new: int) -> None:
+def rank_checkpoints(trainer_dir: Path, limit: int, max_new: int,
+                     load_4bit: bool = False) -> None:
     checkpoints = sorted(
         (path for path in trainer_dir.glob("checkpoint-*") if path.is_dir()),
         key=lambda path: int(path.name.split("-")[1]),
@@ -278,7 +284,7 @@ def rank_checkpoints(trainer_dir: Path, limit: int, max_new: int) -> None:
         chosen.extend([r for r in rows if r["gate"] == row["gate"]][:limit])
     print(f"ranking {len(checkpoints)} checkpoints on {len(chosen)} gate rows")
     for checkpoint in checkpoints:
-        model, tok = load_adapter_model(checkpoint)
+        model, tok = load_adapter_model(checkpoint, load_4bit)
         result = score_rows(model, tok, chosen, max_new=max_new)
         print(f"{checkpoint.name}: overall {result['overall']:.3f} "
               f"{ {gate: round(stats['rate'], 3) for gate, stats in result['per_gate'].items()} }")
@@ -294,18 +300,20 @@ def main() -> None:
     ap.add_argument("--checkpoints", default=None, help="trainer dir to rank checkpoints")
     ap.add_argument("--limit", type=int, default=None, help="rows per set (debug)")
     ap.add_argument("--max-new", type=int, default=96)
+    ap.add_argument("--load-4bit", action="store_true", help="4-bit inference for a 6 GB card")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
     if args.checkpoints:
-        rank_checkpoints(Path(args.checkpoints), args.limit or 8, args.max_new)
+        rank_checkpoints(Path(args.checkpoints), args.limit or 8, args.max_new,
+                         args.load_4bit)
         return
     if args.only == "base":
-        model, tok = load_base_model()
+        model, tok = load_base_model(args.load_4bit)
         out = Path(args.out or ROOT / "docs" / "benchmark_v8_base.json")
     else:
         adapter = Path(args.adapter or ADAPTER_V8_DEFAULT)
-        model, tok = load_adapter_model(adapter)
+        model, tok = load_adapter_model(adapter, args.load_4bit)
         out = Path(args.out or ROOT / "docs" / "benchmark_v8_adapter.json")
     capture(model, tok, out, args.max_new, args.limit)
 
