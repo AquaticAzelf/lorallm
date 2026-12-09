@@ -26,6 +26,17 @@
   regression test asserting the prompt is an exact prefix of a real train row.
   A probe kernel (`uxie2000/lorallm-v8-benchmark-probe`, checkpoint-1400,
   tool_valid + stop_ok) is QUEUED to validate the fix before a full re-run.
+- **Probe COMPLETE, still anomalous:** with the corrected prompt,
+  `tool_valid` = 0.000 (n=40) and `stop_ok` = 0.800. Tool prompts elicit the
+  error-recovery template plus fake turns, although canonical train rows
+  always teach JSON first (verified 2,000/2,000). Root cause unknown.
+  Probe2 (`uxie2000/lorallm-v8-probe2-tool-diagnostic`, closed/open/no-think
+  variants, raw generation) is QUEUED to isolate it.
+- **Codebase review 2026-12-09:** `docs/code_review_2026-12-09.md`. Critical:
+  training did not use assistant-only loss despite docs (saved SFTConfig shows
+  `assistant_only_loss=False`); benchmark staging can go stale; held-out sets
+  are partly templated/contaminated. Do not launch v9 arms until the pre-v9
+  fixes there land.
 
 Historical submission details:
 
