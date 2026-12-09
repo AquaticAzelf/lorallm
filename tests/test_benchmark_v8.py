@@ -99,6 +99,38 @@ def test_general_exact_and_contains():
     assert B._general_ok({"check": "contains", "expected": "69"}, "69 years old.")
 
 
+def test_general_contains_numeric_boundaries():
+    row = {"check": "contains", "expected": "7"}
+    assert B._general_ok(row, "The answer is 7.")
+    assert not B._general_ok(row, "The answer is 17.")
+    assert not B._general_ok(row, "There are 70 items.")
+    row12 = {"check": "contains", "expected": "12"}
+    assert not B._general_ok(row12, "1266 people.")
+    assert B._general_ok(row12, "12 cm.")
+    assert B._general_ok({"check": "contains", "expected": "1,266"}, "1266 people.")
+
+
+def test_wilson_ci_bounds():
+    lo, hi = B.wilson_ci(0.5, 40)
+    assert 0.0 < lo < 0.5 < hi < 1.0
+    assert B.wilson_ci(0.0, 0) == (0.0, 1.0)
+
+
+def test_paired_bootstrap_deterministic():
+    a = [True] * 30 + [False] * 10
+    b = [True] * 20 + [False] * 20
+    diff, lo, hi = B.paired_bootstrap(a, b, seed=0, iterations=200)
+    assert diff == 0.25
+    assert lo <= diff <= hi
+    same = B.paired_bootstrap(a, a, seed=0, iterations=50)
+    assert same == (0.0, 0.0, 0.0)
+
+
+def test_stop_ok_rejects_empty():
+    assert not B._stop_ok("")
+    assert not B._stop_ok("   ")
+
+
 def test_limited_keeps_n_per_gate():
     rows = ([{"gate": "a"}, {"gate": "a"}, {"gate": "a"},
              {"gate": "b"}, {"gate": "b"}])

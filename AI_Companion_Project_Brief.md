@@ -55,23 +55,26 @@ changed when there is evidence or an explicit request.
 |---|---|---|---|
 | Base model | `huihui-ai/Huihui-Qwen3.5-2B-abliterated` | 2B, Apache-2.0, matches hardware | A different 2B or a hardware change |
 | Training | LoRA on a frozen full-precision base, 16-bit, no QLoRA | Unsloth discourages 4-bit QLoRA on Qwen3.5; full fine-tuning costs ~4× VRAM | Evidence another method works better within memory |
-| Stages | One mixed ("stacked") SFT phase | A cited small-model study found it slightly better and more sample-efficient than phased training | A measured need for a second persona/preference pass |
+| Stages | One mixed ("stacked") SFT phase | A cited small-model study found it slightly better and more sample-efficient than phased training | A measured need for a second focused/preference pass |
 | System prompt | No system prompt in training, and no harness at runtime | The model is served directly by llama.cpp; there is nothing to inject one | A client that wants to supply context can; the model does not depend on it |
 | Tools | Trained to emit validated tool-call envelopes for ten tools | Tool choice and argument shape are model behavior; nothing executes them now that the harness is gone | A client or harness is added back and executes them |
 | Reasoning | Non-thinking by default | Speed on a 2B model | Explicitly tested and proven useful |
 | Deployment | Q4 GGUF via llama.cpp | Fits the 6 GB GPU with room for context | Measured need for FP16/Q5/Q6 |
 | Kaggle | Training runs on Kaggle; local PC only for smoke/inference | Local GPU is a 6 GB RTX 3050 | Hardware change |
 
-Two-phase training is simply "one general run, then a second focused run on persona
-or preferences." It was never forbidden — it was not chosen because of the stacked-
-training result above.
+Two-phase training is simply "one general run, then a second focused run on
+preferences or a specific behavior slice." It was never forbidden — it was not
+chosen because of the stacked-training result above.
 
-A system prompt was never forbidden. Baking identity into weights makes her stay in
-character without one; a short system prompt for *behavior* (tool rules, tone knobs)
-can be added on top if useful.
+No system prompt is used in training and no harness exists at runtime, so the
+model must work from chat context alone. A short client-supplied system prompt
+for *behavior* can still be added by a future client if useful; the model does
+not depend on one.
 
-"Broad tools" were never forbidden. The current tool list is a safety and reliability
-decision, not an operator limit. The host — not the model — decides what executes.
+"Broad tools" were never forbidden. The current tool list is a reliability
+decision, not an operator limit. The model is trained to emit tool-call
+envelopes; nothing executes them today. If a client is added later, that
+client decides what executes.
 
 ---
 
@@ -129,6 +132,12 @@ the persona limit. Old persona docs are history, not instructions.
   by llama.cpp.
 - Teacher evaluations from the persona era are historical. No teacher calls are
   planned for v8; the dataset is written locally.
+- The first v8 Kaggle benchmark was invalid (corrupted think-block prompt in
+  the scorer) and is being re-run with the fix; a probe then showed
+  `tool_valid` still at 0 for checkpoint-1400 under investigation (probe2).
+  See `docs/v8_build_status.md` and the 2026-12-09 review in
+  `docs/code_review_2026-12-09.md`. Do not launch v9 arms until its pre-v9
+  fixes land.
 
 ---
 
@@ -160,25 +169,27 @@ the persona limit. Old persona docs are history, not instructions.
 ## 9. Deployment and inference settings
 
 - Runtime: llama.cpp / `llama-server`, OpenAI-compatible endpoint. No harness.
-- Thinking off. Context **32K minimum**, 64K if measured to work; keep retrieval and
-  compaction regardless.
+- Thinking off by default in training; deployment thinking mode is an open
+  experiment (see roadmap). Context target 32K measured; 128K is a stretch
+  goal to measure on the operator's PC, not assumed.
 - Sampling as in Section 5.
-- Host-side safeguards: token cap, stop tokens, repetition detection, limited retries,
-  malformed/duplicate tool-call detection, cancel control.
-- Clear separation between final assistant messages and tool-call messages.
+- There are no host-side safeguards (no harness). Any future client wrapping
+  the model is responsible for token caps, stop tokens, repetition handling,
+  and cancelling requests.
+- Clear separation between final answer messages and tool-call messages.
 
 ---
 
 ## 10. Safety and permissions
 
-The abliterated base has reduced safety filtering, so **the host is the security
-boundary**, never the model. This is a design fact, not a limit on what tools may
-exist.
+The abliterated base has reduced safety filtering. With no harness there is
+**no host security boundary**: model output is untrusted text. If a client is
+ever added, that client becomes the boundary before executing anything.
 
-- Validate tool arguments before execution; use path and domain allowlists.
-- Confirm destructive actions; log every action; report what actually happened.
+- Any future client must validate tool arguments before execution; use path
+  and domain allowlists; confirm destructive actions; log every action.
 - The model is not a sentient being; do not present its output as such.
-- Tools can be expanded host-side. Train examples only for tools that actually exist.
+- Train examples only for tools that actually exist in the deployment client.
 
 ---
 

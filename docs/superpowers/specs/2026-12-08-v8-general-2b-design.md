@@ -12,7 +12,8 @@ One honest limit: a few thousand training rows cannot raise a 2B model's raw int
 
 There is no host harness. The operator removed Pi and wants only the model. The tool rows below still teach the model to emit correct tool calls, but nothing at runtime executes them. Facts come from the weights and from whatever context the client supplies.
 
-The v7 run stays as it is. It becomes the small persona model. This plan is only for v8.
+The v7 persona run was deleted from Kaggle on 2026-12-08 at the operator's
+request. This plan covers v8 only.
 
 ## What we are not doing
 
@@ -117,8 +118,8 @@ FP16 master, then Q4 GGUF, then llama.cpp with thinking off. We keep the measure
 ## Work order
 
 1. Build `configs/dataset_v8.json`, `data/final_v8/*`, and `scripts/validate_v8.py`. Leave v7 files alone.
-3. Write the v8 Kaggle notebook and config. Validate it without running.
-4. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior and general ability, merge, and build the GGUF.
+2. Write the v8 Kaggle notebook and config. Validate it without running.
+3. Only after you say go: push to Kaggle, download checkpoints, pick a checkpoint by behavior and general ability, merge, and build the GGUF.
 
 ## Done when
 

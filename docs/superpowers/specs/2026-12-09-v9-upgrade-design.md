@@ -8,8 +8,12 @@ sets; nothing is kept without a measured win.
 
 ## Baseline
 
-v8 checkpoint chosen by the local gate ranking, benchmarked on the 320-row
-behavior set, 200-row general set and 120-row probe.
+v8 checkpoint chosen by the Kaggle gate ranking (checkpoint-1400 preliminary;
+the first benchmark used a corrupted prompt, and a fixed-prompt probe still
+shows `tool_valid` at 0 — see `docs/code_review_2026-12-09.md`). No v9 arm
+launches until the pre-v9 fixes there land, including the loss-masking
+decision: v8 did not use assistant-only loss despite the docs, so a masked
+r16 control arm is required if masking changes.
 
 ## Planned changes
 

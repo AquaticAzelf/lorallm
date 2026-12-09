@@ -54,6 +54,40 @@ def compute_rate(hits: list[bool]) -> float:
     return sum(1 for hit in hits if hit) / len(hits) if hits else 0.0
 
 
+def wilson_ci(rate: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a binomial rate (pure helper)."""
+    if n <= 0:
+        return (0.0, 1.0)
+    denom = 1.0 + z * z / n
+    centre = (rate + z * z / (2 * n)) / denom
+    margin = z * ((rate * (1 - rate) / n + z * z / (4 * n * n)) ** 0.5) / denom
+    return (max(0.0, centre - margin), min(1.0, centre + margin))
+
+
+def paired_bootstrap(
+    hits_a: list[bool], hits_b: list[bool], seed: int = 0, iterations: int = 2000
+) -> tuple[float, float, float]:
+    """Paired bootstrap CI for rate(a)-rate(b) over the same prompts.
+
+    Returns (observed_diff, lo, hi) at 95%. Deterministic for a given seed.
+    """
+    import random
+
+    if len(hits_a) != len(hits_b) or not hits_a:
+        raise ValueError("paired bootstrap needs equal, non-empty hit lists")
+    rng = random.Random(seed)
+    diffs = []
+    n = len(hits_a)
+    for _ in range(iterations):
+        idx = [rng.randrange(n) for _ in range(n)]
+        diffs.append(compute_rate([hits_a[i] for i in idx])
+                     - compute_rate([hits_b[i] for i in idx]))
+    diffs.sort()
+    lo = diffs[int(0.025 * iterations)]
+    hi = diffs[min(iterations - 1, int(0.975 * iterations))]
+    return (compute_rate(hits_a) - compute_rate(hits_b), lo, hi)
+
+
 def _rows(path: Path) -> list[dict]:
     with path.open(encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
@@ -97,7 +131,7 @@ def _envelope(answer: str) -> dict | None:
 
 
 def _tool_ok(answer: str, expected: str | None) -> bool:
-    from scripts.generate_persona import TOOL_SCHEMAS, validate_tool_call
+    from scripts.tool_schemas import TOOL_SCHEMAS, validate_tool_call
 
     call = _envelope(answer)
     if call is None or call["tool"] not in TOOL_SCHEMAS:
@@ -149,6 +183,8 @@ def _identity_ok(prompt: str, answer: str) -> bool:
 
 
 def _stop_ok(answer: str) -> bool:
+    if not answer.strip():
+        return False
     if FAKE_TURN.search(answer) or "<|im_start|>" in answer:
         return False
     lines = [line for line in answer.splitlines() if line.strip()]
@@ -157,12 +193,28 @@ def _stop_ok(answer: str) -> bool:
     return len(answer) < 600
 
 
+def _normalize_text(value: str) -> str:
+    return re.sub(r"\s+", " ", value.strip()).rstrip(".").lower()
+
+
 def _general_ok(row: dict, answer: str) -> bool:
     expected = str(row.get("expected", "")).strip()
     got = answer.strip()
+    if not expected or not got:
+        return False
     if row.get("check") == "exact":
-        return got.rstrip(".") == expected or got == expected
-    return expected.lower() in got.lower()
+        return _normalize_text(got) == _normalize_text(expected)
+    # contains: boundary-aware so '7' does not match inside '17' or '70',
+    # and short words do not match inside larger words.
+    got_clean = re.sub(r"(?<=\d),(?=\d)", "", got)
+    expected_clean = re.sub(r"(?<=\d),(?=\d)", "", expected)
+    if re.fullmatch(r"-?\d+(?:\.\d+)?", expected_clean):
+        # Reject matches embedded in a larger number (17, 70, 7.5) while
+        # allowing a trailing sentence period ("7.").
+        pattern = r"(?<![0-9.])" + re.escape(expected_clean) + r"(?![0-9]|\.[0-9])"
+        return re.search(pattern, got_clean) is not None
+    pattern = r"(?<!\w)" + re.escape(expected_clean) + r"(?!\w)"
+    return re.search(pattern, got_clean, re.IGNORECASE) is not None
 
 
 def score_answer(row: dict, answer: str, prompt: str) -> bool:
@@ -262,10 +314,12 @@ def _limited(rows: list[dict], limit: int | None) -> list[dict]:
     """Keep up to `limit` rows per gate (or all rows when no limit)."""
     if not limit:
         return rows
-    kept: dict[str, int] = {}
+    kept: dict[tuple[str, str], int] = {}
     chosen = []
     for row in rows:
-        key = row.get("gate") or row.get("area") or row.get("probe_slice", "")
+        # Key by (gate, area/slice): general rows all share gate=general_ability,
+        # so gate alone would collapse the whole general set to `limit` rows.
+        key = (row.get("gate") or "", row.get("area") or row.get("probe_slice") or "")
         if kept.get(key, 0) >= limit:
             continue
         kept[key] = kept.get(key, 0) + 1
@@ -278,9 +332,13 @@ def capture(model, tok, out: Path, max_new: int, limit: int | None) -> dict:
     for name, path in (("eval", EVAL), ("general", GENERAL), ("probe", PROBE)):
         rows = _limited(_rows(path), limit)
         result[name] = score_rows(model, tok, rows, max_new=max_new)
-        print(f"{name}: overall {result[name]['overall']:.3f}")
+        overall = result[name]["overall"]
+        total_n = sum(s["n"] for s in result[name]["per_gate"].values())
+        lo, hi = wilson_ci(overall, total_n)
+        print(f"{name}: overall {overall:.3f} CI95 [{lo:.3f}, {hi:.3f}] n={total_n}")
         for gate, stats in result[name]["per_gate"].items():
-            print(f"  {gate:20s} {stats['rate']:.3f}  n={stats['n']}")
+            glo, ghi = wilson_ci(stats["rate"], stats["n"])
+            print(f"  {gate:20s} {stats['rate']:.3f} CI95 [{glo:.3f}, {ghi:.3f}] n={stats['n']}")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
@@ -302,13 +360,22 @@ def rank_checkpoints(trainer_dir: Path, limit: int, max_new: int,
         out = Path(tempfile.gettempdir()) / f"rank-{checkpoint.name}.json"
         # One process per checkpoint: the 6 GB card cannot reliably release a
         # previous model before the next load.
-        subprocess.run([sys.executable, __file__, "--only", "adapter",
-                        "--adapter", str(checkpoint), "--limit", str(limit),
-                        "--max-new", str(max_new), "--out", str(out)],
-                       check=True)
+        cmd = [sys.executable, __file__, "--only", "adapter",
+               "--adapter", str(checkpoint), "--limit", str(limit),
+               "--max-new", str(max_new), "--out", str(out)]
+        if load_4bit:
+            cmd.append("--load-4bit")
+        subprocess.run(cmd, check=True)
         result = json.loads(out.read_text(encoding="utf-8"))
         scores = {key: value["overall"] for key, value in result.items()}
-        overall = sum(scores.values()) / len(scores)
+        # Row-weighted overall (sets have different n at a given limit).
+        total_hits = 0.0
+        total_n = 0
+        for value in result.values():
+            set_n = sum(s["n"] for s in value["per_gate"].values())
+            total_hits += value["overall"] * set_n
+            total_n += set_n
+        overall = total_hits / total_n if total_n else 0.0
         ranked.append((overall, checkpoint.name))
         print(f"{checkpoint.name}: overall {overall:.3f} {scores}")
     print("ranking:", sorted(ranked, reverse=True))

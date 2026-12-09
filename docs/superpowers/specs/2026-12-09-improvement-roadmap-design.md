@@ -12,8 +12,11 @@ evidence.
 
 ## Current state
 
-- v8 is training on Kaggle: 13,100 train rows, 320-row behavior eval, 200-row
-  general set, 120-row probe. It is the baseline for every later stage.
+- v8 has trained COMPLETE on Kaggle (13,100 train rows, 320-row behavior eval,
+  200-row general set, 120-row probe). Its first benchmark used a corrupted
+  prompt and is invalid; a fixed-prompt re-run and tool-collapse probe are in
+  progress. It is the baseline for every later stage once measured validly.
+  See `docs/code_review_2026-12-09.md`.
 - Base: `huihui-ai/Huihui-Qwen3.5-2B-abliterated`, LoRA r16/alpha32 on a T4.
 - No paid services. No host harness. Local card: RTX 3050 6 GB.
 
@@ -52,9 +55,10 @@ Before blaming data, test the adapter:
   under-capacity; until this runs, "most failures are data" is untested.
 - **EMA/BEMA inside each run, and a soup of the top-k checkpoints** (or merged LoRA
   adapters) before selection. Zero inference cost, documented gains.
-- Dtype note for future runs: the T4 is Turing (SM 7.5) with no native BF16 tensor
-  cores. FP16 with loss scaling may be faster. v8 already runs as pinned; do not
-  change a running job, revisit at the next run.
+- Dtype note (resolved in the v9 design §E): the T4 is Turing (SM 7.5) with no
+  native BF16 tensor cores, but Unsloth warns Qwen3.5 FP16 is unsupported and
+  falls back to FP32. Keep BF16 and record the speed cost; do not switch to
+  FP16 for this architecture.
 
 ## Stage 1 — Data curation and mixture ablation
 
