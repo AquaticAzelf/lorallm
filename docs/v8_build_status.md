@@ -1,6 +1,6 @@
 # v8 build status
 
-**TRAINING COMPLETE. NOT YET BENCHMARKED.**
+**TRAINING COMPLETE. BENCHMARK INVALID — RE-RUNNING WITH FIXED PROMPT.**
 
 - Run: `uxie2000/lorallm-v8-full-training-run` COMPLETE, `ok: true`, 1,638 steps.
   Output downloaded to `.superpowers/kaggle-v8-output`.
@@ -15,6 +15,17 @@
   roughly 1 token/s (about 4.5 h for one checkpoint, ~22 h for five), so the run
   was stopped. Checkpoint 400 partial: eval 0.578, general 0.375, probe 0.875.
   Scoring moves to the Kaggle T4 kernel `uxie2000/lorallm-v8-benchmark`.
+- **First Kaggle benchmark (`lorallm-v8-benchmark`, COMPLETE) is INVALID.**
+  Its prompt used zero-width-space-corrupted think tags
+  (`<\u200bthink>\n\n\u200b`) instead of the training format
+  (`<think>\n\n</think>\n\n`), so `tool_valid` scored 0.000 for both adapter
+  and base and all other gates were depressed. Preliminary (broken-prompt)
+  adapter at checkpoint-1400: eval 0.634, general 0.390, probe 0.958 vs base
+  0.441 / 0.245 / 0.875. Treat only as a same-broken-condition comparison.
+- Benchmark fixed in `scripts/benchmark_v8.py` (commit `b21f6e6`) with a
+  regression test asserting the prompt is an exact prefix of a real train row.
+  A probe kernel (`uxie2000/lorallm-v8-benchmark-probe`, checkpoint-1400,
+  tool_valid + stop_ok) is QUEUED to validate the fix before a full re-run.
 
 Historical submission details:
 
