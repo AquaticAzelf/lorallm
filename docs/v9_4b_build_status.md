@@ -41,8 +41,10 @@
 G3 stock-base benchmark (custom held-out sets + frontier-lite suite, see
 `docs/code_review_2026-12-09.md` follow-ups) -> G4 masked control -> G5
 capacity arms -> G6 soup -> G7 deployment gates. No full arm launches until
-G3 passes. Frontier-lite suite selected by research (821 items, ~45-60 min
-per checkpoint on T4): MMLU-Pro subset, GPQA Diamond full (gated — needs HF
-terms acceptance or drop, never mirror), GSM8K canary, AIME 2026 + HMMT
-Feb 2026, LiveCodeBench latest-60, HumanEval+ subset, IFBench, BFCL-lite
-prompt-mode subset. Implementation pending.
+G3 passes. Frontier-lite suite implemented (`scripts/frontier_lite.py`, 841 items —
+643 when GPQA skips gated; ~45-75 min per checkpoint on T4): MMLU-Pro
+subset 180, GPQA Diamond full 198 (gated — needs HF terms acceptance or
+drop, never mirror; runner records skipped_gated), GSM8K canary 60,
+AIME 2026 + HMMT Feb 2026 (63), LiveCodeBench latest-60, HumanEval+ 80,
+IFBench 100, BFCL-lite prompt-mode 100 (40+30+30). Custom-gates G3 kernel
+(`lorallm-v9-4b-benchmark`) RUNNING; frontier kernel queued behind it.

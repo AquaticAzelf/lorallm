@@ -53,6 +53,7 @@ def pinned_files(purpose: str, run: str | None) -> list[str]:
         return [
             "scripts/benchmark_v8.py",
             "scripts/tool_schemas.py",
+            "scripts/frontier_lite.py",
             "data/final_v8/eval.jsonl",
             "data/final_v8/general.jsonl",
             "data/final_v8/probe.jsonl",

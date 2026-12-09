@@ -17,6 +17,7 @@ def test_pinned_files_training_and_benchmark():
     bench = pinned_files("benchmark", None)
     assert "scripts/benchmark_v8.py" in bench
     assert "scripts/tool_schemas.py" in bench
+    assert "scripts/frontier_lite.py" in bench
     assert "data/final_v8/train.jsonl" not in bench
     with pytest.raises(ValueError):
         pinned_files("training", None)
