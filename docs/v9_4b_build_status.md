@@ -47,4 +47,5 @@ subset 180, GPQA Diamond full 198 (gated — needs HF terms acceptance or
 drop, never mirror; runner records skipped_gated), GSM8K canary 60,
 AIME 2026 + HMMT Feb 2026 (63), LiveCodeBench latest-60, HumanEval+ 80,
 IFBench 100, BFCL-lite prompt-mode 100 (40+30+30). Custom-gates G3 kernel
-(`lorallm-v9-4b-benchmark`) RUNNING; frontier kernel queued behind it.
+(`lorallm-v9-4b-benchmark`) and frontier kernel
+(`lorallm-v9-4b-frontier-lite`, dataset v2) both RUNNING concurrently.
