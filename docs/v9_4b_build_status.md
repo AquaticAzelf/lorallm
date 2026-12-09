@@ -36,12 +36,42 @@
   stock-4B benchmark tests the same halt condition (`tool_valid` ~0) on the
   actual shipped model/data, so probe2 could not change any decision.
 
+## Candidate watch: Nanbeige4.3-3B (2026-12-10)
+
+Released 2026-12-08/09. Looped Transformer (22 layers x `num_loops=2`), 3B
+non-embedding / 4.17B total (untied 166k vocab embeddings), Apache-2.0,
+524K context claimed, text-only. Independent AA score: Intelligence Index
+15 — highest open-weights model under 20B total parameters (median tiny
+class: 4). Lab-reported thinking-mode: GPQA 89.4, AIME 2026 95.1, HMMT
+82.8, LiveCodeBench 80.2; non-thinking mode still leads ≤4B thinking
+baselines on the lab subset. Built with on-policy distillation from its
+33B sibling between SFT and RL.
+
+Blockers before any pivot: (1) custom `NanbeigeForCausalLM` (auto_map,
+trust_remote_code) — Unsloth/TRL training support unproven; (2) KV cache
+176 KiB/token f16 (32K = 5.5 GiB f16, 2.92 GiB Q8) — on 6GB the realistic
+context is 16K@Q8-KV or 32K@Q4-KV with Q4_K_M weights (2.60 GiB);
+(3) looped compute ~2 passes/token, no published tok/s; (4) tokenizer/
+template/tool-format completely different — dataset re-render required;
+(5) EN/ZH only evaluated; lab benchmarks one day old.
+
+Evaluation gates (queued behind current G3 frontier run): N1 load test on
+T4 via transformers (custom code) + native-template generation; N2 stock
+frontier-lite subset vs Qwen3.5-4B stock with paired comparison; N3 20-step
+LoRA smoke. Pivot only if N1+N3 pass AND N2 shows a large paired win
+(non-thinking). Qwen3.5-4B path (smoke-proven) remains the fallback.
+
 ## Next (gated, in order)
 
-G3 stock-base benchmark (custom held-out sets + frontier-lite suite, see
-`docs/code_review_2026-12-09.md` follow-ups) -> G4 masked control -> G5
-capacity arms -> G6 soup -> G7 deployment gates. No full arm launches until
-G3 passes. Frontier-lite suite implemented (`scripts/frontier_lite.py`, 841 items —
+G3 custom-gates stock-base benchmark COMPLETE (`lorallm-v9-4b-benchmark`):
+eval 0.375, general 0.210, probe 0.767; tool_valid 0.000 (stock base invents
+page contents instead of emitting envelopes — the format SFT must teach),
+stop_ok 1.000, no_tool_restraint 1.000. Benchmark path proven at 4B. The
+frontier-lite kernel is still running for the capability floor.
+
+G3 frontier-lite -> G4 masked control -> G5 capacity arms -> G6 soup ->
+G7 deployment gates. No full arm launches until G3 passes. Frontier-lite
+suite implemented (`scripts/frontier_lite.py`, 841 items —
 643 when GPQA skips gated; ~45-75 min per checkpoint on T4): MMLU-Pro
 subset 180, GPQA Diamond full 198 (gated — needs HF terms acceptance or
 drop, never mirror; runner records skipped_gated), GSM8K canary 60,
