@@ -201,7 +201,29 @@ skipped, 2,228 steps, PASS/audit 0; arm queued). Kaggle staging DONE
 frontier_lite (Unsloth-first guard + --thinking). Uploads require
 `--dir-mode zip` (plain create silently skips subfolders — caught and
 re-uploaded). Staging bug fixed: training pins now read data paths from
-the run config instead of hardcoding final_v8. Tier-5 arm must pass
+the run config instead of hardcoding final_v8.
+Deployment proof (2026-12-11, real-PC principle): control-1750 merged via
+`scripts/merge_adapter.py` (723 tensors, 128 merged, scale 2.0), converted
+with llama.cpp b13145 `convert_hf_to_gguf.py` to F16 GGUF (7.85GB) and
+quantized Q5_K_M (2.88GB). llama-server on the RTX 3050: 4,376MiB VRAM used
+at `-c 32768` Q8-KV (fits 6GB with desktop), generation 24-39 tok/s, prompt
+eval ~1,535 tok/s, 16K-token needle at 50% depth CORRECT (20,080 prompt
+tokens). Known gaps recorded honestly: tool envelope still drops `limit`
+(grammar-constrained decoding is the deployment fix, Exp A queued);
+thinking-mode counting loops to cap with empty final (trace discipline
+weak on enumeration). Self-controlled thinking probe: easy prompts
+self-limit (137-169 char traces), but tool prompt under open-think burned
+384 tokens narrating instead of calling — external (harness) thinking
+control is primary per operator direction (agentic users drive budgets);
+self-control training is secondary.
+Creation sectors (Qwen-SVG paradigm adopted as representation, weights
+unpublished so nothing to adopt directly): SVG code rows 134 kept
+(XML-parsed, chart heights independently re-verified — one review flag
+traced to a checker regex matching `y=260`, data confirmed correct),
+Three.js rows 44 kept (node --check), thinking-tool rows 88 kept (short
+plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
+16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
+Review sweep: 122 tests green across builders/pilots/frontier/staging. Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
