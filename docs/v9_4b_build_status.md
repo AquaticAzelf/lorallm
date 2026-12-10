@@ -79,8 +79,19 @@ IFBench strict 0.130, BFCL-lite 0.640 (irrelevance 0/30). The abliterated
 stock base is weak non-thinking; training has large headroom.
 G4 masked control training COMPLETE (`lorallm-v9-4b-masked-r16`, ok,
 1,750 steps, loss 1.823 -> 0.554, checkpoints 200/1200/1400/1600/1750).
-Control checkpoint ranking kernel (`lorallm-v9-4b-control-benchmark`)
-RUNNING.
+Control ranking COMPLETE: winner checkpoint-1750 (weighted 0.523, plateau
+from 1400). Full winner vs stock floor: eval 0.631 vs 0.375, general 0.425
+vs 0.210, probe 0.925 vs 0.767. Weak spots: tool_valid 0.300 (JSON shape
+learned, tool names invented per tool — e.g. `fetch_url_contents`,
+`memory_remember_fact`), error_recovery 0.400 (often emits a fresh envelope
+instead of the error sentence), general_ability eval 0.025 (fake-turn loops
++ refusal leakage on short arithmetic), multi_part 1.000 is scorer-keyword
+inflation (canned recitation) — do not celebrate it. Tier-1 r64 arm RUNNING
+(`lorallm-v9-4b-masked-r64`); frontier-lite on control winner QUEUED
+(`lorallm-v9-4b-frontier-control`). Frontier-seed pilot
+(`data/seed_frontier_v1.jsonl`, 240 rows, zero held-out overlap, verified)
+is held for the Tier-2 data build — merging needs a validator exception
+for its 0/1/2-envelope multi_part rows.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
