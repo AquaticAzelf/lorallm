@@ -167,8 +167,13 @@ brute verifier catches it). STRICT-FORMAT (IFBench-style): was unworked
 train 15,117 (+94 accepted, 7 collisions), masked 16,677 -> 2,086 steps,
 validator PASS (parser extended for real think blocks), audit 0; Tier-5 arm
 `v9_4b_masked_tier5` derived + STATIC VALIDATION OK (dataset slug
-`lorallm-v9-4b-tier5`). STILL NEVER WORKED: long-context (train seq 2048 vs
-32K deployment target — needle eval + long-doc rows queued), vision/VL
+`lorallm-v9-4b-tier5`). STILL NEVER WORKED: long-context — NOW WORKED at data level: needle probe at ~3.4K tokens both
+models 3/3 depths correct (local HF/Unsloth OOMs at 8K prefill; llama.cpp
+GGUF probe queued with G7), 160 programmatic retrieval rows
+(`scripts/longctx_pilot.py`, answers by construction) merged into Tier-6
+(`data/final_tier6/`, 15,277 rows, 2,106 steps, PASS/audit 0; Tier-6 arm
+derivation deliberately queued until Tier-5 dual-regime results land —
+no stacking untested changes), vision/VL
 (text-only LoRA; vision tower untouched and unevaluated — eval-only for now),
 multilingual (English-centric data, unevaluated), general multi-turn memory
 (partial via seed multi_part tool turns only). Tier-5 arm must pass
