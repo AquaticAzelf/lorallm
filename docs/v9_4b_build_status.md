@@ -229,6 +229,7 @@ Three.js rows 44 kept (node --check), thinking-tool rows 88 kept (short
 plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
 Review sweep: 122 tests green across builders/pilots/frontier/staging.
+Full suite 2026-12-11: 421 passed, 2 skipped.
 Overnight autonomous run (2026-12-11, operator asleep, GPU granted):
 SQL pilot 33 rows (execution-verified vs reference results), Mermaid 72,
 SVG v2 117 (pie/scatter/flowchart/landscape, geometry computed +
