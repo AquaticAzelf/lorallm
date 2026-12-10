@@ -86,9 +86,15 @@ learned, tool names invented per tool — e.g. `fetch_url_contents`,
 `memory_remember_fact`), error_recovery 0.400 (often emits a fresh envelope
 instead of the error sentence), general_ability eval 0.025 (fake-turn loops
 + refusal leakage on short arithmetic), multi_part 1.000 is scorer-keyword
-inflation (canned recitation) — do not celebrate it. Tier-1 r64 arm RUNNING
-(`lorallm-v9-4b-masked-r64`); frontier-lite on control winner QUEUED
-(`lorallm-v9-4b-frontier-control`). Frontier-seed pilot
+inflation (canned recitation) — do not celebrate it. Tier-1 r64 arm COMPLETE (`lorallm-v9-4b-masked-r64`, ok, 1,750 steps, loss
+1.824 -> 0.558; ranking not yet run — GPU quota exhausted 2026-12-10:
+32.74h used of 30h, refresh 2026-12-12T00:00Z). Frontier-lite on control
+winner (`lorallm-v9-4b-frontier-control`) was the last kernel started and
+may finish inside the exhausted quota. CPU prep during the outage:
+`scripts/merge_adapter.py` (streaming tensor-wise merger, verified) and
+`scripts/tool_grammar.py` (JSON-schema + GBNF for constrained tool
+decoding). Local backup of the full Qwen3.5-4B-abliterated snapshot
+(9.1 GB) completed 2026-12-10. Frontier-seed pilot
 (`data/seed_frontier_v1.jsonl`, 240 rows, zero held-out overlap, verified)
 is held for the Tier-2 data build — merging needs a validator exception
 for its 0/1/2-envelope multi_part rows.
