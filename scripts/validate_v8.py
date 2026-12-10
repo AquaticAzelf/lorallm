@@ -116,9 +116,17 @@ def parse_messages(text: str) -> list[tuple[str, str]]:
             messages.append(("user", chunk[len(USER_OPEN):]))
         elif chunk.startswith(ASSISTANT_OPEN):
             body = chunk[len(ASSISTANT_OPEN):]
-            if not body.startswith(THINK):
+            if body.startswith(THINK):
+                messages.append(("assistant", body[len(THINK):]))
+            elif body.startswith("<think>\n") and "</think>\n\n" in body:
+                # Thinking-trace row (Tier-5+): a real <think>...</think>
+                # block precedes the answer. Return the post-think body so
+                # downstream semantics (answer/envelope checks) match the
+                # empty-think case exactly; masked expansion operates on
+                # raw text and still trains on the full trace completion.
+                messages.append(("assistant", body.split("</think>\n\n", 1)[1]))
+            else:
                 raise ValueError("assistant turn is missing the think block")
-            messages.append(("assistant", body[len(THINK):]))
         else:
             raise ValueError(f"unrecognized turn near {chunk[:40]!r}")
     if not messages:

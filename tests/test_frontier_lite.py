@@ -579,3 +579,30 @@ def test_assert_adapter_loaded_rejects_missing_lora_b():
     model = _FakeModel([("base_model.model.x.weight", _FakeTensor(1.0))])
     with pytest.raises(RuntimeError, match="no lora_B"):
         F._assert_adapter_loaded(model)
+
+
+def test_render_prompt_default_is_pinned_closed_think():
+    rendered = F.render_prompt("Hello?")
+    assert rendered.endswith(F.ASSISTANT + F.THINK_OPEN)
+    assert "</think>" in rendered
+
+
+def test_render_prompt_thinking_opens_think():
+    rendered = F.render_prompt("Hello?", thinking=True)
+    assert rendered.endswith(F.ASSISTANT + "<think>\n")
+    assert "</think>" not in rendered
+
+
+def test_run_benchmark_thinking_raises_cap_and_renders_open_think(monkeypatch):
+    captured = {}
+
+    def fake_generate(model, tok, prompts, cap, batch_size, max_seq_len=2048):
+        captured["cap"] = cap
+        captured["prompts"] = prompts
+        return [("Answer: 1", False) for _ in prompts]
+
+    monkeypatch.setattr(F, "generate_texts", fake_generate)
+    item = F._item("gsm8k_test_0", "gsm8k_canary_60", "What is 1+0?", "1", {}, 384)
+    F.run_benchmark(object(), object(), "gsm8k_canary_60", [item], {}, thinking=True)
+    assert captured["cap"] >= 1536
+    assert captured["prompts"][0].endswith("<think>\n")

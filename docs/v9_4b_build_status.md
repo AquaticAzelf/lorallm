@@ -154,6 +154,25 @@ planned Kaggle dataset `lorallm-v9-4b-tier4`) and
 `validate_notebook.py --profile v9_4b_masked_tier4` STATIC VALIDATION OK.
 Remaining Dec-12 launch prep: stage the tier4 dataset to Kaggle
 (layout-profile files), then kernel launch after frontier rerun + r64 ranking.
+Coverage audit (operator-directed 2026-12-10, sectors never worked on):
+THINKING — was completely unworked (all training empty-think, all evals
+non-thinking). Local smoke: control-1750 thinking NOT suppressed (traces,
+correct math, more concise than stock; both fail counting by enumeration).
+Frontier runner now has `--thinking` (open-think render, larger caps).
+Teacher thinking pilot: 54 brute-verified hard problems -> 45 kept traces
+(canonical verified finals; digit_sum teacher systematically error-prone,
+brute verifier catches it). STRICT-FORMAT (IFBench-style): was unworked
+(stock 0.130); teacher pilot 56/84 constraint-verified rows (exact-word-count
+1/12 — teacher cannot count, verifier holds). Tier-5 (`scripts/build_tier5_data.py`):
+train 15,117 (+94 accepted, 7 collisions), masked 16,677 -> 2,086 steps,
+validator PASS (parser extended for real think blocks), audit 0; Tier-5 arm
+`v9_4b_masked_tier5` derived + STATIC VALIDATION OK (dataset slug
+`lorallm-v9-4b-tier5`). STILL NEVER WORKED: long-context (train seq 2048 vs
+32K deployment target — needle eval + long-doc rows queued), vision/VL
+(text-only LoRA; vision tower untouched and unevaluated — eval-only for now),
+multilingual (English-centric data, unevaluated), general multi-turn memory
+(partial via seed multi_part tool turns only). Tier-5 arm must pass
+dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.

@@ -221,8 +221,19 @@ class BenchmarkSkipped(Exception):
 # Prompt rendering (pinned empty-think ChatML prefix)
 # --------------------------------------------------------------------------
 
-def render_prompt(user_text: str) -> str:
-    """Render one user turn with the pinned closed empty-think prefix."""
+def render_prompt(user_text: str, thinking: bool = False) -> str:
+    """Render one user turn.
+
+    Default (deployment regime): pinned closed empty-think prefix.
+    thinking=True: assistant turn opens ``<think>`` and stays open, so the
+    model generates a reasoning trace before its answer (thinking regime;
+    paired stock-vs-trained comparisons only, never mixed with the
+    non-thinking stock floor).
+    """
+    if thinking:
+        prompt = f"<|im_start|>user\n{user_text}<|im_end|>\n" + ASSISTANT + "<think>\n"
+        assert prompt.endswith(ASSISTANT + "<think>\n")
+        return prompt
     prompt = (
         f"<|im_start|>user\n{user_text}<|im_end|>\n" + ASSISTANT + THINK_OPEN
     )
@@ -2066,9 +2077,13 @@ def summarize_records(records: list[dict]) -> dict:
 
 
 def run_benchmark(model, tok, name: str, items: list[dict], ctx: dict,
-                  batch_size: int | None = None, max_seq_len: int = 2048) -> dict:
-    prompts = [render_prompt(item["prompt"]) for item in items]
+                  batch_size: int | None = None, max_seq_len: int = 2048,
+                  thinking: bool = False) -> dict:
+    prompts = [render_prompt(item["prompt"], thinking=thinking) for item in items]
     cap = int(items[0]["cap"]) if items else CAPS.get(name, 192)
+    if thinking:
+        # Reasoning traces need room beyond the non-thinking caps.
+        cap = max(cap * 2, 1536)
     effective_batch = batch_size or BATCH_SIZES.get(name, DEFAULT_BATCH_SIZE)
     generated = generate_texts(model, tok, prompts, cap, effective_batch,
                                max_seq_len=max_seq_len) if items else []
@@ -2115,6 +2130,10 @@ def main(argv: list[str] | None = None) -> dict:
                         help="load base in 4-bit (local smoke tests only; "
                         "official gate runs stay bf16)")
     parser.add_argument("--batch-size", type=int, default=None)
+    parser.add_argument("--thinking", action="store_true",
+                        help="thinking regime: open <think> rendering + larger "
+                        "generation caps (paired comparisons only; results are "
+                        "not comparable to the non-thinking stock floor)")
     parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args(argv)
 
@@ -2144,14 +2163,16 @@ def main(argv: list[str] | None = None) -> dict:
     runnable = [name for name in names if name in loaded]
     if runnable:
         model_id = resolve_base(args.base)
+        effective_seq_len = max(args.max_seq_len, 4096) if args.thinking else args.max_seq_len
         model, tok = load_model_for_eval(
-            model_id, args.adapter, args.max_seq_len,
+            model_id, args.adapter, effective_seq_len,
             load_in_4bit=args.load_4bit,
         )
         for name in runnable:
             stats = run_benchmark(
                 model, tok, name, loaded[name], ctx,
-                batch_size=args.batch_size, max_seq_len=args.max_seq_len,
+                batch_size=args.batch_size, max_seq_len=effective_seq_len,
+                thinking=args.thinking,
             )
             if loader_skips.get(name):
                 stats["loader_skips"] = loader_skips[name]
@@ -2176,6 +2197,7 @@ def main(argv: list[str] | None = None) -> dict:
             "model_id": model_id,
             "adapter": args.adapter,
             "decoding": "greedy",
+            "thinking": bool(args.thinking),
             "caps": {name: CAPS[name] for name in names if name in CAPS},
             "dataset_revisions": dict(ctx.get("revisions") or {}),
             "started": started_at,
