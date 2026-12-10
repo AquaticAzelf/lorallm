@@ -55,19 +55,29 @@ context is 16K@Q8-KV or 32K@Q4-KV with Q4_K_M weights (2.60 GiB);
 template/tool-format completely different — dataset re-render required;
 (5) EN/ZH only evaluated; lab benchmarks one day old.
 
-Evaluation gates (queued behind current G3 frontier run): N1 load test on
-T4 via transformers (custom code) + native-template generation; N2 stock
-frontier-lite subset vs Qwen3.5-4B stock with paired comparison; N3 20-step
-LoRA smoke. Pivot only if N1+N3 pass AND N2 shows a large paired win
-(non-thinking). Qwen3.5-4B path (smoke-proven) remains the fallback.
+Evaluation gates: N1 load test on T4 via transformers (custom code) +
+native-template generation (kernel `lorallm-nanbeige-probe` RUNNING after a
+v1 staging-layout fix); N2 stock frontier-lite subset vs Qwen3.5-4B stock
+with paired comparison; N3 20-step LoRA smoke. Pivot only if N1+N3 pass AND
+N2 shows a large paired win (non-thinking). Qwen3.5-4B path (smoke-proven)
+remains the fallback.
 
 ## Next (gated, in order)
 
 G3 custom-gates stock-base benchmark COMPLETE (`lorallm-v9-4b-benchmark`):
 eval 0.375, general 0.210, probe 0.767; tool_valid 0.000 (stock base invents
 page contents instead of emitting envelopes — the format SFT must teach),
-stop_ok 1.000, no_tool_restraint 1.000. Benchmark path proven at 4B. The
-frontier-lite kernel is still running for the capability floor.
+stop_ok 1.000, no_tool_restraint 1.000. Benchmark path proven at 4B.
+G3 frontier-lite COMPLETE (stock base, non-thinking greedy, wall 3.56h —
+HF generation on T4 is far slower than the ~1h estimate): MMLU-Pro 0.394
+(35% unparseable), GPQA skipped_gated, GSM8K 0.267 (truncation-dominated),
+AIME 2026 0.100, HMMT 0.000, LiveCodeBench 0.183, HumanEval+ 0.488,
+IFBench strict 0.130, BFCL-lite 0.640 (irrelevance 0/30). The abliterated
+stock base is weak non-thinking; training has large headroom.
+G4 masked control training COMPLETE (`lorallm-v9-4b-masked-r16`, ok,
+1,750 steps, loss 1.823 -> 0.554, checkpoints 200/1200/1400/1600/1750).
+Control checkpoint ranking kernel (`lorallm-v9-4b-control-benchmark`)
+RUNNING.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
