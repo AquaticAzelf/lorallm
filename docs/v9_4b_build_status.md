@@ -146,6 +146,14 @@ Tier-4 (`scripts/build_tier4_data.py`): train = 15,023 (+89 accepted,
 future variants must embed distinct examples), masked 16,583 ->
 **2,074 steps**; validator PASS, audit exit 0. Quality bar held
 throughout: no verifier was loosened to raise keep rates.
+Tier-4 training arm derived + static-validated 2026-12-10:
+`scripts/build_tier4_arm.py` -> `v9_4b_masked_tier4` (from r16 control:
+final_tier4 data, 16,583 masked examples, 2,074 steps, `--check` in sync);
+validator profiles added (`validate_notebook` + `check_input_layout`,
+planned Kaggle dataset `lorallm-v9-4b-tier4`) and
+`validate_notebook.py --profile v9_4b_masked_tier4` STATIC VALIDATION OK.
+Remaining Dec-12 launch prep: stage the tier4 dataset to Kaggle
+(layout-profile files), then kernel launch after frontier rerun + r64 ranking.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.

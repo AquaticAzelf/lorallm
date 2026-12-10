@@ -42,6 +42,7 @@ INPUT_ROOTS = {
     "v9_4b_masked_r16": "/kaggle/input/datasets/uxie2000/lorallm-v8-4b",
     "v9_4b_masked_r64": "/kaggle/input/datasets/uxie2000/lorallm-v8-4b",
     "v9_4b_masked_lr2e4": "/kaggle/input/datasets/uxie2000/lorallm-v8-4b",
+    "v9_4b_masked_tier4": "/kaggle/input/datasets/uxie2000/lorallm-v9-4b-tier4",
     "v9_4b_preflight": "/kaggle/input/datasets/uxie2000/lorallm-v8-4b",
 }
 
@@ -157,6 +158,13 @@ PROFILE_FILES = {
         "scripts/qwen35_chat_template.jinja",
         "data/final_v8/train.jsonl",
         "data/final_v8/eval.jsonl",
+    ),
+    "v9_4b_masked_tier4": (
+        "configs/kaggle_full_v9_4b_masked_tier4.json",
+        "scripts/masked_dataset.py",
+        "scripts/qwen35_chat_template.jinja",
+        "data/final_tier4/train.jsonl",
+        "data/final_tier4/eval.jsonl",
     ),
     "v9_4b_preflight": (
         "configs/kaggle_full_v9_4b_preflight.json",
