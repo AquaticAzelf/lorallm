@@ -251,7 +251,7 @@ def main() -> int:
 
             n_assistant = sum(1 for role, _ in messages if role == "assistant")
             tag = tag_of(name, row)
-            if n_assistant > 1 and tag not in {"error_recovery", "multi_part"}:
+            if n_assistant > 1 and tag not in {"error_recovery", "multi_part", "multi_turn_memory"}:
                 fail(where, f"multi-turn row is tagged {tag!r}, not error_recovery/multi_part")
             if envelopes:
                 allowed = (name == "train" and row.get("section") == "tools") or (

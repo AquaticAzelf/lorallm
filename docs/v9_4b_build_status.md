@@ -175,8 +175,15 @@ GGUF probe queued with G7), 160 programmatic retrieval rows
 derivation deliberately queued until Tier-5 dual-regime results land —
 no stacking untested changes), vision/VL
 (text-only LoRA; vision tower untouched and unevaluated — eval-only for now),
-multilingual (English-centric data, unevaluated), general multi-turn memory
-(partial via seed multi_part tool turns only). Tier-5 arm must pass
+multilingual — NOW WORKED: 150 Spanish + 150 Chinese authored rows (general
+QA with recomputed arithmetic + tool envelopes in-language, subagent
+checkers PASS, central re-check clean) and general multi-turn memory — NOW
+WORKED: 143 programmatic conversations (preference recall/update, entity
+tracking, corrections; answers by construction). Both merged into Tier-7
+(`data/final_tier7/`, 15,720 rows, masked 17,606 -> 2,202 steps, validator
+PASS with narrow multi_turn_memory tag allowance, audit 0; arm derivation
+queued behind Tier-5 results). Vision/VL remains eval-only queued
+(snapshot confirmed multimodal; text LoRA leaves tower untouched). Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
