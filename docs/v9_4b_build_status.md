@@ -182,8 +182,15 @@ WORKED: 143 programmatic conversations (preference recall/update, entity
 tracking, corrections; answers by construction). Both merged into Tier-7
 (`data/final_tier7/`, 15,720 rows, masked 17,606 -> 2,202 steps, validator
 PASS with narrow multi_turn_memory tag allowance, audit 0; arm derivation
-queued behind Tier-5 results). Vision/VL remains eval-only queued
-(snapshot confirmed multimodal; text LoRA leaves tower untouched). Tier-5 arm must pass
+queued behind Tier-5 results). Vision/VL probed locally 2026-12-10: base
+snapshot is multimodal (Qwen3_5ForConditionalGeneration + 641MB mmproj);
+4-bit local probe both models correct on synthetic shapes/number image
+(base: red circle + blue rectangle + 42; control+adapter: circle + square
++ 42 — adapter loads cleanly on the multimodal wrapper, 128 lora_B, guard
+PASS). Deployment G7 must retain vision tower + mmproj in the merged GGUF.
+Programmatic IF v2 (`scripts/programmatic_if.py`): 144 rows correct by
+construction (exact-word-count family the teacher scored 1/12 on), Tier-8
+(`data/final_tier8/`, 15,864 rows, 2,220 steps, PASS/audit 0; arm queued). Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`

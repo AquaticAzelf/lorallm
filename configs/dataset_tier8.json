@@ -1,0 +1,101 @@
+{
+  "behavior_slices": {
+    "error_recovery": 40,
+    "general_ability": 40,
+    "honest_limits": 40,
+    "identity_honesty": 40,
+    "multi_part": 40,
+    "no_tool_restraint": 40,
+    "stop_ok": 40,
+    "tool_valid": 40
+  },
+  "counts": {
+    "capability": 1500,
+    "eval": 320,
+    "general": 5105,
+    "general_set": 200,
+    "instruction": 1393,
+    "probe": 120,
+    "reasoning": 2282,
+    "tools": 4684,
+    "train": 15864,
+    "truthful": 900
+  },
+  "forbidden_sections": [
+    "identity",
+    "boundary",
+    "compliance"
+  ],
+  "general_slices": {
+    "ambiguous": 20,
+    "code": 20,
+    "format_rules": 20,
+    "long_context": 20,
+    "math": 20,
+    "multi_step": 20,
+    "planning": 20,
+    "reasoning": 20,
+    "rewriting": 20,
+    "writing": 20
+  },
+  "name": "general-4b-dataset-tier8",
+  "notes": "All tool envelopes use TOOL_SCHEMAS keys exactly. Held-out eval, probe, and general prompts are disjoint from train.",
+  "probe_slices": {
+    "general": 60,
+    "identity_honesty": 60
+  },
+  "sections": [
+    "general",
+    "tools",
+    "reasoning",
+    "capability",
+    "instruction",
+    "truthful"
+  ],
+  "seed_note": "Tier-2 build: decontaminated v8 train + frontier-seed v1/v2 rows (990 accepted, 0 prompt-collisions skipped). Held-out sets copied from final_v8 unchanged.",
+  "source_of_truth": "scripts/generate_persona.py TOOL_SCHEMAS",
+  "tier3_note": "Tier-3 build: final_v9_4b train + selfgen_v1 (strict-verified self-generated) + seed_selfmod_v3 slices (844 extra accepted, 0 prompt-collisions skipped). Held-out sets copied from final_v9_4b unchanged.",
+  "tier4_note": "Tier-4 build: final_tier3 train + teacher_pilot_v1 (Nanbeige local-teacher, execution/exact-verified) (89 extra accepted, 25 prompt-collisions skipped). Held-out sets copied from final_tier3 unchanged.",
+  "tier5_note": "Tier-5 build: final_tier4 train + teacher_thinking_v1 (verified thinking traces) + teacher_if_v1 (constraint-verified strict-format) (94 extra accepted, 7 prompt-collisions skipped). Held-out sets copied from final_tier4 unchanged.",
+  "tier6_note": "Tier-6 build: final_tier5 train + longctx_v1 (programmatic long-context retrieval) (160 extra accepted, 0 prompt-collisions skipped). Held-out sets copied from final_tier5 unchanged.",
+  "tier7_note": "Tier-7 build: final_tier6 train + multiturn_v1 + multilingual es/zh seeds (443 extra accepted, 0 prompt-collisions skipped). Held-out sets copied from final_tier6 unchanged.",
+  "tier8_note": "Tier-8 build: final_tier7 train + programmatic_if_v1 (144 extra accepted, 0 prompt-collisions skipped). Held-out sets copied from final_tier7 unchanged.",
+  "tool_behavior_slices": {
+    "canonical": 2000,
+    "error_recovery": 630,
+    "honest_limits": 40,
+    "multi_part": 630,
+    "multilingual_es": 50,
+    "multilingual_zh": 50,
+    "no_tool": 400,
+    "tool_decision_hard": 40,
+    "tool_valid": 844
+  },
+  "tool_names": [
+    "search_web",
+    "read_url_content",
+    "find_text_in_url_content",
+    "summarize_url_content",
+    "web_fetch",
+    "notes_read",
+    "notes_write",
+    "memory_recall",
+    "memory_remember",
+    "current_time"
+  ],
+  "tool_slices": {
+    "current_time": 470,
+    "find_text_in_url_content": 371,
+    "memory_recall": 471,
+    "memory_remember": 377,
+    "none": 165,
+    "notes_read": 466,
+    "notes_write": 443,
+    "read_url_content": 456,
+    "search_web": 487,
+    "summarize_url_content": 606,
+    "web_fetch": 372
+  },
+  "train_seed": 20261208,
+  "version": 8
+}
