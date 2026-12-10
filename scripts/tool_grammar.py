@@ -76,17 +76,19 @@ def build_tool_gbnf() -> str:
     irrelevant to parsers). Integer ranges are not enforced by the grammar;
     validate client-side.
     """
+    # Name and arguments MUST be coupled per tool: independent alternations
+    # let the sampler satisfy `arguments` via another tool's branch
+    # (e.g. search_web name with query-only args, dropping `limit`).
     lines = [
-        'root ::= "{" space "\\"tool\\"" space ":" space tool-name space "," '
-        'space "\\"arguments\\"" space ":" space arguments space "}"',
         'space ::= [ \\t\\n]{0,20}',
     ]
-    tool_alts = " | ".join(f'"\\"{tool}\\""' for tool in TOOL_SCHEMAS)
-    lines.append(f'tool-name ::= {tool_alts}')
-    arg_alts = []
+    root_alts = []
     for tool, args in TOOL_SCHEMAS.items():
         slug = _slug(tool)
-        arg_alts.append(f"{slug}-args")
+        root_alts.append(
+            f'{slug}-call ::= "{{" space "\\"tool\\"" space ":" space "\\"{tool}\\"" '
+            f'space "," space "\\"arguments\\"" space ":" space {slug}-args space "}}"'
+        )
         if not args:
             lines.append(f'{slug}-args ::= "{{" space "}}"')
             continue
@@ -109,7 +111,8 @@ def build_tool_gbnf() -> str:
                 raise ValueError(f"unsupported spec for GBNF: {tool}.{key}={spec!r}")
         parts.append(' space "}"')
         lines.append(f"{slug}-args ::= " + "".join(parts))
-    lines.append("arguments ::= " + " | ".join(arg_alts))
+    lines.append("root ::= " + " | ".join(f"{_slug(t)}-call" for t in TOOL_SCHEMAS))
+    lines.extend(root_alts)
     return "\n".join(lines) + "\n" + _STRING_RULE
 
 

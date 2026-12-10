@@ -208,8 +208,13 @@ with llama.cpp b13145 `convert_hf_to_gguf.py` to F16 GGUF (7.85GB) and
 quantized Q5_K_M (2.88GB). llama-server on the RTX 3050: 4,376MiB VRAM used
 at `-c 32768` Q8-KV (fits 6GB with desktop), generation 24-39 tok/s, prompt
 eval ~1,535 tok/s, 16K-token needle at 50% depth CORRECT (20,080 prompt
-tokens). Known gaps recorded honestly: tool envelope still drops `limit`
-(grammar-constrained decoding is the deployment fix, Exp A queued);
+tokens). Known gaps recorded honestly: tool envelope initially dropped `limit` under
+grammar too — root cause found by isolation test: our GBNF had independent
+tool-name/arguments alternations allowing cross-tool argument shapes.
+Fixed to per-tool coupled `-call` rules (single-line; multi-line rules
+fail llama.cpp parse), regression test added, and re-proven live:
+llama-cli + merged Q5 GGUF now emits the complete envelope with
+`"limit": 2` under grammar (Exp A mini-proof PASS);
 thinking-mode counting loops to cap with empty final (trace discipline
 weak on enumeration). Self-controlled thinking probe: easy prompts
 self-limit (137-169 char traces), but tool prompt under open-think burned
