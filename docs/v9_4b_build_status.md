@@ -190,7 +190,18 @@ snapshot is multimodal (Qwen3_5ForConditionalGeneration + 641MB mmproj);
 PASS). Deployment G7 must retain vision tower + mmproj in the merged GGUF.
 Programmatic IF v2 (`scripts/programmatic_if.py`): 144 rows correct by
 construction (exact-word-count family the teacher scored 1/12 on), Tier-8
-(`data/final_tier8/`, 15,864 rows, 2,220 steps, PASS/audit 0; arm queued). Tier-5 arm must pass
+(`data/final_tier8/`, 15,864 rows, 2,220 steps, PASS/audit 0; arm queued).
+Thinking-v2 + code-v2 (2026-12-11): 60/72 traces kept (work_together 0/8
+fraction-format), 40/48 harder code kept (flatten_dict/group_by_length 0/4);
+Tier-9 (`data/final_tier9/`, 15,928 rows, +64 accepted / 36 dup-prompt
+skipped, 2,228 steps, PASS/audit 0; arm queued). Kaggle staging DONE
+2026-12-11 (dataset ops need no GPU quota): `lorallm-v9-4b-tier5` and
+`lorallm-v9-4b-tier4` created READY with verified filelists;
+`lorallm-v9-4b-benchmark-inputs` new latest version with patched
+frontier_lite (Unsloth-first guard + --thinking). Uploads require
+`--dir-mode zip` (plain create silently skips subfolders — caught and
+re-uploaded). Staging bug fixed: training pins now read data paths from
+the run config instead of hardcoding final_v8. Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`

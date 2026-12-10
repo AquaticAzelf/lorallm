@@ -42,12 +42,17 @@ def pinned_files(purpose: str, run: str | None) -> list[str]:
     if purpose == "training":
         if not run:
             raise ValueError("--run is required for training staging")
+        # Data paths come from the run config (Tier-4/5+ arms point at
+        # final_tierN, older runs at final_v8); hardcoding final_v8 here
+        # once would have staged the wrong dataset for tier arms.
+        config_path = ROOT / "configs" / f"kaggle_full_{run}.json"
+        config = json.loads(config_path.read_text(encoding="utf-8"))
         return [
             f"configs/kaggle_full_{run}.json",
             "scripts/masked_dataset.py",
             "scripts/qwen35_chat_template.jinja",
-            "data/final_v8/train.jsonl",
-            "data/final_v8/eval.jsonl",
+            config.get("dataset", "data/final_v8/train.jsonl"),
+            config.get("eval_dataset", "data/final_v8/eval.jsonl"),
         ]
     if purpose == "benchmark":
         return [
