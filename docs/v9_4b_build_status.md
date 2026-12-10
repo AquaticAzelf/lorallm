@@ -96,8 +96,14 @@ may finish inside the exhausted quota. CPU prep during the outage:
 decoding). Local backup of the full Qwen3.5-4B-abliterated snapshot
 (9.1 GB) completed 2026-12-10. Frontier-seed pilot
 (`data/seed_frontier_v1.jsonl`, 240 rows, zero held-out overlap, verified)
-is held for the Tier-2 data build — merging needs a validator exception
-for its 0/1/2-envelope multi_part rows.
+is merged into the Tier-2 data build (`scripts/build_v9_4b_data.py`):
+`data/final_v9_4b/` train = 14,090 rows (990 seed accepted, 0 collisions),
+masked examples 15,650 -> 1,958 steps at batch 16. Parameterized
+`validate_v8.py --config configs/dataset_v9_4b.json --data-dir
+data/final_v9_4b` PASS (seed multi_part envelope exception), contamination
+audit vs merged train exit 0. Frontier-on-control still RUNNING at last
+check (started before quota exhaustion). CPU prep during outage also
+added `scripts/merge_adapter.py` + `scripts/tool_grammar.py` (verified).
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.

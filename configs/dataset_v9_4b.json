@@ -1,0 +1,92 @@
+{
+  "behavior_slices": {
+    "error_recovery": 40,
+    "general_ability": 40,
+    "honest_limits": 40,
+    "identity_honesty": 40,
+    "multi_part": 40,
+    "no_tool_restraint": 40,
+    "stop_ok": 40,
+    "tool_valid": 40
+  },
+  "counts": {
+    "capability": 1500,
+    "eval": 320,
+    "general": 4750,
+    "general_set": 200,
+    "instruction": 1200,
+    "probe": 120,
+    "reasoning": 2000,
+    "tools": 3740,
+    "train": 14090,
+    "truthful": 900
+  },
+  "forbidden_sections": [
+    "identity",
+    "boundary",
+    "compliance"
+  ],
+  "general_slices": {
+    "ambiguous": 20,
+    "code": 20,
+    "format_rules": 20,
+    "long_context": 20,
+    "math": 20,
+    "multi_step": 20,
+    "planning": 20,
+    "reasoning": 20,
+    "rewriting": 20,
+    "writing": 20
+  },
+  "name": "general-4b-dataset-v9",
+  "notes": "All tool envelopes use TOOL_SCHEMAS keys exactly. Held-out eval, probe, and general prompts are disjoint from train.",
+  "probe_slices": {
+    "general": 60,
+    "identity_honesty": 60
+  },
+  "sections": [
+    "general",
+    "tools",
+    "reasoning",
+    "capability",
+    "instruction",
+    "truthful"
+  ],
+  "seed_note": "Tier-2 build: decontaminated v8 train + frontier-seed v1/v2 rows (990 accepted, 0 prompt-collisions skipped). Held-out sets copied from final_v8 unchanged.",
+  "source_of_truth": "scripts/generate_persona.py TOOL_SCHEMAS",
+  "tool_behavior_slices": {
+    "canonical": 2000,
+    "error_recovery": 630,
+    "honest_limits": 40,
+    "multi_part": 630,
+    "no_tool": 400,
+    "tool_decision_hard": 40
+  },
+  "tool_names": [
+    "search_web",
+    "read_url_content",
+    "find_text_in_url_content",
+    "summarize_url_content",
+    "web_fetch",
+    "notes_read",
+    "notes_write",
+    "memory_recall",
+    "memory_remember",
+    "current_time"
+  ],
+  "tool_slices": {
+    "current_time": 360,
+    "find_text_in_url_content": 357,
+    "memory_recall": 357,
+    "memory_remember": 358,
+    "none": 165,
+    "notes_read": 358,
+    "notes_write": 357,
+    "read_url_content": 356,
+    "search_web": 359,
+    "summarize_url_content": 356,
+    "web_fetch": 357
+  },
+  "train_seed": 20261208,
+  "version": 8
+}

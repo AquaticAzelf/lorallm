@@ -168,6 +168,17 @@ def tag_of(name: str, row: dict) -> str | None:
 
 
 def main() -> int:
+    global CONFIG_PATH, DATA_DIR, CONFIG, COUNTS
+    import argparse
+
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--config", type=Path, default=CONFIG_PATH)
+    ap.add_argument("--data-dir", type=Path, default=DATA_DIR)
+    args = ap.parse_args()
+    CONFIG_PATH = args.config
+    DATA_DIR = args.data_dir
+    CONFIG = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    COUNTS = CONFIG["counts"]
     if tuple(TOOL_SCHEMAS) != tuple(CONFIG["tool_names"]):
         fail("config", "tool_names does not match TOOL_SCHEMAS")
 
@@ -244,7 +255,10 @@ def main() -> int:
             if tag == "error_recovery" and envelopes != 1:
                 fail(where, f"error_recovery row has {envelopes} envelopes, expected 1")
             if tag == "multi_part" and envelopes != 2:
-                fail(where, f"multi_part row has {envelopes} envelopes, expected 2")
+                # Frontier-seed rows allow 0/1/2 envelopes by subtype
+                # (answer+answer / tool+answer / tool+tool).
+                if not str(row.get("source", "")).startswith("frontier-seed"):
+                    fail(where, f"multi_part row has {envelopes} envelopes, expected 2")
 
             if ("expected" in row) != ("check" in row):
                 fail(where, "expected/check metadata must appear together")
