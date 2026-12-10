@@ -119,25 +119,18 @@ the persona limit. Old persona docs are history, not instructions.
 
 ---
 
-## 7. Current state — v8
+## 7. Current state — v9_4b (see handoff for detail)
 
-- v2–v6 Kaggle runs are COMPLETE; none was shippable and v6 failed every persona gate.
-- The v7 persona run was **deleted from Kaggle on 2026-12-08** at the operator's
-  request, when the persona limit was lifted.
-- **v8 is the current direction:** a general 2B model with no persona, no role label,
-  and no host harness. Design: `docs/superpowers/specs/2026-12-08-v8-general-2b-design.md`.
-  Dataset: `configs/dataset_v8.json`; training config: `configs/kaggle_full_v8.json`;
-  notebook: `notebooks/kaggle_full_v8.ipynb`.
+- **Current handoff:** `docs/handoff_2026-12-10.md` (single source for live state).
+- 2B line frozen at tag `2b-line-freeze`; v7 persona run deleted from Kaggle.
+- **4B line is active:** masked control + r64 trained (control winner
+  checkpoint-1750: custom eval 0.631, general 0.425 vs stock floor 0.375/0.210);
+  frontier-on-control still running at last check; GPU quota exhausted until
+  2026-12-12. Run log: `docs/v9_4b_build_status.md`.
+- Tier-2 merged data (`data/final_v9_4b`, 14,090 rows incl. 990 frontier-seed
+  rows) is built and validated, ready for the next training tier after quota reset.
 - The Pi harness was removed at the operator's request. The model is served directly
-  by llama.cpp.
-- Teacher evaluations from the persona era are historical. No teacher calls are
-  planned for v8; the dataset is written locally.
-- The first v8 Kaggle benchmark was invalid (corrupted think-block prompt in
-  the scorer) and is being re-run with the fix; a probe then showed
-  `tool_valid` still at 0 for checkpoint-1400 under investigation (probe2).
-  See `docs/v8_build_status.md` and the 2026-12-09 review in
-  `docs/code_review_2026-12-09.md`. Do not launch v9 arms until its pre-v9
-  fixes land.
+  by llama.cpp. Full weight backup of the 4B base exists locally (9.1 GB).
 
 ---
 
