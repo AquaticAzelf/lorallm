@@ -128,6 +128,24 @@ invented tool names (`note_read`, `memory_check`, `fetch_url`, ...) and
 weak/zero tools get assistant-authored seed rows next, self-gen keeps are
 consolidation data for a future tier. Teacher loop next: no cmake/MSVC
 locally — prebuilt llama.cpp Windows binary needed before Nanbeige N1.
+Seed-v3 + Tier-3 COMPLETE 2026-12-10: three assistant-authored slices
+(750 rows: summarize 250, memory/notes 250, search/read/current_time 250;
+central re-check 0 problems/0 overlap) merged by
+`scripts/build_tier3_data.py` into `data/final_tier3/` train = 14,934
+(844 extra accepted, 0 collisions), masked 16,494 -> 2,062 steps;
+validator PASS, audit exit 0. Teacher loop LOCAL N1 PASS: llama.cpp
+b13145 prebuilt CUDA in `.superpowers/tools/` (gitignored) +
+`Nanbeige/Nanbeige4.3-3B-Q4_K_M.gguf` (sha256 verified
+`13e6af49...67d8`); llama-server on the RTX 3050 ~24.5 tok/s, card
+settings (non-thinking, temp 0.6/top_p 0.95/top_k 20, FA on, KV q5_1).
+Teacher pilot (`scripts/teacher_pilot.py`): 116 programmatic verifiable
+tasks (80 math computed answers, 36 code with executable tests) ->
+**114 kept** (math 78/80, code 36/36) in `data/teacher_pilot_v1.jsonl`.
+Tier-4 (`scripts/build_tier4_data.py`): train = 15,023 (+89 accepted,
+25 duplicate-prompt variants skipped — code variants share prompt text;
+future variants must embed distinct examples), masked 16,583 ->
+**2,074 steps**; validator PASS, audit exit 0. Quality bar held
+throughout: no verifier was loosened to raise keep rates.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
