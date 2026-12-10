@@ -223,7 +223,21 @@ traced to a checker regex matching `y=260`, data confirmed correct),
 Three.js rows 44 kept (node --check), thinking-tool rows 88 kept (short
 plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
-Review sweep: 122 tests green across builders/pilots/frontier/staging. Tier-5 arm must pass
+Review sweep: 122 tests green across builders/pilots/frontier/staging.
+Overnight autonomous run (2026-12-11, operator asleep, GPU granted):
+SQL pilot 33 rows (execution-verified vs reference results), Mermaid 72,
+SVG v2 117 (pie/scatter/flowchart/landscape, geometry computed +
+independent re-check incl. one checker false-positive traced to `y=260`
+regex match, data confirmed correct), Three.js v2 20 (solar/terrain/
+particles, node-checked), multilingual v2 es+zh 300 (subagent-authored,
+own checkers PASS, central re-check clean), thinking v3 34/64 traces kept
+(weekday 1/8, compound_interest 1/8 — teacher arithmetic weakness caught
+by brute verifiers), longctx-XL 40 rows staged NOT merged (exceed 2048
+window; future 4K/8K-seq arm). Tier-11 (`data/final_tier11/`, 16,768 rows,
++574 accepted/2 collisions, masked 18,654 -> 2,332 steps, PASS/audit 0;
+arm queued behind Tier-5 dual-regime results). Remaining adoptable
+code-as-creation sectors queued: HTML widgets, matplotlib charts,
+OpenSCAD/Blender-style scripts, agentic multi-step sequences v2. Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
