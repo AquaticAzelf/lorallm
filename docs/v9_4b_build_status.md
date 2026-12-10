@@ -114,6 +114,20 @@ data/final_v9_4b` PASS (seed multi_part envelope exception), contamination
 audit vs merged train exit 0. Frontier-on-control COMPLETE but invalid; see
 loader-bug note above — rerun queued after quota reset. CPU prep during outage also
 added `scripts/merge_adapter.py` + `scripts/tool_grammar.py` (verified).
+Self-generation pilot COMPLETE 2026-12-10 (local RTX 3050 4-bit, announced;
+plan `docs/superpowers/plans/2026-12-10-selfmod-verified-loop-plan.md`,
+script `scripts/selfgen_pilot.py`): 240 fresh tool prompts (24/tool, known
+intended envelopes) from checkpoint-1750 -> **94 kept rows** in
+`data/selfgen_v1.jsonl` passing strict schema + argument grounding, 0
+train/held-out collisions (independent re-check clean). Per-tool keeps:
+memory_remember 19/24, web_fetch 15, find_text 14, current_time 10,
+read_url_content 10, notes_read 8, search_web 8, notes_write 6,
+memory_recall 4, summarize_url_content **0/24**. Rejects dominated by
+invented tool names (`note_read`, `memory_check`, `fetch_url`, ...) and
+34 non-JSON. Verifier deliberately NOT loosened (operator quality bar):
+weak/zero tools get assistant-authored seed rows next, self-gen keeps are
+consolidation data for a future tier. Teacher loop next: no cmake/MSVC
+locally — prebuilt llama.cpp Windows binary needed before Nanbeige N1.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
