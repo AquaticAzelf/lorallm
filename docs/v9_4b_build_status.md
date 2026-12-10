@@ -253,7 +253,11 @@ audit 0; arm queued). 128K-context needle attempt: server allocates 128K
 Q8-KV at 5,599MiB VRAM (fits), but the ~112K-token prompt request timed
 out — 16K verified remains the longest proven retrieval; retry with
 smaller/faster config queued. Matplotlib unavailable in both venvs (no
-pip) — chart sector stays SVG-based for now. Tier-5 arm must pass
+pip) — chart sector stays SVG-based for now. OpenSCAD sector: 69 parametric
+rows (structural verification only — no OpenSCAD binary locally, weaker
+than render-verified sectors, recorded as such) -> Tier-13 (16,941 rows,
+2,370 steps, PASS/audit 0; arm queued). Grammar bugfix proven live:
+coupled per-tool GBNF rules force complete envelopes incl. `limit`. Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
