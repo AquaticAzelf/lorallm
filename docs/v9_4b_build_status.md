@@ -56,8 +56,11 @@ template/tool-format completely different — dataset re-render required;
 (5) EN/ZH only evaluated; lab benchmarks one day old.
 
 Evaluation gates: N1 load test on T4 via transformers (custom code) +
-native-template generation (kernel `lorallm-nanbeige-probe` RUNNING after a
-v1 staging-layout fix); N2 stock frontier-lite subset vs Qwen3.5-4B stock
+native-template generation. v1/v2 probe runs: model loads under BOTH
+transformers and Unsloth (load_ok true, 4.3s), but generation crashed on
+every item in probe code (`BatchEncoding.shape` — slow-tokenizer return
+type, not a dict subclass). Fixed in `e57b3ac` with regression test;
+probe v3 RUNNING. N2 stock frontier-lite subset vs Qwen3.5-4B stock
 with paired comparison; N3 20-step LoRA smoke. Pivot only if N1+N3 pass AND
 N2 shows a large paired win (non-thinking). Qwen3.5-4B path (smoke-proven)
 remains the fallback.
