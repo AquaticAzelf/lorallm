@@ -531,3 +531,51 @@ def test_caps_and_counts_documented():
     assert F.CAPS["ifbench_100"] == 640
     # Explicit task breakdown (name bfcl_lite_100 kept; see module docstring).
     assert F.BFCL_COUNTS == {"simple_python": 40, "multiple": 30, "irrelevance": 30}
+
+
+class _FakeTensor:
+    def __init__(self, total):
+        self._total = total
+
+    def detach(self):
+        return self
+
+    def abs(self):
+        return self
+
+    def float(self):
+        return self
+
+    def sum(self):
+        return self._total
+
+
+class _FakeModel:
+    def __init__(self, params):
+        self._params = params
+
+    def named_parameters(self):
+        return iter(self._params)
+
+
+def test_assert_adapter_loaded_rejects_zero_lora_b():
+    # Regression (frontier-control 2026-12-10): PEFT missing-key load left
+    # B at zero-init, silently evaluating the untuned base model.
+    model = _FakeModel([
+        ("base_model.model.x.lora_B.weight", _FakeTensor(0.0)),
+        ("base_model.model.x.lora_A.weight", _FakeTensor(3.0)),
+    ])
+    with pytest.raises(RuntimeError, match="identity adapter"):
+        F._assert_adapter_loaded(model)
+
+
+def test_assert_adapter_loaded_accepts_nonzero_lora_b():
+    model = _FakeModel([("base_model.model.x.lora_B.weight", _FakeTensor(1.5))])
+    F._assert_adapter_loaded(model)  # must not raise
+    assert F._lora_b_abs_sums(model) == [1.5]
+
+
+def test_assert_adapter_loaded_rejects_missing_lora_b():
+    model = _FakeModel([("base_model.model.x.weight", _FakeTensor(1.0))])
+    with pytest.raises(RuntimeError, match="no lora_B"):
+        F._assert_adapter_loaded(model)

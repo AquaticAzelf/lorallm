@@ -89,8 +89,18 @@ instead of the error sentence), general_ability eval 0.025 (fake-turn loops
 inflation (canned recitation) — do not celebrate it. Tier-1 r64 arm COMPLETE (`lorallm-v9-4b-masked-r64`, ok, 1,750 steps, loss
 1.824 -> 0.558; ranking not yet run — GPU quota exhausted 2026-12-10:
 32.74h used of 30h, refresh 2026-12-12T00:00Z). Frontier-lite on control
-winner (`lorallm-v9-4b-frontier-control`) was the last kernel started and
-may finish inside the exhausted quota. CPU prep during the outage:
+winner (`lorallm-v9-4b-frontier-control`) COMPLETE 2026-12-10 but **INVALID**:
+its scores are byte-identical to stock on all 8 benchmarks (217/643, all 40
+sample outputs identical) because the transformers-first loader silently
+failed to load the Unsloth-trained adapter (PEFT "missing adapter keys"
+warning; checkpoint keys carry `language_model`, no `.default`; B stayed
+zero-init). ~3.9 GPU-h spent re-measuring stock. Loader fixed in
+`scripts/frontier_lite.py` (Unsloth-first when an adapter is present,
+missing-key warnings raise, `_assert_adapter_loaded` lora_B guard, optional
+`--load-4bit`); local 4-bit smoke on the RTX 3050 PASS (peak 4.16GB, adapter
+emits the proper `search_web` envelope vs base prose). Rerun bf16 on Kaggle
+after the 2026-12-12 quota reset with restaged scripts; output downloaded to
+`.superpowers/kaggle-v9-4b-frontier-control-output/`. CPU prep during the outage:
 `scripts/merge_adapter.py` (streaming tensor-wise merger, verified) and
 `scripts/tool_grammar.py` (JSON-schema + GBNF for constrained tool
 decoding). Local backup of the full Qwen3.5-4B-abliterated snapshot
@@ -101,8 +111,8 @@ is merged into the Tier-2 data build (`scripts/build_v9_4b_data.py`):
 masked examples 15,650 -> 1,958 steps at batch 16. Parameterized
 `validate_v8.py --config configs/dataset_v9_4b.json --data-dir
 data/final_v9_4b` PASS (seed multi_part envelope exception), contamination
-audit vs merged train exit 0. Frontier-on-control still RUNNING at last
-check (started before quota exhaustion). CPU prep during outage also
+audit vs merged train exit 0. Frontier-on-control COMPLETE but invalid; see
+loader-bug note above — rerun queued after quota reset. CPU prep during outage also
 added `scripts/merge_adapter.py` + `scripts/tool_grammar.py` (verified).
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`

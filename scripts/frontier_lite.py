@@ -1801,55 +1801,121 @@ def resolve_base(cli_base: str | None) -> str:
     )
 
 
-def load_model_for_eval(base: str, adapter: str | None, max_seq_len: int = 2048):
-    """Load bf16 model + optional PEFT adapter (transformers first).
+def _lora_b_abs_sums(model) -> list[float]:
+    """Absolute-parameter sums of every lora_B matrix (adapter-alive probe)."""
+    sums: list[float] = []
+    for name, param in model.named_parameters():
+        if "lora_B" not in name:
+            continue
+        tensor = param.detach() if hasattr(param, "detach") else param
+        sums.append(float(tensor.abs().float().sum()))
+    return sums
 
-    Mirrors benchmark_v8.load_adapter_model's PEFT approach. If the
-    transformers load fails, falls back to Unsloth FastLanguageModel
-    (the path proven for this model family on Kaggle), still HF greedy
-    generation. max_seq_len is enforced by the Unsloth path and used
-    for prompt-truncation budgeting in the transformers path.
+
+def _assert_adapter_loaded(model) -> None:
+    """Fail fast if a LoRA adapter silently failed to load.
+
+    PEFT only warns on missing adapter keys; with B left at zero-init the
+    adapter is an exact identity and every downstream score secretly
+    re-measures the base model (frontier-control, 2026-12-10).
     """
-    transformers_error = None
-    try:
-        import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-
-        tok = AutoTokenizer.from_pretrained(base)
-        model = AutoModelForCausalLM.from_pretrained(
-            base, dtype=torch.bfloat16, device_map="auto"
-        )
-        if adapter:
-            from peft import PeftModel
-
-            model = PeftModel.from_pretrained(model, str(adapter))
-        model.eval()
-        return model, tok
-    except Exception as exc:  # noqa: BLE001
-        transformers_error = exc
-    try:
-        import torch
-        from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
-        from safetensors.torch import load_file
-        from unsloth import FastLanguageModel
-
-        model, tok = FastLanguageModel.from_pretrained(
-            str(base), max_seq_length=max_seq_len, dtype=torch.bfloat16,
-            load_in_4bit=False, offload_layers="auto",
-        )
-        if adapter:
-            cfg = LoraConfig.from_pretrained(str(adapter))
-            model = get_peft_model(model, cfg)
-            state = load_file(str(Path(adapter) / "adapter_model.safetensors"))
-            set_peft_model_state_dict(model, state)
-        model.eval()
-        return model, tok
-    except Exception as exc:  # noqa: BLE001
+    sums = _lora_b_abs_sums(model)
+    if not sums:
+        raise RuntimeError("adapter load produced no lora_B parameters")
+    if max(sums) <= 0.0:
         raise RuntimeError(
-            f"model load failed: transformers ({type(transformers_error).__name__}: "
-            f"{transformers_error}); unsloth fallback "
-            f"({type(exc).__name__}: {exc})"
-        ) from exc
+            "adapter load left all lora_B at zero (identity adapter); "
+            "checkpoint keys did not match the wrapped model"
+        )
+
+
+def _load_with_transformers(base: str, adapter: str | None):
+    import warnings
+
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    tok = AutoTokenizer.from_pretrained(base)
+    model = AutoModelForCausalLM.from_pretrained(
+        base, dtype=torch.bfloat16, device_map="auto"
+    )
+    if adapter:
+        from peft import PeftModel
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            model = PeftModel.from_pretrained(model, str(adapter))
+        missing = [
+            str(w.message) for w in caught
+            if "missing adapter keys" in str(w.message)
+        ]
+        if missing:
+            raise RuntimeError(
+                "PEFT missing adapter keys (transformers path): "
+                f"{missing[0][:200]}"
+            )
+        _assert_adapter_loaded(model)
+    model.eval()
+    return model, tok
+
+
+def _load_with_unsloth(base: str, adapter: str | None, max_seq_len: int = 2048,
+                       load_in_4bit: bool = False):
+    import torch
+    from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
+    from safetensors.torch import load_file
+    from unsloth import FastLanguageModel
+
+    load_kwargs: dict = {
+        "max_seq_length": max_seq_len, "dtype": torch.bfloat16,
+        "load_in_4bit": load_in_4bit,
+    }
+    if not load_in_4bit:
+        # bf16 eval on a large GPU (Kaggle T4): auto-offload as before.
+        # 4-bit eval targets small local GPUs, where the training-oriented
+        # offload reservation is infeasible even though 4-bit weights fit.
+        load_kwargs["offload_layers"] = "auto"
+    model, tok = FastLanguageModel.from_pretrained(str(base), **load_kwargs)
+    if adapter:
+        cfg = LoraConfig.from_pretrained(str(adapter))
+        model = get_peft_model(model, cfg)
+        state = load_file(str(Path(adapter) / "adapter_model.safetensors"))
+        set_peft_model_state_dict(model, state)
+        _assert_adapter_loaded(model)
+    model.eval()
+    return model, tok
+
+
+def load_model_for_eval(base: str, adapter: str | None, max_seq_len: int = 2048,
+                        load_in_4bit: bool = False):
+    """Load a bf16 (or 4-bit) model + optional PEFT adapter for eval.
+
+    With an adapter (or a 4-bit request), the Unsloth path goes first:
+    our checkpoints are Unsloth-trained (keys carry ``language_model``
+    and no ``.default``), and transformers' PeftModel.from_pretrained
+    warns "missing adapter keys" instead of failing, silently
+    evaluating the untuned base. Mirrors benchmark_v8.load_adapter_model
+    (proven on checkpoint-1750). Base-only bf16 keeps the proven stock
+    transformers path first, with Unsloth as fallback. Either way,
+    _assert_adapter_loaded guards against a silent identity adapter.
+    """
+    if adapter or load_in_4bit:
+        attempts = (
+            lambda: _load_with_unsloth(base, adapter, max_seq_len, load_in_4bit),
+            lambda: _load_with_transformers(base, adapter),
+        )
+    else:
+        attempts = (
+            lambda: _load_with_transformers(base, adapter),
+            lambda: _load_with_unsloth(base, adapter, max_seq_len, load_in_4bit),
+        )
+    errors: list[str] = []
+    for attempt in attempts:
+        try:
+            return attempt()
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{type(exc).__name__}: {exc}")
+    raise RuntimeError("model load failed: " + "; ".join(errors))
 
 
 def _clean_generation(text: str) -> str:
@@ -2045,6 +2111,9 @@ def main(argv: list[str] | None = None) -> dict:
     parser.add_argument("--gorilla-repo", default=None,
                         help="local ShishirPatil/gorilla clone (for BFCL data)")
     parser.add_argument("--max-seq-len", type=int, default=2048)
+    parser.add_argument("--load-4bit", action="store_true",
+                        help="load base in 4-bit (local smoke tests only; "
+                        "official gate runs stay bf16)")
     parser.add_argument("--batch-size", type=int, default=None)
     parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args(argv)
@@ -2075,7 +2144,10 @@ def main(argv: list[str] | None = None) -> dict:
     runnable = [name for name in names if name in loaded]
     if runnable:
         model_id = resolve_base(args.base)
-        model, tok = load_model_for_eval(model_id, args.adapter, args.max_seq_len)
+        model, tok = load_model_for_eval(
+            model_id, args.adapter, args.max_seq_len,
+            load_in_4bit=args.load_4bit,
+        )
         for name in runnable:
             stats = run_benchmark(
                 model, tok, name, loaded[name], ctx,
