@@ -947,6 +947,29 @@ def try_unsloth_load(model_id: str) -> dict:
     return result
 
 
+def _extract_input_ids(inputs):
+    """Return token ids from a tokenizer call result.
+
+    Slow tokenizers (LlamaTokenizer) return a BatchEncoding: mapping-style
+    access works, but it is NOT a dict subclass in transformers 5.x, so an
+    isinstance(..., dict) check silently falls through to the wrapper object
+    (whose .shape attribute lookup crashes). Duck-type instead.
+    """
+    try:
+        return inputs["input_ids"]
+    except Exception:  # noqa: BLE001 - plain tensor/list passthrough
+        return inputs
+
+
+def _seq_len(ids) -> int:
+    shape = getattr(ids, "shape", None)
+    if shape is not None:
+        return int(shape[-1])
+    if ids and isinstance(ids[0], (list, tuple)):
+        return len(ids[0])
+    return len(ids)
+
+
 def run_probe(model_id: str = MODEL_ID, try_unsloth: bool = False,
               limit: int | None = None) -> tuple[dict, int]:
     """Run the full probe; returns (result_dict, exit_code).
@@ -1067,8 +1090,8 @@ def run_probe(model_id: str = MODEL_ID, try_unsloth: bool = False,
             inputs = tokenizer(
                 rendered, return_tensors="pt", add_special_tokens=False
             ).to(device)
-            input_ids = inputs["input_ids"] if isinstance(inputs, dict) else inputs
-            prompt_len = int(input_ids.shape[-1])
+            input_ids = _extract_input_ids(inputs)
+            prompt_len = _seq_len(input_ids)
             generate_kwargs = {
                 "max_new_tokens": item["cap"],
                 "do_sample": False,  # repo generation_config samples; we don't

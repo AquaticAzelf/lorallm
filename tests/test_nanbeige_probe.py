@@ -448,3 +448,25 @@ def test_probe_items_json_serializable():
     payload = json.dumps(P.build_probe_items(), ensure_ascii=False)
     assert "mcq_01" in payload and "gen_10" in payload
     assert re.search(r'"id": "tool_10"', payload)
+
+
+def test_extract_input_ids_from_batch_encoding_like():
+    # Regression (Nanbeige probe v1): slow LlamaTokenizer returns a
+    # BatchEncoding that is NOT a dict subclass; isinstance(dict) fell
+    # through and .shape crashed on every item.
+    from collections import UserDict
+
+    class FakeTensor:
+        shape = (1, 7)
+
+    class FakeBatchEncoding(UserDict):
+        pass
+
+    batch = FakeBatchEncoding({"input_ids": FakeTensor()})
+    assert not isinstance(batch, dict)
+    ids = P._extract_input_ids(batch)
+    assert ids.shape == (1, 7)
+    assert P._seq_len(ids) == 7
+    # Plain list-of-list passthrough also works.
+    assert P._extract_input_ids([[1, 2, 3]]) == [[1, 2, 3]]
+    assert P._seq_len([[1, 2, 3]]) == 3
