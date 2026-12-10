@@ -237,7 +237,18 @@ window; future 4K/8K-seq arm). Tier-11 (`data/final_tier11/`, 16,768 rows,
 +574 accepted/2 collisions, masked 18,654 -> 2,332 steps, PASS/audit 0;
 arm queued behind Tier-5 dual-regime results). Remaining adoptable
 code-as-creation sectors queued: HTML widgets, matplotlib charts,
-OpenSCAD/Blender-style scripts, agentic multi-step sequences v2. Tier-5 arm must pass
+OpenSCAD/Blender-style scripts, agentic multi-step sequences v2.
+Overnight part 2 (2026-12-11): HTML widgets 29 rows (structural+JS-syntax
+verified; prompt-template dedup limits count), agentic two-step tool
+sequences 66 rows (grounded synthesis by construction), self-thinking
+rejection sampling from merged GGUF 9/16 traces verified (probability 3/3,
+weekday 0/3 — self and teacher both weak there). Tier-12
+(`data/final_tier12/`, 16,872 rows, masked 18,890 -> 2,362 steps, PASS/
+audit 0; arm queued). 128K-context needle attempt: server allocates 128K
+Q8-KV at 5,599MiB VRAM (fits), but the ~112K-token prompt request timed
+out — 16K verified remains the longest proven retrieval; retry with
+smaller/faster config queued. Matplotlib unavailable in both venvs (no
+pip) — chart sector stays SVG-based for now. Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
