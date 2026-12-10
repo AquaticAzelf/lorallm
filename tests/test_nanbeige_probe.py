@@ -470,3 +470,79 @@ def test_extract_input_ids_from_batch_encoding_like():
     # Plain list-of-list passthrough also works.
     assert P._extract_input_ids([[1, 2, 3]]) == [[1, 2, 3]]
     assert P._seq_len([[1, 2, 3]]) == 3
+
+
+def test_greedy_no_cache_loop_with_fake_model():
+    # Regression: model.generate() routes through the custom
+    # prepare_inputs_for_generation, which crashes on transformers 5.17
+    # cache APIs. The probe must generate via use_cache=False forwards.
+    class FakeLogits:
+        def __getitem__(self, key):
+            return self._row
+
+    class FakeOut:
+        pass
+
+    class FakeScalar:
+        def __init__(self, value):
+            self._value = value
+
+        def item(self):
+            return self._value
+
+    class FakeTensor(list):
+        device = "cpu"
+
+    class FakeTorch:
+        sequence = [5, 6, 99]  # 99 = EOS in this fake
+
+        def __init__(self):
+            self.calls = 0
+
+        def no_grad(self):
+            import contextlib
+
+            return contextlib.nullcontext()
+
+        def argmax(self, row):
+            idx = min(max(self.calls - 1, 0), len(self.sequence) - 1)
+            return FakeScalar(self.sequence[idx])
+
+        def tensor(self, rows, device=None):
+            return FakeTensor(rows[0])
+
+        def cat(self, tensors, dim=1):
+            def flat(x):
+                out = []
+                for v in x:
+                    out.extend(v if isinstance(v, list) else [v])
+                return out
+
+            return FakeTensor([flat(tensors[0]) + flat(tensors[1])])
+
+    class FakeModel:
+        def __init__(self, torch_mod):
+            self.torch = torch_mod
+
+        def __call__(self, input_ids=None, use_cache=True):
+            assert use_cache is False
+            self.torch.calls += 1
+            out = FakeOut()
+            logits = FakeLogits()
+            logits._row = [0.1, 0.2]
+            out.logits = [[logits]]  # out.logits[0, -1] -> FakeLogits via list index? no: handle below
+
+            class Logits:
+                def __getitem__(self, key):
+                    return [0.1, 0.2]
+
+            out.logits = Logits()
+            return out
+
+    # out.logits[0, -1]: Logits.__getitem__ ignores key, returns a row list;
+    # FakeTorch.argmax ignores row content and follows the scripted sequence.
+    fake_torch = FakeTorch()
+    model = FakeModel(fake_torch)
+    start = FakeTensor([[1, 2]])
+    got = P._greedy_no_cache(model, start, cap=10, eos_ids=[99], torch=fake_torch)
+    assert got == [5, 6, 99]

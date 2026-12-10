@@ -25,8 +25,9 @@ Load-path facts verified against the HF repo on 2026-12-10
   probe is meant to surface with a full traceback.
 * ``config.json``: ``use_cache=false`` and ``generation_config.json``
   defaults to sampling (temperature 0.6, top_k 20, top_p 0.95). The probe
-  therefore passes ``do_sample=False`` and ``use_cache=True`` explicitly
-  at generate time (and records the config value it found).
+  generates greedily via a manual ``use_cache=False`` forward loop: the
+  custom ``prepare_inputs_for_generation`` (written for transformers 4.51)
+  crashes on 5.17 cache APIs, and ``model.generate`` routes through it.
 * Tokenizer is a slow LlamaTokenizer (``use_fast=False`` in the model
   README); the loader tries that first, then the default.
 * ``<think>``/``</think>`` added tokens are marked ``special: false``, so
@@ -970,6 +971,29 @@ def _seq_len(ids) -> int:
     return len(ids)
 
 
+def _greedy_no_cache(model, input_ids, cap: int, eos_ids, torch) -> list[int]:
+    """Greedy generation via repeated forward passes (no KV cache).
+
+    The model's custom ``prepare_inputs_for_generation`` (written for
+    transformers 4.51) crashes on 5.17's cache API, and ``model.generate``
+    routes through it. A manual argmax loop over ``use_cache=False``
+    forwards bypasses that path entirely; slow but correct for a probe.
+    """
+    generated: list[int] = []
+    eos = set(eos_ids or [])
+    current = input_ids
+    for _ in range(cap):
+        with torch.no_grad():
+            out = model(input_ids=current, use_cache=False)
+        nxt = int(torch.argmax(out.logits[0, -1]).item())
+        generated.append(nxt)
+        if nxt in eos:
+            break
+        step = torch.tensor([[nxt]], device=current.device)
+        current = torch.cat([current, step], dim=1)
+    return generated
+
+
 def run_probe(model_id: str = MODEL_ID, try_unsloth: bool = False,
               limit: int | None = None) -> tuple[dict, int]:
     """Run the full probe; returns (result_dict, exit_code).
@@ -1047,8 +1071,8 @@ def run_probe(model_id: str = MODEL_ID, try_unsloth: bool = False,
     load["config_tie_word_embeddings"] = _safe_attr(config, "tie_word_embeddings")
     load["model_class"] = type(model).__name__
     try:
-        model.config.use_cache = True  # repo config ships use_cache=false
-    except Exception:  # noqa: BLE001 - generate(use_cache=True) still applies
+        model.config.use_cache = False  # custom cache path breaks on transformers 5.17
+    except Exception:  # noqa: BLE001 - manual loop passes use_cache=False anyway
         pass
     model.eval()
 
@@ -1092,21 +1116,13 @@ def run_probe(model_id: str = MODEL_ID, try_unsloth: bool = False,
             ).to(device)
             input_ids = _extract_input_ids(inputs)
             prompt_len = _seq_len(input_ids)
-            generate_kwargs = {
-                "max_new_tokens": item["cap"],
-                "do_sample": False,  # repo generation_config samples; we don't
-                "use_cache": True,
-                "pad_token_id": pad_id,
-            }
-            if eos_ids:
-                generate_kwargs["eos_token_id"] = eos_ids
-            with torch.no_grad():
-                output_ids = model.generate(input_ids, **generate_kwargs)
-            new_ids = output_ids[0][prompt_len:]
-            record["generated_tokens"] = int(new_ids.shape[-1])
-            raw_text = tokenizer.decode(
-                new_ids.tolist(), skip_special_tokens=True
-            )
+            # Manual greedy loop: model.generate() routes through the custom
+            # prepare_inputs_for_generation, which crashes on transformers
+            # 5.17 cache APIs (tuple cache_length). use_cache=False forwards
+            # bypass it; slow but correct for a 44-item probe.
+            new_id_list = _greedy_no_cache(model, input_ids, item["cap"], eos_ids, torch)
+            record["generated_tokens"] = len(new_id_list)
+            raw_text = tokenizer.decode(new_id_list, skip_special_tokens=True)
             cleaned = strip_think_block(raw_text)
             record["output"] = truncate(cleaned)
             record["output_len_chars"] = len(cleaned)
