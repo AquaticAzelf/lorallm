@@ -218,8 +218,9 @@ confirm before acting on garbled high-cost instructions.
 4. **Parked experiments (designed, launch-ready, behind Tier-5):** N1
    spectral-grafting Phase-0 screen (~1–2 GPU-h) first, then Triad
    Tournament gen-1 (~2–3 GPU-h) with causally screened loci; FolderPlan
-   CPU pilot (~400 rows, no GPU) can run any time CPU is free, training
-   slot only after Tier-5. Neither displaces queue items 1–3.
+   CPU pilot DONE 2026-12-11 PASS (400/400 verified, 0 ambiguous, 0
+   collisions vs Tier-22; `scripts/folderplan_pilot.py`), training slot
+   only after Tier-5. Neither displaces queue items 1–3.
 5. **Standing gaps:** GPQA gated (HF terms + token via Kaggle secrets, or
    drop — never mirror); vision training undesigned (eval-only);
    >2048-token training (XL rows staged); 128K retrieval still unproven

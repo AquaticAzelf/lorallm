@@ -339,7 +339,12 @@ runbook `docs/colab_runbook.md`. Full Colab smoke via MCP PASS
 OK, `COLAB SMOKE PASS ... lora=SKIPPED`). Deep LoRA cell via MCP PASS as
 mechanics rehearsal (10 steps loss 1.836→0.312, peak 9.79GB; Unsloth fell
 back to float32 on Colab T4 — Kaggle remains exact-BF16 home). Dec-12
-Kaggle queue unchanged.
+Kaggle queue unchanged. FolderPlan CPU pilot (2026-12-11): PASS 400/400
+verified (F1 scaffold 240 + F2 maintenance 160, 39s CPU generation),
+0 ambiguous specs, 0 contamination collisions vs Tier-22 splits — sector
+viable as parked tier candidate behind Tier-5 (`scripts/folderplan_pilot.py`,
+`data/folderplan_pilot.jsonl` gitignored, report
+`docs/folderplan_pilot_report_2026-12-11.md`).
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
