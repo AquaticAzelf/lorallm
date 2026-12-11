@@ -230,6 +230,14 @@ plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
 Review sweep: 122 tests green across builders/pilots/frontier/staging.
 Full suite 2026-12-11: 421 passed, 2 skipped.
+Overnight part 3: teacher SVG pilot 17/65 spec-verified (charts 0/25 —
+teacher geometry rarely matches spec, verifier rejects; shapes 17/40);
+teacher code v3 33/44 execution-verified (graph algorithms; group_anagrams
+0/4 and shortest_path 0/4 — exact-match verifier rejects valid alternative
+orderings, conservative by design). Tier-15 (`data/final_tier15/`, 17,253
+rows, +26 accepted/24 dup-prompt skipped, masked 19,271 -> 2,410 steps,
+PASS/audit 0; arm queued). 32K needle verified correct at 90% depth
+(32,655 prompt tokens, llama.cpp merged GGUF); 128K attempt timed out.
 Overnight autonomous run (2026-12-11, operator asleep, GPU granted):
 SQL pilot 33 rows (execution-verified vs reference results), Mermaid 72,
 SVG v2 117 (pie/scatter/flowchart/landscape, geometry computed +
