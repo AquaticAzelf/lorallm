@@ -9,6 +9,7 @@
 5. `superpowers/specs/2026-12-10-beat-nanbeige-campaign.md` — tactic tiers after G4.
 6. `superpowers/specs/2026-12-09-improvement-roadmap-design.md` — long-term improvement order.
 7. `code_review_2026-12-09.md` — independent review findings (loss-masking C1 etc.).
+8. `artificial_analysis_relevance.md` — what AA actually measures (v5.0.2) vs our training; gap priorities.
 
 ## Historical
 
