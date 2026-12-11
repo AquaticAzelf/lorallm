@@ -226,10 +226,9 @@ confirm before acting on garbled high-cost instructions.
    only after Tier-5. Neither displaces queue items 1–3.
 5. **Standing gaps:** GPQA gated (HF terms + token via Kaggle secrets, or
    drop — never mirror); vision training undesigned (eval-only);
-   >2048-token training (XL rows staged); 128K retrieval still unproven
-   (32K proven; two 128K attempts inconclusive — timeout, then a mis-set
-   llama-cli run with 24-token cap + thinking on at ~35 tok/s read, fit in
-   memory no OOM; proper server-endpoint retry thinking-off queued at G7);
+   >2048-token training (XL rows staged); 128K retrieval PROVEN
+   2026-12-11 (124,611 prompt tokens, needle at 50% depth, server-endpoint
+   thinking-off PASS — earlier timeout/mis-set attempts inconclusive);
    full test recount done 2026-12-11: 484 passed,
    1 failed (matplotlib-in-venv env issue), 2 skipped — see
    `docs/verification_audit_2026-12-11.md` (9 PASS / 1 doc FAIL, stale lines

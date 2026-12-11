@@ -278,7 +278,8 @@ teacher code v3 33/44 execution-verified (graph algorithms; group_anagrams
 orderings, conservative by design). Tier-15 (`data/final_tier15/`, 17,253
 rows, +26 accepted/24 dup-prompt skipped, masked 19,271 -> 2,410 steps,
 PASS/audit 0; arm queued). 32K needle verified correct at 90% depth
-(32,655 prompt tokens, llama.cpp merged GGUF); 128K attempt timed out.
+(32,655 prompt tokens, llama.cpp merged GGUF); 128K later proven at
+124,611 prompt tokens (see attempts below).
 Overnight autonomous run (2026-12-11, operator asleep, GPU granted):
 SQL pilot 33 rows (execution-verified vs reference results), Mermaid 72,
 SVG v2 117 (pie/scatter/flowchart/landscape, geometry computed +
@@ -305,10 +306,10 @@ timed out; (2) 2026-12-11 llama-cli retry INCONCLUSIVE by test design
 (24-token cap + thinking left on in raw prompt: model reached only
 "I need to scan the text for a..." then stopped, no answer; fit in memory
 at 5,485MiB with no OOM but prompt read only ~34.8 tok/s at 128K on this
-setup). 32K verified correct remains the longest proven retrieval;
-proper retry queued via server chat endpoint (pinned template,
-enable_thinking=false, 64 answer tokens, Q8-KV first, Q4 KV/Q4_K_M
-fallback for memory pressure). Matplotlib unavailable in both venvs (no
+setup); (3) 2026-12-11 server-endpoint retry PASS (llama-server chat,
+thinking off, -np 1, -c 131072, Q8-KV, Q5 GGUF): correct passcode at 50%
+depth, usage prompt_tokens=124,611 completion_tokens=10. The
+124,611-token retrieval is now the longest proven. Matplotlib unavailable in both venvs (no
 pip) — chart sector stays SVG-based for now. OpenSCAD sector: 69 parametric
 rows (structural verification only — no OpenSCAD binary locally, weaker
 than render-verified sectors, recorded as such) -> Tier-13 (16,941 rows,
