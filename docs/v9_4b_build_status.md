@@ -230,6 +230,14 @@ plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
 Review sweep: 122 tests green across builders/pilots/frontier/staging.
 Full suite 2026-12-11: 421 passed, 2 skipped.
+Self-consistency experiment (merged GGUF, 16 hard items, greedy vs
+majority-of-4 sampled thinking traces): greedy 9/16, majority 7/16,
+pass@4 9/16, mean sample 18/64 — voting amplifies correlated systematic
+errors (digit-sum boundary, weekday), so test-time voting is NOT adopted.
+Code-delegation rows (47, execution-verified) are the preferred route for
+enumeration-type problems. Tier-16 composition: tools 29%, general 35%,
+reasoning 14%, capability 9%, instruction 8%, truthful 5% — core data
+still dominates; every overnight sector slice is <3% of train.
 Overnight part 3: teacher SVG pilot 17/65 spec-verified (charts 0/25 —
 teacher geometry rarely matches spec, verifier rejects; shapes 17/40);
 teacher code v3 33/44 execution-verified (graph algorithms; group_anagrams
