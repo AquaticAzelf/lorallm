@@ -299,10 +299,16 @@ sequences 66 rows (grounded synthesis by construction), self-thinking
 rejection sampling from merged GGUF 9/16 traces verified (probability 3/3,
 weekday 0/3 — self and teacher both weak there). Tier-12
 (`data/final_tier12/`, 16,872 rows, masked 18,890 -> 2,362 steps, PASS/
-audit 0; arm queued). 128K-context needle attempt: server allocates 128K
-Q8-KV at 5,599MiB VRAM (fits), but the ~112K-token prompt request timed
-out — 32K verified correct is the longest proven retrieval; retry with
-smaller/faster config queued. Matplotlib unavailable in both venvs (no
+audit 0; arm queued). 128K-context needle attempts: (1) server allocates
+128K Q8-KV at 5,599MiB VRAM (fits) but the ~112K-token prompt request
+timed out; (2) 2026-12-11 llama-cli retry INCONCLUSIVE by test design
+(24-token cap + thinking left on in raw prompt: model reached only
+"I need to scan the text for a..." then stopped, no answer; fit in memory
+at 5,485MiB with no OOM but prompt read only ~34.8 tok/s at 128K on this
+setup). 32K verified correct remains the longest proven retrieval;
+proper retry queued via server chat endpoint (pinned template,
+enable_thinking=false, 64 answer tokens, Q8-KV first, Q4 KV/Q4_K_M
+fallback for memory pressure). Matplotlib unavailable in both venvs (no
 pip) — chart sector stays SVG-based for now. OpenSCAD sector: 69 parametric
 rows (structural verification only — no OpenSCAD binary locally, weaker
 than render-verified sectors, recorded as such) -> Tier-13 (16,941 rows,
