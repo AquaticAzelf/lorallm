@@ -336,7 +336,10 @@ colab-mcp bridge connected + T4/BF16 runtime probe PASS via MCP in the
 operator's browser session; smoke notebook committed (`2159b53`);
 runbook `docs/colab_runbook.md`. Full Colab smoke via MCP PASS
 (T4 14.6GB, transformers 5.2.0 + Unsloth import OK, config/tokenizer load
-OK, `COLAB SMOKE PASS ... lora=SKIPPED`). Dec-12 Kaggle queue unchanged.
+OK, `COLAB SMOKE PASS ... lora=SKIPPED`). Deep LoRA cell via MCP PASS as
+mechanics rehearsal (10 steps loss 1.836→0.312, peak 9.79GB; Unsloth fell
+back to float32 on Colab T4 — Kaggle remains exact-BF16 home). Dec-12
+Kaggle queue unchanged.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.

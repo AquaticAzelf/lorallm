@@ -60,6 +60,12 @@ Verified state on this machine (2026-12-11 evening):
   (`Qwen3_5Config`, hidden 2560, 32 layers, intermediate 9216), tokenizer
   cell (vocab 248077, eos `<|im_end|>`, chat template present). Final:
   `COLAB SMOKE PASS: gpu=Tesla T4 bf16_flag=True env=True config=True tokenizer=True lora=SKIPPED (flag off)`.
+- **Deep LoRA smoke via MCP PASS (2026-12-11, optional cell):** full model
+  load + 10 training steps ran — trainable 21,233,664 (exact Kaggle G2
+  count), loss 1.836→0.312 in 48.9s, peak VRAM 9.79GB. Caveat: Unsloth on
+  this T4 session detected no BF16 support and fell back to float32
+  training (xformers/flash-linear-attention unavailable → torch fallback),
+  so this is a mechanics rehearsal only; Kaggle remains the exact-BF16 home.
 
 To set up on a fresh machine: install `uv` (`pip install uv`), run
 `opencode mcp add colab-mcp --global -- uvx git+https://github.com/googlecolab/colab-mcp`,

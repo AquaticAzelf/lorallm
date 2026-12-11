@@ -176,7 +176,11 @@ unlocked, and a runtime probe cell **PASS**ed in the operator's browser
 session — Tesla T4, torch 2.14.1+cu130, CUDA available, BF16 supported.
 Full smoke run via MCP also **PASS** (install: transformers 5.2.0 +
 Unsloth OK; config `Qwen3_5Config` 2560/32/9216; tokenizer vocab 248077;
-final line `COLAB SMOKE PASS ... lora=SKIPPED (flag off)`).
+final line `COLAB SMOKE PASS ... lora=SKIPPED (flag off)`). The optional
+deep LoRA cell was then run via MCP and also **PASS**ed as a mechanics
+rehearsal (10 steps, loss 1.836→0.312, peak 9.79GB, trainable 21,233,664 =
+exact Kaggle G2 count) — with the caveat that Unsloth fell back to float32
+on the Colab T4 (no BF16 detected), so Kaggle remains the exact-BF16 home.
 Division of labor: Kaggle stays primary for the Dec-12 queue and all
 multi-hour training/benchmarks; Colab (free tier: GPU not guaranteed,
 ≤12h sessions, idle disconnects, can be cut under load) is for smoke tests
