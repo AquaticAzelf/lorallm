@@ -314,7 +314,10 @@ Verdict real-mechanism/inflated-result (thinking-off recovers 82-93% of
 gain; Fan 4B broke itself 0% and withdrew). Literal self-editing NO for our
 4B; filtered P1 decay-bias / P2 contrast-projection / P3 verified neuron
 scaling PARKED behind Tier-5 decision (report:
-`docs/neuron_self_modification_research_2026-12-11.md`).
+`docs/neuron_self_modification_research_2026-12-11.md`). Rounds 2-3
+(operator-directed): Triad Tournament flagship (v2 causal-mining deltas),
+N1 spectral grafting ranked #1 cheap screen, N2 LayerDial, spike prototype
+`scripts/neuron_edit.py`; all parked behind Tier-5.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.

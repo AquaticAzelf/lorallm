@@ -25,6 +25,11 @@ same model smarter by changing neurons of the AI." Was it hype? Can we implement
   broke itself (0% in its own tests) and withdrew.**
 - **Literal implementability on our 4B: NO** (the model-as-its-own-editor loop; Fan's 4B
   is the counterexample). **Partial: YES** for the underlying edits, applied by us:
+  > **Round-2 correction (operator, 2026-12-11):** "NO" above is the verdict on *Fan's
+  > exact protocol only* (4B as its own unsupervised editor), not on neuron-level
+  > intervention on our 4B. Round 1's P1–P3 filtered Fan/Takehi edits; §9 below supersedes
+  > that framing with our own invented breakthrough protocol designed around Fan's
+  > failure causes. Read §9 as the operative conclusion.
   (a) Gated-DeltaNet decay-bias surgery (`dt_bias`/`A_log`), (b) contrast-direction
   projection baked into output matrices, (c) causally-verified neuron-row scaling.
   All three are forward-pass-only, shape-preserving, merge/quantize compatible, and
@@ -552,3 +557,384 @@ Local verification (this spike, read-only): `config.json`, safetensors index/hea
 (§4 table), train-venv header reads for dt_bias/A_log/MLP stats, `llama-cli --help`
 flag check. No training, no model GPU loads, no file modifications besides this report.
 No prompt-injection content was acted on; all web content above is cited as evidence only.
+
+## 9. Round 2 — the operator's correction: our own breakthrough
+
+Operator correction, verbatim in substance: Fan's 4B self-edit failing (0%, withdrew)
+is evidence about **one protocol** — a 4B model as its own unsupervised editor — not a
+verdict that neuron-level intervention on our 4B is dead, and not a place to stop.
+Round-1 P1–P3 were filtered versions of Fan/Takehi edits. This section invents our own
+protocol, diagnoses Fan's failure causes, and designs around each one. Round-1 sections
+stand as the audit trail; §9 is the operative design.
+
+### 9.0 Why Fan's 4B loop failed — five causes, five design answers
+
+| # | Failure cause (evidence) | Design answer in our protocol |
+|---|---|---|
+| 1 | **Editor reasoning quality.** Fan's 4B/9B proposed random-noise perturbations (`randn*0.01`) and guessed again after failed tests; only 27B measured hidden-state differences. A 4B is a weak unsupervised scientist, but a fine pattern-completer | Model never writes raw code or picks doses. At most it *nominates/ranks loci* from mined summaries via GBNF-constrained JSON (a completion task). Locus mining itself is done by scripts (Δ-census + activations), so the protocol works even if nomination is worthless — nomination is an optional prior, never load-bearing |
+| 2 | **Unverifiable self-judgment.** Selection rested on the model's own paired-test reading. 9B tested only on problems its base already failed (no downside visible) and shipped a 47.5%→0% edit. Self-report is not a fitness function | Fitness is **external brute-force verifiers on generated prompts** (strict envelope/schema + grounding match; programmatic arithmetic answers) plus disjoint reserved splits. Model self-report is ignored by construction — it cannot enter selection |
+| 3 | **Unconstrained edit space.** Any tensor × any Python: astronomically large for a weak editor (Self-WSP: 69% of even grammar-constrained 0.8B proposals invalid) | Genome restricted *a priori* to K mined neuron-triplet loci × 2–4 discrete alleles (§9.2). Every genome is legal, bounded (≤0.2% of weights differ), and revertible per locus |
+| 4 | **Budget mismatch.** 16,384-token tests → few, slow, noisy trials (27B only succeeded when it dropped to a 4,096 cap and tested more) | Short generated prompts (≤512 completion tokens), greedy paired seeds (common random numbers across offspring), batched forward passes only. One fitness eval ≈ 1–2 min on T4 |
+| 5 | **No causal grounding / editor=solver contamination.** Guessed edits; the edited weights also degrade the editor's next proposal | Every kept allele passed a paired causal test against both parents; sham genomes (random loci, identical budget) control winner's-curse. Editor weights are frozen; offspring never propose |
+
+New empirical grounding for the design (round-2 local runs, CPU-light):
+control-1750's LoRA targeted **only** `q/k/v/o/gate/up/down` projections
+(adapter_config regex; GDN `in_proj_*`/`out_proj`, `dt_bias`, `A_log` untouched), so
+base and merged-control differ in exactly 128 tensors, and their decay parameters are
+identical. A per-neuron Δ census of the r16 adapter (Gram-trick exact norms,
+`scripts/neuron_edit.py census`, verified against an independent inline computation)
+shows LoRA Δ mass is **diffuse**: mean triad Δ-norm 0.0128, max 0.066; the top-256 of
+294,912 triads hold **0.3%** of Δ mass, top-1% per layer holds ~2%. Consequence: ranking
+neurons by Δ size alone is useless. Loci must be mined by **activation-weighted Δ**
+(Δ-norm × how much the neuron fires on failure traces) and **activation differences**
+between correct and failed traces — then screened causally. That mining is step 1 of
+the flagship.
+
+### 9.1 FLAGSHIP — the Triad Tournament (triplet-allele breeding with verifier fitness)
+
+**Plain-language mechanism.** Take the two checkpoints we already own — base and
+merged control-1750 (r64 joins as a third donor once ranked). They differ only where
+LoRA wrote. For 1,024 specific MLP neurons ("triads": a neuron's gate row + up row +
+down column, kept coherent), each parent checkpoint carries a different allele.
+Breed offspring genomes: per locus, inherit the triad from base or from control
+(uniform crossover), with rare mutation alleles (zero the down-column, or double it).
+Evaluate each offspring's *weights* — built in memory by swapping cached triad rows,
+no disk copies — on freshly generated, brute-force-verifiable prompts the model has
+never seen, paired on identical seeds. Keep the alleles that win; recombine; repeat
+for a few generations. The winning genome is baked to disk once through the streaming
+edit-applier, quantized, and put through the normal gates. Nobody asks the model
+whether the edit is good. The verifier decides.
+
+**Why this could beat LoRA SFT on `tool_valid` (0.300, invented tool names).**
+Dense LoRA moved everything at once (rank-16 Δ smeared over all 9216 neurons/layer —
+measured diffuse above) and never causally evaluated which loci help canonical tool
+names vs which cause invented synonyms or general_ability leakage (0.025). SFT data
+can only push gradients; it cannot subtract its own side-effects locus-by-locus.
+Breeding can: loci whose control allele produces invented names get outcrossed to the
+base allele while loci carrying canonical-envelope behavior are retained — in
+combinations gradient training never tried. Fitness is the exact strict verifier
+(schema + argument grounding, the `selfgen_pilot` standard) on unlimited generated
+prompts with known intended envelopes, so selection pressure targets the measured
+weakness directly rather than hoping data mixes generalize to it.
+
+**Division of labor (the invention's core):** miner scripts propose loci → optional
+4B nomination prior (GBNF JSON ranking of mined locus summaries; control checkpoint,
+thinking-off, frozen) → tournament applies genomes → brute verifiers + reserved
+splits select → streaming applier bakes only the final winner. The 4B succeeds at the
+one sub-role it is demonstrably capable of (pattern ranking over a tiny catalogue);
+causality, judgment, and arithmetic are entirely external. This is the direct
+structural answer to Fan causes 1, 2, 5.
+
+**Step-by-step protocol (existing assets only):**
+0. *Donors (have):* base bf16 snapshot (local HF cache); merged control-1750 bf16
+   (`.superpowers/merged-control1750/`); r64 merged via `scripts/merge_adapter.py`
+   after Dec-12 ranking (third allele source, optional phase 2).
+1. *Mining (Kaggle bf16, forward-only, ~1 GPU-h):* generate traces on generated
+   prompt sets with the frontier-loader pattern (Unsloth-first + lora_B guard):
+   tool prompts (intended envelope known; label correct-canonical vs invented-name
+   by strict verifier) and guardrail short-answer prompts. Record per-layer
+   hidden states + MLP activations. Score every triad by (a) activation-weighted Δ:
+   ‖Δtriad‖ × mean|a| on failed traces; (b) |mean a(correct) − mean a(failed)|;
+   (c) ‖Δtriad‖ alone. Take the union of top loci per score, cap 64/layer →
+   **K=1,024 loci** (kill-pass uses top-512). Optional: control-1750 ranks the
+   mined summaries via GBNF JSON (`scripts/tool_grammar.py` pattern) — used only to
+   order mutation sampling, never to select.
+2. *Donor row cache (CPU RAM):* per donor, slice the K triads from safetensors:
+   1,024 × (2560+2560+2560) × 2 B ≈ **15.7 MB per donor**. Trivial.
+3. *Tournament (Kaggle bf16, in-memory):* load merged control once. Genome =
+   K alleles ∈ {C(control), B(base)} + 2% mutation alleles {Z: down-col=0,
+   D: down-col×2}. Population 16: parents = all-C (=control), all-B (=base),
+   14 crossover/mutation offspring. Apply genome by row-swaps into the resident
+   weights (restore between evals). Fitness batch: 96 generated tool prompts
+   (greedy, pinned template, `enable_thinking=false`, same prompt/seed set for
+   every offspring) scored by strict verifier → tool_valid_strict; guardrail
+   batch: 48 generated short general/no-tool prompts. Fitness =
+   tool_valid_strict − max(0, guardrail_drop_vs_control). Elites (top 4) recombine
+   (uniform per-locus crossover + 1% mutation) for 3 generations. **Reserved
+   validation** (fresh generator seeds, disjoint from every selection batch)
+   scores only generation elites — selection never sees it.
+4. *Bake + ship gates:* winner genome → edit-spec JSON (`transplant_triad` ops,
+   donor=base) → `scripts/neuron_edit.py apply` on merged-control bf16 (streaming,
+   `merge_adapter.py` pattern) → llama.cpp convert → Q5_K_M → full gates:
+   custom slices, frontier-lite thinking subset, 16K/32K needle, vision probe,
+   GGUF tool-grammar proof. Ship only as a *new candidate checkpoint* beside the
+   Tier-5 winner; dual-regime gate decides.
+
+**Exact edit objects / counts (Qwen3.5-4B):** one locus = triad (gate row 2,560 +
+up row 2,560 + down col 2,560 = 7,680 values). K=1,024 → winner differs from control
+in ≤7.86M values (0.20% of ~4B), all of them *exact row copies* from base (or
+zero/×2 mutations on ≤2% of loci). No other tensors touched; vision tower, GDN,
+embeddings, norms untouched. Quantization: transplanted rows are ordinary bf16
+weights — Q5_K_M treats them exactly like native rows, and locus differences vs
+control are O(weight magnitude), not epsilon deltas, so survival is not in question
+(in stark contrast to α=0.05 diffuse projections, round-1 §5.2). Verify on the
+quantized artifact anyway (existing rule).
+
+**Cheapest kill experiment (pre-registered; ONE generation kill-pass, ~2–3 GPU-h
+in the post-Tier-5 parking slot, §9.4):** K=512 mined loci; population = {control,
+base} + 12 bred offspring + **12 sham offspring** (same K/population, loci drawn
+randomly outside the mined set, same crossover/mutation rates). Common paired
+96 tool + 48 guardrail generated prompts for selection; disjoint reserved
+96+48 for validation.
+- **Kill criteria (fixed before running):** abandon the tournament if (i) best
+  bred offspring's *reserved* tool_valid ≤ control's reserved tool_valid + 5 pts, OR
+  (ii) best bred ≤ best sham + 3 pts on reserved set (mining carries no signal), OR
+  (iii) any offspring beating control on tool also drops guardrail >3 pts.
+- **Continue criterion:** ≥+5 pts reserved tool_valid over control AND ≥+3 pts over
+  best sham AND guardrail within 3 pts → run generations 2–3 at K=1,024.
+
+**Expected effect (honest):** if tool-name behavior is locus-separable,
+free-generation tool_valid 0.300 → +5–15 pts with guardrail intact; if Δ/activation
+diffuseness (measured) extends to *causal* diffuseness, null result — the sham arm
+detects that cleanly in one generation, which is the point. Deployment impact is
+bounded regardless: GBNF grammar already forces valid envelopes (Exp A proven), so
+the prize is free-generation gates/BFCL-style robustness and possibly general_ability
+relief, not basic validity. No effect on weekday arithmetic is claimed for this
+flagship (separate slice, Alternative 2's neighborhood).
+
+**Failure modes:** epistasis (locus interactions make crossover destructive — elite
+recombination + few generations mitigate; gen-1 kill-pass bounds cost); winner's
+curse over 24 genomes × 96 prompts (paired seeds + reserved set + sham); generator
+distribution ≠ frontier BFCL distribution (finalists spot-checked on frontier-lite
+BFCL subset before any ship decision); activation mining on greedy traces may miss
+sampled-mode loci (mining uses sampled traces too, ≥2 seeds/prompt).
+
+### 9.2 Alternative 1 — activation-weighted one-shot revert dose-response ("de-SFT surgery")
+
+The flagship's cheap premise test, run *before* it, on the `general_ability` 0.025
+leakage slice. Rank triads by activation-weighted Δ computed on leakage traces
+(control generations with fake turns/refusal words on generated short-answer prompts
+where base answers cleanly). Revert the top {128, 512, 2,048} triads from control to
+their base alleles in one shot (no generations, no crossover), each dose paired
+against a same-size random-triad sham on 64 generated leakage prompts + 64 tool
+guardrail prompts. **Kill if:** no dose reaches leakage-slice ≥0.127 (5× the 0.025
+floor) without tool slice dropping >3 pts, or sham matches the best dose. If it
+passes, its locus ranking seeds the flagship and the dose itself is a shippable
+candidate. Honest prior: measured Δ diffuseness says pure Δ-ranking fails; the
+activation weighting is the mutant that gives it a chance. Edit size: ≤2,048 triads
+= ≤15.7M values. Bake via the same `transplant_triad` applier; quantization-safe
+for the same exact-row reason.
+
+### 9.3 Alternative 2 — per-head decay coordinate ascent (mutated descendant of the uniform sweep)
+
+Round-1 P1 copied Fan's uniform `dt_bias += 0.5`; the mutant here is **greedy
+per-head** surgery on the 768 GDN heads (24 layers × 32 V-heads — parameters LoRA
+never touched, identical in base and control). Restrict to the 64 heads whose
+decay-gate activations most separate loop-cut from finished-correct thinking traces
+(generated enumeration/weekday/compound prompts, brute-verified completion).
+Coordinate pass: per flagged head, trial `dt_bias += 0.25` (and `A_log += log 1.5`
+as second allele); keep only if paired thinking-completion improves on the selection
+batch **and** a synthetic 3.4K-token retrieval probe (generated needle, 3 depths)
+does not regress — retention is in the fitness from the start, which Fan's protocol
+lacked. ≤128 scalars change. **Kill if:** reserved completion gain <+8 pts over
+control, or retrieval drops at any depth, or kept-head count = 0. This targets the
+thinking-loop weakness directly; it is *not* the flagship because it is one greedy
+pass over a researcher-known parameter class — included because it is independently
+cheap (~half the flagship kill-pass cost) and its head-ranking byproduct feeds
+flagship locus mining (GDN-head loci are a phase-2 genome extension).
+
+### 9.4 Killed → mutated-descendant ledger (nothing ends at a veto)
+
+| Wild idea | Why the naive form dies | Mutated descendant that survived |
+|---|---|---|
+| Vision-tower conscription for text | Text tokens never route through the tower; shapes mismatch (1024/4096 vs 2560/9216) | Vision tower retained untouched; repurposed as a *negative-control slice* in every gate (any vision regression = off-target damage alarm). Donor-row cache idea (small exact row copies in RAM) carried into flagship mechanics |
+| Dormant-neuron resurrection | Scaling a neuron that never fires (a≈0) changes nothing; no dormant pool evident in L0 norms | Dormant loci enter flagship as **mutation sandbox alleles** (Z/D trials on low-activation loci are nearly free experiments); activation census (firing-rate per triad) is a byproduct of mining either way |
+| Final-norm / temperature bake | Sampling trick, not capability (Fan banned it); deployment sampling already pinned | Retained only as *diagnostic control*: flag any candidate whose gain is reproduced by norm-scaling alone |
+| ROME/MEMIT fact edits | Directional facts only; sequential forgetting; localization≠editability | Locus-unit discipline kept (coherent triads), fact-assertions replaced by *behavior fitness* on generated verifier prompts |
+| Sparse neuron-LoRA | Needs custom training code in PEFT/Unsloth; speculative vs dense r64 | Breeding achieves post-hoc sparsity with zero training-code changes (row swaps + existing streaming writer) |
+| Exact Fan self-edit loop | 4B arm failed (0%, withdrew); editor quality + self-judgment causes (§9.0) | Role-split Triad Tournament: scripts mine, 4B optionally nominates, verifiers judge |
+| Uniform dt_bias sweep (round-1 P1) | Copies Fan's dose; no retention eval; dose is scale/head-dependent | Alternative 2: per-head greedy ascent with retrieval-penalized fitness |
+
+### 9.5 Prototype + Dec-12 queue parking (nothing displaced)
+
+Prototype drafted this round (throwaway spike, main-agent review before any use):
+**`scripts/neuron_edit.py`** — streaming edit-spec applier (`transplant_triad`,
+`scale_triad`, `zero_triad`, `add_dt_bias`, `add_a_log`, `project_out`) modeled on
+`merge_adapter.py`, plus the Gram-trick Δ-census. Verified CPU-light: census
+reproduces the §9.0 numbers exactly (mean 0.01276, top-256 share 0.0030); `--dry-run`
+spec validation against `.superpowers/merged-control1750` passes (4 tensors / 3 ops
+for the smoke spec). No existing script was modified; no weights were written.
+
+Queue parking (operator-approved: designs now, launches sequenced): Dec-12 order
+unchanged — (1) frontier-control rerun, (2) r64 ranking, (3) Tier-5 decision.
+After (3), in order: **Alt-1 dose screen** (~1–2 GPU-h, doubles as flagship premise
+test) → **flagship gen-1 kill-pass** (~2–3 GPU-h, §9.1 criteria) → generations 2–3
+only on pass → Alt-2 only if thinking-loop slice remains a priority after Tier-5's
+dual-regime readings. Every stage gates on the Q5_K_M artifact; every selection uses
+generated prompts with fresh seeds, never benchmark items, never held-out eval sets.
+
+## 10. Round 3 — more infos, more brainstorming
+
+Adjacent literature hunt (2026-12-11 web research) + local spectral census. Every
+item below earns its place by changing a design decision; items that change nothing
+say so explicitly.
+
+### 10.0 Infos table: source · finding · design consequence
+
+| Source (date) | What it actually showed | Concrete consequence for us |
+|---|---|---|
+| WiSE-FT (Wortsman et al., 2022, arXiv:2109.01903) | Interpolating base↔fine-tuned weights (shared init) often beats *both* endpoints under shift while preserving target accuracy; linear mode connectivity holds for same-init fine-tunes | Add **Phase-0 global-α dose** {0.7, 0.85} to the entry screens (30-min in-memory lerp eval). Same-init lineage of base/control/r64 licenses crossover premise |
+| Model soups (Wortsman et al., 2022, arXiv:2203.05482) | Greedy soup (sort by val, keep ingredient only if held-out improves) ≥ best single model; "learned soup" needs all models resident | Elite-selection discipline already matches greedy soup; a souped donor (r16+r64 average) is a candidate 4th allele source later. No learned-soup gradients |
+| Task arithmetic (Ilharco et al., 2023, arXiv:2212.04089) | Negating a task vector τ=ft−pre drops target-task performance with little control-task change; λ set on held-out | New mutation class **anti-alleles** (winner genome loci at lerp α=−1, i.e. 2·base−control rows), capped ≤5% of loci (variant V6) |
+| Cross-task linearity (2024, arXiv:2402.03660) | For same-init fine-tunes, interpolated model's *features* ≈ interpolation of features, layer by layer | Raises confidence offspring are sane mixtures, not off-manifold chimeras. No design change beyond confidence |
+| Ties-merging (Yadav et al., 2023, arXiv:2306.01708) | Merging task vectors: trim small Δ entries + elect sign by majority, else interference | **Triad-coherent inheritance beats elementwise averaging** (our design already); if we ever soup donors, trim first. No change to breeding |
+| Safe crossover (2020, GECCO) + neuron transplantation (2025, arXiv:2502.06849) | Naive crossover across different inits destroys offspring (permutation/competing conventions); transplanted independently-trained neurons collapse past ~1/3 replacement, need fine-tune recovery | Our donors share lineage ⇒ indices correspond, no alignment machinery needed. But adopt **divergence cap: gen-1 offspring ≤25% loci from the non-elite parent** + elite anchoring (delta D3) |
+| Attribution patching / EAP (Syed et al., BlackboxNLP 2024, arXiv:2310.10348) + AtP* (DeepMind, 2024, arXiv:2403.00745) | Gradient-based attribution ranks circuit components in O(1) fwd+bwd passes, beats ACDC search; but true-vs-approx correlation only R²=0.27 and scores overestimate ~2× | Mining v2 becomes **two-stage: AtP prefilter → activation-patching causal confirm** of top-128 (delta D1). Activation-diff alone is retired as primary miner |
+| Intruder dimensions (Shuttleworth et al., arXiv:2410.21228, NeurIPS 2025) | LoRA creates singular directions orthogonal to pretrained ones ("intruders"); forgetting localizes there (ρ=0.97 with intruder count); scaling top intruder λ=0.3 cuts forgetting 33% at −0.1% task; scaling a *non-intruder* component instead *increases* forgetting | Motivates **spectral grafting (N1)** targeting our general_ability 0.025 slice, with mandatory random-component control. Our α=2r (r16) is the favorable regime per their sweep |
+| ESSA (EMNLP 2026) + ES-at-scale (2026, arXiv:2509.24372) + Sparse-MeZO (NeurIPS 2025) | CMA-ES over *only LoRA singular values* (vectors frozen, ~O(r)/matrix), inference-only, matches/beats LoRA-GRPO post-SFT; ZO noise hurts large weights most → perturb small subsets | Precedent + optimizer guidance: spectral genome is viable, but continuous CMA-ES in ~2k dims burns evals; we use **discrete tournament alleles** (λ∈{0,0.3,0.5,0.7,1,1.5} on top-4 components). Evolve Δ-space coefficients, never absolute weights |
+| Surgical FT + Fisher layer ranking (2023, arXiv:2310.17041); LoRA learns less/forgets less (Biderman et al. 2024) | Task info often localized in few layers (top-5-layer tuning ≈ full for many tasks, not holistic reasoning); MLP modules drive most LoRA gains | Justifies **LayerDial genome (N2)** and MLP-triad primacy; FIM-style per-layer scores folded into locus caps. Expect coarse ceiling on reasoning slices |
+| Qwen3.5 SAEs exist (Decode Research, 2026, HF `decoderesearch/qwen-3.5-saes`; Neuronpedia) | Matryoshka BatchTopK SAEs (65k latents) for Qwen3.5-4B at layers 3/15/27 only, base + instruct variants | Bounded use only: SAE feature activation-diff as an extra mining prior *at those 3 layers* (V7). Not an edit unit — resid-stream features ≠ triad loci, 29/32 layers uncovered. Explicitly does not change flagship structure |
+| SelfWrite (arXiv:2611.29513, 2026-11-22) | Qwen3.8-27B programs low-rank edits (rank≤64, ‖Δ‖/‖W‖≤0.1), hidden-gate strict-positive acceptance, 5 gens: test +1.45 avg@4. Needs 8-GPU node | Gate/screen/test discipline independently validated — unchanged. Confirms editor-scale caveat; our external-fitness tournament is the 4B-feasible analogue |
+| bootstrap-rsi (ArtificialZeng, preregistered, fetched 2026-12-11) | Fan's dt edit on official Qwen3.5-4B: +4.9 [1.2,8.6] @16K, **random-sign control −8.5** (direction carries info), 196/197 changed answers are truncated↔correct (completion-only ceiling); at 4K a one-sentence prompt (+13.1) crushes the edit (+0.5); recursive 8B/14B chains: **no compounding**, edits kept on 40-problem reserved checks whose noise (±1–2 problems; seed self-diff 1.5–1.75 pts/400) exceeds the signal | Three hard consequences: (i) selection batches ≥96–128 paired prompts (delta D4 — 40 is noise); (ii) thresholds ≥+5 pts reserved (already); (iii) completion-only edits are capped — Alt-2/per-head must beat the *external-control comparator*, not just base |
+| Edits Without Abilities (arXiv:2611.39858, 2026-11-29) | Frontier-agent edits on a VLM: real closed-form wins (CER −46%) but failures instruct: optimizing a scored proxy under token limits *hurt* private accuracy; token suppression hands mass to next-wrong alternative; teacher-forced checks overstate quality; gains shrink held-out; agent commits early to 1–2 edit families | Free-generation fitness only (already); **population diversity/islands** across locus-score families (delta D5); token-suppression alleles stay excluded; reserved+frontier double-checks stay mandatory |
+| Local spectral census (round 3, this repo) | Control-1750 Δ spectrum per MLP matrix: top-1 component = **66.5% mean energy** (median 65.4%), top-4 = 83.7%; late layers (29–31) most concentrated (87–93%) | Spectral genome is small: top-4 components × 128 matrices = 512 loci max. Late-layer concentration informs LayerDial priors. `neuron_edit.py spectral` reproduces these numbers |
+
+Explicitly unchanged by (A): donor lineage (same abliterated snapshot for base/
+control/r64/Tier-5 — alignment machinery unnecessary); triad-coherent inheritance
+(Ties lesson supports it); bake-to-Q5-artifact gating; Dec-12 sequencing. GDN
+loci remain synthetic-only for breeding (LoRA never touched GDN tensors, so base/
+control/r64 carry identical GDN weights — no donor variance to breed; Alt-2's
+coordinate ascent is the right tool there).
+
+### 10.1 Flagship design deltas (Triad Tournament v2)
+
+- **D1 Mining v2 (two-stage causal):** AtP prefilter — logit-difference metric
+  (canonical tool-name first token vs model's invented alternative) with one
+  fwd+bwd pass per prompt batch (short seqs, grad-checkpointing, Kaggle bf16) —
+  then activation-patching confirmation of the top-128 triads; survivors join the
+  activation-weighted-Δ union (K=512 kill-pass / 1,024 full). Rationale: EAP
+  ranking quality + AtP approximation error (R²=0.27) demands the confirm stage.
+- **D2 Alignment diagnostic:** per-locus base-vs-control activation correlation on
+  mining traces; loci with corr <0.3 excluded (functional drift makes the allele
+  comparison meaningless there). Cheap insurance from the safe-crossover lesson.
+- **D3 Divergence cap:** gen-1 offspring differ from their elite parent at ≤25%
+  of loci (transplant-collapse lesson); cap relaxes to 50% in gen 3 if fitness
+  is monotone. Elite anchoring: population always contains both parents verbatim.
+- **D4 Batch size up:** selection batches 128 tool + 64 guardrail prompts, 2 seeds
+  paired (bootstrap-rsi: 40-problem checks keep noise; seed self-diff ~1.5 pts/400
+  → at 128 paired prompts demand ≥+5 reserved pts, SE≈2–3 pts paired).
+- **D5 Population diversity (islands):** offspring families seeded from different
+  locus-score sources (AtP-top, activation×Δ-top, model-nominated) maintained as
+  sub-populations until gen 2 (Edits-Without-Abilities early-commitment lesson).
+- **D6 Three-donor phase 2:** alleles ∈ {B, C, R} once r64 is merged (Dec-12
+  ranking → `merge_adapter.py`); Tier-5 winner can replace R later. Donor row
+  cache ≈47 MB total.
+- **D7 Pareto option (gen ≥2):** maintain non-dominated front over
+  (tool_valid, guardrail, weekday-family completion) instead of scalarized
+  fitness; knee-point selection by frontier-lite subset. Weekday slice enters
+  fitness only here, never as sole objective (completion-ceiling caution).
+
+### 10.2 Brand-new mechanisms (not in §5.1/§9.4)
+
+**N1 — Spectral grafting of the LoRA delta (intruder-aware component scaling).**
+*Mechanism:* the merged control differs from base by Δ=B@A (rank≤16) in 128
+matrices, and that Δ is spectrally concentrated (top-1 ≈66% energy). Instead of
+editing neurons or weights directly, scale Δ's singular components:
+`W = W_base + Σ λ_j σ_j u_j v_jᵀ`, λ per component ∈{0,0.3,0.5,0.7,1,1.5}.
+V0 is a global dose curve on the top-1 component everywhere (128 scalars);
+v1 breeds per-matrix top-4 λs in the tournament machinery. *Target:*
+general_ability 0.025 forgetting/leakage — intruder-dimension evidence says
+scaling the top intruder down cuts forgetting ~33% at ~0.1% task cost, while
+scaling a random component *worsens* forgetting (our discriminating control).
+*Kill experiment (one Kaggle session, ~1–2 GPU-h, Phase-0 slot):* λ_top1 ∈
+{1.0, 0.7, 0.5, 0.3} global + random-component λ=0.5 control, in-memory component
+recomputation per dose; 128 generated tool + 64 generated general prompts,
+reserved fresh seeds for verdict. **Kill/modify-if:** no dose gives general
+slice ≥+10 pts vs control with tool drop ≤2 pts, or random-component matches
+top-1 (then intruder identification via base-subspace alignment — randomized
+top-64 SVD of W_base per matrix — becomes required before any v1). *Q5
+survival:* recomposed weights are ordinary bf16 rows; component edits are
+O(Δ) magnitude, not epsilon — survives like transplanted rows; gate on GGUF.
+*Queue:* Phase-0, first slot after Tier-5 decision (see ranking §10.4).
+
+**N2 — LayerDial (per-layer WiSE coefficients by greedy verifier ascent).**
+*Mechanism:* genome = 32 coefficients α_L∈[0,1] interpolating base↔control
+per layer (all tensors in the layer lerped in memory). Greedy coordinate pass
+from α=1: per layer trial α=0.7, keep if paired fitness (tool − guardrail
+penalty) improves; one refinement pass at 0.85/0.55 around kept moves.
+*Target:* general_ability leakage + tool_valid jointly, at layer granularity
+(surgical-FT/FIM evidence that task info localizes by layer). *Kill
+experiment (~1 GPU-h):* greedy pass vs sham (random α vector, matched mean
+|1−α|); reserved-set verdict. **Kill-if:** evolved α gains <+5 pts tool or
+<+10 pts general on reserved set, or sham within 3 pts of evolved. *Edits:*
+32 scalars; resulting weights ordinary bf16 → Q5-safe. *Queue:* Phase-0 with
+N1 (same eval batches can serve both — shared prompt sets, sequential configs).
+
+**N3 — Copy-move duplication (clone a causal triad into a dormant slot).**
+*Mechanism:* take a triad with confirmed causal effect (from D1 screen), copy
+its gate/up rows + down column into the lowest-activation triad slot in the
+same layer (duplication, not scaling — materially different from §9.4's dormant
+scaling), optionally at 0.5 dosage via down-col lerp. Creates a redundant second
+unit for the behavior; tournament fitness decides. *Target:* robustness of the
+tool-name behavior (redundancy against quantization/seed variance). *Kill
+experiment (bundled, no separate slot):* 8 clones vs 8 sham clones (random
+donor triad → random low-activation slot) enter flagship gen-2 as mutation
+alleles; **standalone promotion killed-if** best clone ≤ best sham on reserved
+set. *Q5:* copied rows exact → safe. *Queue:* gen-2 mutation class inside the
+flagship; zero marginal launch cost.
+
+### 10.3 Stress test: what (A) changed in confidence
+
+**Confidence raised:** same-init interpolation/crossover safety (WiSE-FT, soups,
+CTL linearity); gate discipline independently replicated twice (SelfWrite,
+bootstrap-rsi preregistrations); inference-only evolution over Δ coefficients
+has direct precedent (ESSA) and our Δ spectrum is concentrated enough (top-4 =
+84%) for a small spectral genome; directionality at 4B is real where measured
+properly (random-sign control −8.5 pts).
+
+**Confidence lowered:** intruder results suggest the cheapest wins may live in
+Δ-spectrum space (N1) rather than triad-locus space — breeding may be the more
+expensive route to the same effect; transplant-collapse and early-commitment
+warnings bound crossover aggressiveness; completion-ceiling results cap all
+thinking-loop edits (Alt-2) below prompt/external-control comparators.
+
+**Single most likely flagship failure mode now:** *noise selection under diffuse,
+epistatic causality* — mined loci individually near-null, 24 offspring × 128
+prompts selecting lucky genomes (the bootstrap-rsi chain kept edits on exactly
+such noise). **Cheap patch (adopted as D1+D3+D4 and Phase-0 ordering):** causal
+AtP+patching pre-screen shrinks loci to confirmed-causal ones before any
+breeding; divergence cap keeps offspring near the elite manifold; Phase-0
+coarse screens (global α, spectral dose, LayerDial greedy — one shared session)
+run *first*: if no Δ-space manipulation at any granularity moves reserved
+fitness, the gen-1 kill-pass still runs (locus-specific effects can hide from
+coarse screens) but with the pre-registered bar unchanged — the tournament must
+beat its sham, not just its parents.
+
+### 10.4 Updated ranking — all live options
+
+Execution order after Tier-5 decision (flagship kill-pass criteria unchanged):
+
+| Rank | Option | Target slice | Cheapest kill experiment | Why here |
+|---|---|---|---|---|
+| 1 | **N1 Spectral grafting dose-response** | general_ability 0.025 | λ_top1 dose curve + random-component control, 1 session | Strongest external evidence (intruder scaling), no mining needed, our Δ top-1 = 66% energy |
+| 2 | **Phase-0 coarse bundle** (global WiSE α + LayerDial greedy, N2) | general + tool | α doses / 32-trial greedy, shared batches with rank 1 | Premise test for all Δ-space surgery at ~1 h; LayerDial may itself ship |
+| 3 | **Triad Tournament flagship v2** (D1–D7) | tool_valid 0.300 | Gen-1 kill-pass vs sham (§9.1, amended batches) | Highest upside; enters only with causal-screened loci and divergence cap |
+| 4 | **De-SFT surgery** (Alt-1, §9.2) | general_ability leakage | Activation-weighted revert dose vs sham | Cheap; partially redundant with N1 — run if N1's proxy (top-1 Δ) fails but intruder logic still points at loci |
+| 5 | **Per-head decay ascent** (Alt-2, §9.3) | thinking completion | 64-head greedy + needle penalty | Completion-only ceiling + prompt comparator cap its value; still the only direct loop-targeted option |
+| 6 | P2 direction projection (round 1) | tool/thinking slices | — | Demoted: superseded by AtP mining + tournament; retained as diagnostic control |
+| 7 | P1 uniform dt sweep (round 1) | thinking completion | — | Subsumed by rank 5 (uniform dose kept as one arm there) |
+| 8 | P3 standalone nomination (round 1) | — | — | Subsumed as tournament nomination prior (D5 island source) |
+
+Copy-move duplication (N3) is unranked standalone: a gen-2 mutation allele
+inside rank 3, promoted only on sham-beating evidence.
+
+### 10.5 Prototype changes this round (`scripts/neuron_edit.py`, spike)
+
+- **`spectral` subcommand** (`census_delta_spectrum`): per-matrix Δ singular
+  spectrum via QR trick. Verified: reproduces the inline census exactly
+  (top-1 mean 0.6650, top-4 mean 0.8366, 96 matrices).
+- **`lerp_triad` op**: donor/current interpolation per triad part
+  (α=1 current, 0 donor allele, −1 anti-mirror) — backs LayerDial-at-locus
+  granularity and anti-alleles (V6).
+- **`scale_delta_components` op**: bakes N1 — reconstructs Δ components from
+  adapter factors (`_delta_components`), rescales chosen λ_j onto the base
+  tensor. Verified numerically: reconstruction of L8 `down_proj` Δ matches
+  scale·B@A at relative error 6e-7. Dry-run spec validation passes for both
+  new ops (4 tensors / 2 ops smoke spec).
+- **`census_by_activation` stub**: named, loudly-failing placeholder for the
+  Kaggle-side AtP+patching miner (D1) so specs cannot silently fall back to
+  delta-only ranks.
+- Not done (deliberately): full `apply` write-out remains unrun locally (9 GB
+  streaming write belongs to the Kaggle/main-agent stage); no existing script
+  modified; no commits.
+
