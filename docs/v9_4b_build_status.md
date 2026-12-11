@@ -240,6 +240,13 @@ plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
 Review sweep: 122 tests green across builders/pilots/frontier/staging.
 Full suite 2026-12-11: 421 passed, 2 skipped.
+Kaggle TPU check (2026-12-11, operator question): free TPU v3-8/v5e-8 still
+offered, separate 20h/week pool, 128GB HBM, 9h sessions — but identity
+verification (Persona, since Jan 2026) gates it and our Unsloth/CUDA stack
+needs a JAX/torch_xla port; deferred as a post-launch spike (full-FT memory
+feasibility is the attraction). Terminal v2 + repo v2 (2026-12-11): 22 + 62
+rows (parametrized repo tests now unique per row); Tier-20 (17,626 rows,
+2,490 steps, PASS/audit 0; arm queued).
 Long-doc QA + abstention (AA gaps GDP.pdf/Omniscience, 2026-12-11): 115 rows
 — programmatic annual-report documents with computed answerable questions,
 absent-fact abstentions (absence asserted in-generator) and mixed
