@@ -317,7 +317,12 @@ scaling PARKED behind Tier-5 decision (report:
 `docs/neuron_self_modification_research_2026-12-11.md`). Rounds 2-3
 (operator-directed): Triad Tournament flagship (v2 causal-mining deltas),
 N1 spectral grafting ranked #1 cheap screen, N2 LayerDial, spike prototype
-`scripts/neuron_edit.py`; all parked behind Tier-5.
+`scripts/neuron_edit.py`; all parked behind Tier-5. Folder-structure spike
+(2026-12-11): identification ~65% folder-as-architecture (unconfirmed);
+FolderPlan F1-F4 in-weights skill design + CPU-pilot kill criteria parked
+behind Tier-5; video premise was mic garble ($0 spent, downloads cleaned,
+video section stripped). Plain all-in summary:
+`docs/project_summary_2026-12-11.md`.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
