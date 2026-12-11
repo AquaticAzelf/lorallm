@@ -307,6 +307,14 @@ than render-verified sectors, recorded as such) -> Tier-13 (16,941 rows,
 2,370 steps, PASS/audit 0; arm queued). Grammar bugfix proven live:
 coupled per-tool GBNF rules force complete envelopes incl. `limit`. Tier-5 arm must pass
 dual-regime gates: non-thinking primary unchanged + thinking subset paired win.
+Neuron self-modification spike (2026-12-11, subagent research only, no GPU):
+viral claim identified as Fan et al. 27B self-edit + Takehi GPT-6 editing
+0.8B; edits were decay-bias/direction-projection/norm-scale, not neurons.
+Verdict real-mechanism/inflated-result (thinking-off recovers 82-93% of
+gain; Fan 4B broke itself 0% and withdrew). Literal self-editing NO for our
+4B; filtered P1 decay-bias / P2 contrast-projection / P3 verified neuron
+scaling PARKED behind Tier-5 decision (report:
+`docs/neuron_self_modification_research_2026-12-11.md`).
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
