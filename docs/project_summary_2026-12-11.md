@@ -214,6 +214,9 @@ confirm before acting on garbled high-cost instructions.
    (`v9_4b_masked_tier5`, 2,086 steps, dataset READY; Tier-4 fallback).
    Colab smoke install/config cells ran via MCP 2026-12-11: PASS (see
    Colab paragraph; no Kaggle quota used); queue order unchanged.
+   Benchmark decision (operator): lite paired runs decide checkpoints;
+   full-size non-gated suite runs once on the final winner for reporting
+   (GPQA excluded, gated) — see handoff G7.
 2. **Dual-regime gates** on the winner (non-thinking primary must not
    regress; thinking subset must win pairwise). Derive Tier-6+ arms only
    from these measurements — no stacking.

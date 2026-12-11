@@ -343,7 +343,11 @@ back to float32 on Colab T4 — Kaggle remains exact-BF16 home; Colab
 inference initially garbled from leftover training model VRAM, FIXED by
 freeing all models/trainer + copying frontier generate_texts exactly →
 sane generation). Dec-12
-Kaggle queue unchanged. FolderPlan CPU pilot (2026-12-11): PASS 400/400
+Kaggle queue unchanged. Benchmark decision (operator 2026-12-11): hybrid —
+lite paired frontier runs for checkpoint decisions (Wilson margins),
+full-size non-gated suite once on the final winner for reporting (GPQA
+excluded, gated); full-for-every-checkpoint rejected on quota math
+(~15–25 GPU-h per checkpoint full-size vs 30h/week). FolderPlan CPU pilot (2026-12-11): PASS 400/400
 verified (F1 scaffold 240 + F2 maintenance 160, 39s CPU generation),
 0 ambiguous specs, 0 contamination collisions vs Tier-22 splits — sector
 viable as parked tier candidate behind Tier-5 (`scripts/folderplan_pilot.py`,
