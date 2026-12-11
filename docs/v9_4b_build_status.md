@@ -244,7 +244,10 @@ Kaggle TPU check (2026-12-11, operator question): free TPU v3-8/v5e-8 still
 offered, separate 20h/week pool, 128GB HBM, 9h sessions — but identity
 verification (Persona, since Jan 2026) gates it and our Unsloth/CUDA stack
 needs a JAX/torch_xla port; deferred as a post-launch spike (full-FT memory
-feasibility is the attraction). Agentic v3 + self-thinking v2 (2026-12-11): 45 chains/recovery/clarify/
+feasibility is the attraction). Frontend expansion (2026-12-11, operator-directed): 59 structurally +
+JS-syntax verified page rows (hero/pricing/form/gallery/nav/FAQ);
+Tier-22 (17,753 rows, 2,518 steps, PASS/audit 0; arm queued).
+Agentic v3 + self-thinking v2 (2026-12-11): 45 chains/recovery/clarify/
 confirm rows + 23 self-sampled verified traces; Tier-21 (17,694 rows,
 2,510 steps, PASS/audit 0; arm queued). Terminal v2 + repo v2 (2026-12-11): 22 + 62
 rows (parametrized repo tests now unique per row); Tier-20 (17,626 rows,
