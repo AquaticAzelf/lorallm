@@ -166,6 +166,20 @@ Jobs 1/1b stand; its video section was removed (see Cleanup).
   (~400–800 rows) parked behind Tier-5; kill if structure-slice gain <+10
   pts vs control-1750 on same slice or custom eval drops >2 pts.
 
+### Colab platform established (2026-12-11, operator decision)
+
+Kaggle + Google Colab are now the two official cloud platforms (runbook:
+`docs/colab_runbook.md`; smoke notebook `notebooks/colab_smoke.ipynb`,
+committed `2159b53`). Verified live via the official `colab-mcp` bridge
+(global OpenCode config, `uvx`): connection opened (`true`), notebook tools
+unlocked, and a runtime probe cell **PASS**ed in the operator's browser
+session — Tesla T4, torch 2.14.1+cu130, CUDA available, BF16 supported.
+Division of labor: Kaggle stays primary for the Dec-12 queue and all
+multi-hour training/benchmarks; Colab (free tier: GPU not guaranteed,
+≤12h sessions, idle disconnects, can be cut under load) is for smoke tests
+and short screens only, with outputs downloaded immediately. No Kaggle/HF
+tokens in notebooks; Colab never holds the only copy of anything.
+
 ### Mic/video error + cleanup (2026-12-11, operator correction)
 
 The operator's dictated message garbled "plain summary" into "video
@@ -187,6 +201,8 @@ confirm before acting on garbled high-cost instructions.
    control-1750 with patched loader + paired `--thinking` subset vs stock;
    (b) r64 checkpoint ranking; (c) Tier-5 vs LR-arm decision/launch
    (`v9_4b_masked_tier5`, 2,086 steps, dataset READY; Tier-4 fallback).
+   Colab smoke install/config cells may run before the reset via the MCP
+   bridge (no Kaggle quota used); queue order unchanged.
 2. **Dual-regime gates** on the winner (non-thinking primary must not
    regress; thinking subset must win pairwise). Derive Tier-6+ arms only
    from these measurements — no stacking.

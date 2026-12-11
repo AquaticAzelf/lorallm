@@ -60,7 +60,7 @@ changed when there is evidence or an explicit request.
 | Tools | Trained to emit validated tool-call envelopes for ten tools | Tool choice and argument shape are model behavior; nothing executes them now that the harness is gone | A client or harness is added back and executes them |
 | Reasoning | Non-thinking by default | Speed on a 2B model | Explicitly tested and proven useful |
 | Deployment | Q4 GGUF via llama.cpp | Fits the 6 GB GPU with room for context | Measured need for FP16/Q5/Q6 |
-| Kaggle | Training runs on Kaggle; local PC only for smoke/inference | Local GPU is a 6 GB RTX 3050 | Hardware change |
+| Cloud training | Kaggle (primary) + Google Colab free (secondary, short tests/screens only; `docs/colab_runbook.md`) | Kaggle datasets/tokens never go on Colab; Colab sessions are ephemeral and unreliable for long runs | Kaggle removed or replaced as primary |
 
 Two-phase training is simply "one general run, then a second focused run on
 preferences or a specific behavior slice." It was never forbidden — it was not
@@ -82,7 +82,9 @@ client decides what executes.
 
 - Desktop: RTX 3050 6 GB, 16 GB DDR4, Ryzen 5 5600, Windows 11 Pro. The operator may
   be gaming; **announce before running anything CPU/GPU-intensive locally.**
-- Training: Kaggle T4, detected at runtime.
+- Training: Kaggle T4 (primary, detected at runtime); Google Colab free T4
+  is the secondary platform for smoke tests/short screens via the
+  `colab-mcp` bridge (see `docs/colab_runbook.md`).
 - Local venvs: `.superpowers/venv` (data/tests), `.superpowers/train-venv` (training,
   benchmark), `.superpowers/kaggle-venv` (Kaggle CLI).
 - Kaggle token: `.kaggle/access_token` (gitignored); pass via `$env:KAGGLE_API_TOKEN`.

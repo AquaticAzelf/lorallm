@@ -324,7 +324,11 @@ N1 spectral grafting ranked #1 cheap screen, N2 LayerDial, spike prototype
 FolderPlan F1-F4 in-weights skill design + CPU-pilot kill criteria parked
 behind Tier-5; video premise was mic garble ($0 spent, downloads cleaned,
 video section stripped). Plain all-in summary:
-`docs/project_summary_2026-12-11.md`.
+`docs/project_summary_2026-12-11.md`. Colab platform (2026-12-11,
+operator decision): Kaggle primary + Colab secondary from now on;
+colab-mcp bridge connected + T4/BF16 runtime probe PASS via MCP in the
+operator's browser session; smoke notebook committed (`2159b53`);
+runbook `docs/colab_runbook.md`. Dec-12 Kaggle queue unchanged.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.
