@@ -10,15 +10,16 @@
 6. `superpowers/specs/2026-12-09-improvement-roadmap-design.md` — long-term improvement order.
 7. `code_review_2026-12-09.md` — independent review findings (loss-masking C1 etc.).
 
-## Historical (do not treat as instructions)
+## Historical
 
-Everything else under `docs/`: v1–v8 build statuses and benchmark verdicts/reports,
-persona-era teacher evals, distillation research (`distillation_research.md`,
-`distillation_plan_neon.md`), host-memory/pi-harness docs, older handoffs
-(`handoff_2026-12-06/07/08.md` — superseded by the 2026-12-10 handoff), and
-generated static-validation reports (`kaggle_full_*_static_report.json`, produced
-by `scripts/validate_notebook.py`). The 2B line is frozen at tag `2b-line-freeze`.
-
-Files are deliberately *not* moved/deleted yet: tests and builders byte-check
-frozen artifacts by path. Archiving into subfolders is a separate, test-updating
-change — do it after the next training gate, not during a compaction prep.
+`history_summary.md` — condensed pre-4B history (persona era, teacher/
+distillation research, Pi harness, v8, freeze). Most of the pre-4B doc
+set (old handoffs/statuses/verdicts, teacher evals, pi-harness and
+distillation docs, pre-4B specs/plans) was **deleted 2026-12-11** at the
+operator's request and is recoverable from git history / tag
+`2b-line-freeze`. Load-bearing exceptions restored the same day after
+test failures proved frozen tests read them: `run_order.md`,
+`kaggle_preflight.md`, `data_sources.md`, and the generated
+static-validation reports (regenerable via `scripts/validate_notebook.py`;
+kept 4B reports included). Configs/notebooks/code paths (the actual
+frozen artifacts) are untouched; full suite green after cleanup.

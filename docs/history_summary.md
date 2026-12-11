@@ -1,0 +1,67 @@
+# Pre-4B history — condensed summary (deleted docs recoverable from git history)
+
+This file replaces the pre-4B doc set deleted on 2026-12-11 at the operator's
+request (storage + relevance cleanup). Everything below is recoverable via
+`git log` / the frozen tag `2b-line-freeze` (`17872e0`). It is history, not
+instructions. Current state lives in `handoff_2026-12-10.md`.
+
+## Persona era (v1–v7, 2B)
+
+- Built a Kokomi-persona LoRA on Qwen 2B-class bases with a host harness
+  (Pi) gating tool calls; iterated v1→v6. **v6 failed every persona gate.**
+- The v7 persona run was **deleted from Kaggle on 2026-12-08** at the
+  operator's request when the persona limit was lifted.
+- Benchmark/verdict JSONs from this era (`benchmark_v*.json`,
+  `benchmark_local_result.*`, `persona_probe.*`, verdict reports) were
+  deleted in cleanup; conclusions above are their summary.
+
+## Teacher evals + distillation research (Neon era)
+
+- Paid-teacher (Neon) persona/teacher evals: teachers leaked identities and
+  needed output filtering before any distillation use; evals only — no paid
+  training data was ever generated (Kaggle Benchmarks credits are
+  evaluation-only by operator rule).
+- Managed/Vertex distillation **cannot train our student** (supported
+  students are specific Qwen3/Gemma sizes; custom abliterated bases not
+  expressible; paid). DIY response-based distillation is the only route.
+- Evidence carried forward: SFT does not inject knowledge — distillation
+  buys accuracy on verifiable tasks via reasoning patterns; reasoning-only
+  distill pass@k converges to base at high k; self-distillation alone
+  overfits (Kim et al. 2025). LR guidance conflicted (5e-5 control vs
+  Unsloth 2e-4 start) → both arms exist in the 4B line (`v9_4b_masked_r16`
+  control, `v9_4b_masked_lr2e4`).
+
+## Pi harness era
+
+- Host-memory orchestration + Pi harness designs (deleted) assumed a host
+  process mediating memory/tools. **The harness was removed at the
+  operator's request (2026-12-08)**; the model is served directly by
+  llama.cpp with no harness. Tool behavior lives in the weights + grammar.
+
+## v8 general 2B (Dec 2026-12-08/09)
+
+- Direction change: general 2B, no persona, no role label, no harness.
+  v8 trained; independent code review (`code_review_2026-12-09.md`, kept)
+  found: **C1 loss-masking** — v8 docs claimed assistant-only loss but the
+  actual config was full-loss; staging staleness; held-out contamination.
+  Fixes produced decontaminated `data/final_v8` (audit exit 0) and the
+  masked-loss (`completion_only_loss`) design used by all v9+ arms.
+- v9 masked 2B arms were prepared and **never launched** (`v9_masked_*`,
+  `v9_r64`, `v9_lr2e4` — do not launch; byte-checked frozen artifacts).
+
+## Freeze → 4B pivot
+
+- 2B line frozen at tag `2b-line-freeze`. Operator lifted the 2B limit on
+  2026-12-10 (~4B picked); pivot design + gates G0–G7 in
+  `superpowers/specs/2026-12-09-v9-4b-pivot-design.md`; current state in
+  `handoff_2026-12-10.md` and `v9_4b_build_status.md`.
+
+## Deleted in 2026-12-11 cleanup (all in git history)
+
+Old handoffs (12-06/07/08), v2–v8 build statuses, benchmark verdicts and
+raw result JSONs, persona/teacher eval docs, distillation research/plan,
+Pi/host-memory docs, run_order, data-source/review series, official_benchmark
+outputs, pre-4B static-validation reports, and pre-4B superpowers
+plans/specs except the three current design docs and the selfmod plan.
+Kept: current handoff, this summary, 4B build status, code review, current
+specs, 4B static reports (regenerable via `scripts/validate_notebook.py`).
