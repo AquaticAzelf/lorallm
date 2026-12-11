@@ -328,7 +328,9 @@ video section stripped). Plain all-in summary:
 operator decision): Kaggle primary + Colab secondary from now on;
 colab-mcp bridge connected + T4/BF16 runtime probe PASS via MCP in the
 operator's browser session; smoke notebook committed (`2159b53`);
-runbook `docs/colab_runbook.md`. Dec-12 Kaggle queue unchanged.
+runbook `docs/colab_runbook.md`. Full Colab smoke via MCP PASS
+(T4 14.6GB, transformers 5.2.0 + Unsloth import OK, config/tokenizer load
+OK, `COLAB SMOKE PASS ... lora=SKIPPED`). Dec-12 Kaggle queue unchanged.
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
 QUEUED 2026-12-10) -> G5 capacity arms -> G6 soup -> G7 deployment gates.

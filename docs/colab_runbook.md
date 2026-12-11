@@ -52,6 +52,14 @@ Verified state on this machine (2026-12-11 evening):
 - **Runtime probe executed and PASS:** `GPU 0: Tesla T4`,
   `torch 2.14.1+cu130`, `cuda available: True`, `bf16: True`
   (operator picked T4 GPU in Runtime settings first).
+- **Full smoke run via MCP PASS (2026-12-11):** GPU cell (T4, VRAM total
+  14.6GB), install cell (`transformers 5.2.0`, `unsloth import OK` —
+  warnings only: import unsloth before transformers; xformers unavailable
+  on torch 2.14.1+cu130 so PyTorch attention fallback; PEFT warns
+  Transformers <5.6 deprecated in a future v1), config cell
+  (`Qwen3_5Config`, hidden 2560, 32 layers, intermediate 9216), tokenizer
+  cell (vocab 248077, eos `<|im_end|>`, chat template present). Final:
+  `COLAB SMOKE PASS: gpu=Tesla T4 bf16_flag=True env=True config=True tokenizer=True lora=SKIPPED (flag off)`.
 
 To set up on a fresh machine: install `uv` (`pip install uv`), run
 `opencode mcp add colab-mcp --global -- uvx git+https://github.com/googlecolab/colab-mcp`,
@@ -113,5 +121,6 @@ local file, pick T4 GPU, **Runtime → Run all**, copy back the final
 - **Local PC:** inference/smoke only (RTX 3050 6GB), deployment proof,
   GGUF gates. Training stays off the local card (model-only, 6GB limit).
 
-Verified 2026-12-11 · Next review: after the Colab smoke notebook's
-install/config cells have been run once end-to-end (record result here).
+Verified 2026-12-11 (end-to-end smoke PASS, see above) · Next review:
+after the first deep-test (optional LoRA cell) or short-screen run on
+Colab, if ever scheduled — record result here.

@@ -174,6 +174,9 @@ committed `2159b53`). Verified live via the official `colab-mcp` bridge
 (global OpenCode config, `uvx`): connection opened (`true`), notebook tools
 unlocked, and a runtime probe cell **PASS**ed in the operator's browser
 session — Tesla T4, torch 2.14.1+cu130, CUDA available, BF16 supported.
+Full smoke run via MCP also **PASS** (install: transformers 5.2.0 +
+Unsloth OK; config `Qwen3_5Config` 2560/32/9216; tokenizer vocab 248077;
+final line `COLAB SMOKE PASS ... lora=SKIPPED (flag off)`).
 Division of labor: Kaggle stays primary for the Dec-12 queue and all
 multi-hour training/benchmarks; Colab (free tier: GPU not guaranteed,
 ≤12h sessions, idle disconnects, can be cut under load) is for smoke tests
@@ -201,8 +204,8 @@ confirm before acting on garbled high-cost instructions.
    control-1750 with patched loader + paired `--thinking` subset vs stock;
    (b) r64 checkpoint ranking; (c) Tier-5 vs LR-arm decision/launch
    (`v9_4b_masked_tier5`, 2,086 steps, dataset READY; Tier-4 fallback).
-   Colab smoke install/config cells may run before the reset via the MCP
-   bridge (no Kaggle quota used); queue order unchanged.
+   Colab smoke install/config cells ran via MCP 2026-12-11: PASS (see
+   Colab paragraph; no Kaggle quota used); queue order unchanged.
 2. **Dual-regime gates** on the winner (non-thinking primary must not
    regress; thinking subset must win pairwise). Derive Tier-6+ arms only
    from these measurements — no stacking.
