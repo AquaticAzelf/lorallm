@@ -200,8 +200,10 @@ confirm before acting on garbled high-cost instructions.
 5. **Standing gaps:** GPQA gated (HF terms + token via Kaggle secrets, or
    drop — never mirror); vision training undesigned (eval-only);
    >2048-token training (XL rows staged); 128K retrieval unproven (32K is
-   the proven ceiling); full test recount pending (last full run green per
-   handoff: 421 passed / 2 skipped; targeted suites green since).
+   the proven ceiling); full test recount done 2026-12-11: 484 passed,
+   1 failed (matplotlib-in-venv env issue), 2 skipped — see
+   `docs/verification_audit_2026-12-11.md` (9 PASS / 1 doc FAIL, stale lines
+   since fixed; monitoring: `docs/final_brainstorm_monitoring_2026-12-11.md`).
 
 ## Right-path assessment (honest)
 

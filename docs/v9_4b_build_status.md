@@ -239,7 +239,9 @@ Three.js rows 44 kept (node --check), thinking-tool rows 88 kept (short
 plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
 Review sweep: 122 tests green across builders/pilots/frontier/staging.
-Full suite 2026-12-11: 421 passed, 2 skipped.
+Full suite 2026-12-11 (recount): 484 passed, 1 failed
+(`test_constructed_mpl`, matplotlib missing in venv — pre-existing env
+issue), 2 skipped. Earlier same-day count was 421 passed/2 skipped.
 Kaggle TPU check (2026-12-11, operator question): free TPU v3-8/v5e-8 still
 offered, separate 20h/week pool, 128GB HBM, 9h sessions — but identity
 verification (Persona, since Jan 2026) gates it and our Unsloth/CUDA stack
@@ -299,7 +301,7 @@ weekday 0/3 — self and teacher both weak there). Tier-12
 (`data/final_tier12/`, 16,872 rows, masked 18,890 -> 2,362 steps, PASS/
 audit 0; arm queued). 128K-context needle attempt: server allocates 128K
 Q8-KV at 5,599MiB VRAM (fits), but the ~112K-token prompt request timed
-out — 16K verified remains the longest proven retrieval; retry with
+out — 32K verified correct is the longest proven retrieval; retry with
 smaller/faster config queued. Matplotlib unavailable in both venvs (no
 pip) — chart sector stays SVG-based for now. OpenSCAD sector: 69 parametric
 rows (structural verification only — no OpenSCAD binary locally, weaker
