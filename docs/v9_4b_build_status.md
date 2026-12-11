@@ -202,6 +202,16 @@ frontier_lite (Unsloth-first guard + --thinking). Uploads require
 `--dir-mode zip` (plain create silently skips subfolders — caught and
 re-uploaded). Staging bug fixed: training pins now read data paths from
 the run config instead of hardcoding final_v8.
+Inference-engine check (2026-12-11): Strata/Basalt are MoE-expert-caching
+engines (hot experts in VRAM, rest in RAM) — large gains (up to ~3.8x decode,
+~4x prefill in AtomicChat Nov-2026 tests) only when big MoE models don't fit
+VRAM; Basalt additionally requires NVIDIA Blackwell (RTX 50-series), so it
+cannot run on the operator's RTX 3050 at all. For our dense 4B at Q5_K_M
+(2.88GB, fully resident), independent Nov-2026 comparisons put llama.cpp
+first for single-user local use (185 vs vLLM 150 tok/s on Llama-3.1-8B/H100);
+vLLM/SGLang/TensorRT-LLM win only under multi-user server concurrency.
+Remaining speed levers for our deployment are in-engine: speculative/MTP
+decoding (Exp B graft queued) and prefill batch tuning.
 Deployment proof (2026-12-11, real-PC principle): control-1750 merged via
 `scripts/merge_adapter.py` (723 tensors, 128 merged, scale 2.0), converted
 with llama.cpp b13145 `convert_hf_to_gguf.py` to F16 GGUF (7.85GB) and
