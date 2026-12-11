@@ -34,8 +34,9 @@ def test_tier20_masked_steps_formula():
 
 def test_tier20_new_sources_present():
     rows, _, _ = build()
+    # terminal_v2 rows share the v1 source/slice stamps: 58 (v1) + 22 (v2).
     terminal = [r for r in rows["train"] if r.get("source") == "terminal-programmatic-v1"
                 and r.get("slice") == "terminal_code"]
     repo2 = [r for r in rows["train"] if r.get("source") == "repo-programmatic-v2"]
-    assert len(terminal) + len(repo2) == 84
+    assert len(terminal) == 80
     assert len(repo2) == 62
