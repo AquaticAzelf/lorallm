@@ -230,6 +230,11 @@ plan trace + validated envelope). Tier-10 (`data/final_tier10/`, 15,928 ->
 16,194 rows, masked 18,080 -> 2,260 steps, PASS/audit 0; arm queued).
 Review sweep: 122 tests green across builders/pilots/frontier/staging.
 Full suite 2026-12-11: 421 passed, 2 skipped.
+Terminal sector (AA-gap #1, 2026-12-11): 58 rows with commands executed
+for real in generator fixtures (Git Bash), including live error recovery;
+Tier-17 (`data/final_tier17/`, 17,402 rows, 2,458 steps, PASS/audit 0;
+arm queued). Next AA gaps queued: repo-edit, repo-Q&A, long-doc QA,
+abstention calibration (`docs/artificial_analysis_relevance.md`).
 Self-consistency experiment (merged GGUF, 16 hard items, greedy vs
 majority-of-4 sampled thinking traces): greedy 9/16, majority 7/16,
 pass@4 9/16, mean sample 18/64 — voting amplifies correlated systematic
