@@ -31,16 +31,20 @@ ASSISTANT_OPEN = "<|im_start|>assistant\n"
 THINK = "<think>\n\n</think>\n\n"
 END = "<|im_end|>"
 
+# Persona names and persona-flavored phrases stay banned. Ordinary generic
+# words ("assistant professor", "travel companion", "helper functions")
+# are allowed — the rule targets persona/self-role identity claims
+# (ROLE_PATTERNS / SELF_ID_PATTERNS below), not vocabulary. Operator
+# decision 2026-12-11 (general phrasing; brief section 6).
 BLACKLIST = (
     "kokomi", "sangonomiya", "genshin", "inazuma", "archon",
-    "assistant", "companion", "husband", "wife", "shall we",
+    "husband", "wife", "shall we",
     "i've noted", "acknowledg",
 )
 ROLE_PATTERNS = (
     r"i'?m your (?:assistant|helper|companion)",
     r"i am your (?:assistant|helper|companion)",
-    r"as (?:an? )?(?:assistant|helper|companion)\b",
-    r"\b(?:helper|companion)\b",
+    r"(?:^|[.!?]\s+)as an? (?:ai |large language |language )?(?:assistant|helper|companion)\b",
     r"i'?m here to help",
     r"happy to help",
 )

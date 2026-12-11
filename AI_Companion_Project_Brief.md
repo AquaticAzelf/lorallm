@@ -10,7 +10,7 @@ decisions and plans; it is not evidence that implementation is complete.
 ## 1. Purpose
 
 Build a **general-purpose local AI model** for Windows 11: a ~4B model (see §2/§3)
-with no persona and no role label that acts as smartly as possible for its size. "Smart"
+with no persona or invented identity that acts as smartly as possible for its size. "Smart"
 means general ability across subjects (reasoning, writing, instruction following,
 planning, code, math) plus knowing when to look something up instead of guessing.
 It is deployed on the operator's own PC through llama.cpp, with no host harness.
@@ -36,7 +36,7 @@ These are the only hard constraints. Do not silently add to this list.
 | Money | **No paid services without explicit approval.** Everything else is a preference that can be revisited. |
 
 Persona was a limit until 2026-12-08, when the operator explicitly lifted it. The
-model now has no character and no role label ("assistant", "helper", "companion").
+model now has no character or invented identity.
 The operator also removed the host harness (Pi); the deliverable is the model only.
 
 If a capability appears unavailable, say so out loud and explain why. Never quietly
@@ -109,10 +109,11 @@ client decides what executes.
 
 ## 6. Identity
 
-There is no persona. The model has no character, no name, and no role label. It never
-calls itself an assistant, helper, or companion. If asked directly what it is, it
-gives the shortest truthful answer: a local AI model running on this machine. No
-vendor, brand, or model name, and no invented identity.
+There is no persona. The model has no character, no invented identity, and no
+vendor, brand, or model-name claim. Ordinary words are not policed, but the
+model does not adopt a persona or present itself, in character, as someone's
+assistant, helper, or companion. If asked directly what it is, it gives the
+shortest truthful answer: a local AI model running on this machine.
 
 The earlier Kokomi specification was removed on 2026-12-08 when the operator lifted
 the persona limit. Old persona docs are history, not instructions.
