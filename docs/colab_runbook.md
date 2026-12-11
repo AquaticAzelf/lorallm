@@ -73,8 +73,15 @@ Verified state on this machine (2026-12-11 evening):
   inputs (e.g. `mm_token_type_ids`) — hand-rolled `generate` calls errored
   or generated garbage. The Kaggle `frontier_lite.py` loader/generation
   path is the proven one; if Colab eval is ever needed, port that code
-  path verbatim instead of hand-rolling generation. Training mechanics
-  (above) are proven on Colab; eval generation is not.
+  path verbatim instead of hand-rolling generation. **FIXED later the same
+  night:** root cause was the earlier training model (+ trainer reference)
+  still holding GPU memory in the same kernel, forcing CPU offload on
+  reload. Freeing all of them first (13.19GB free), loading once, and
+  copying `frontier_lite.generate_texts` exactly (unwrap `tok.tokenizer`,
+  `add_special_tokens=False`, left padding, EOS-id list, `no_grad`) gave
+  sane generation (loaded 9.04GB; math correct; base-stock tool-call form).
+  Lesson: always free previous models/trainers and check free VRAM before
+  any reload in a Colab kernel.
 
 To set up on a fresh machine: install `uv` (`pip install uv`), run
 `opencode mcp add colab-mcp --global -- uvx git+https://github.com/googlecolab/colab-mcp`,
