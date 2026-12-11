@@ -181,6 +181,9 @@ deep LoRA cell was then run via MCP and also **PASS**ed as a mechanics
 rehearsal (10 steps, loss 1.836→0.312, peak 9.79GB, trainable 21,233,664 =
 exact Kaggle G2 count) — with the caveat that Unsloth fell back to float32
 on the Colab T4 (no BF16 detected), so Kaggle remains the exact-BF16 home.
+Hand-rolled Colab inference smoke attempts (3 loader/input variants)
+produced garbage or processor errors — Colab eval generation is not proven;
+the Kaggle `frontier_lite.py` path remains the proven eval route.
 Division of labor: Kaggle stays primary for the Dec-12 queue and all
 multi-hour training/benchmarks; Colab (free tier: GPU not guaranteed,
 ≤12h sessions, idle disconnects, can be cut under load) is for smoke tests

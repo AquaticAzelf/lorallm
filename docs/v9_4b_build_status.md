@@ -338,7 +338,9 @@ runbook `docs/colab_runbook.md`. Full Colab smoke via MCP PASS
 (T4 14.6GB, transformers 5.2.0 + Unsloth import OK, config/tokenizer load
 OK, `COLAB SMOKE PASS ... lora=SKIPPED`). Deep LoRA cell via MCP PASS as
 mechanics rehearsal (10 steps loss 1.836→0.312, peak 9.79GB; Unsloth fell
-back to float32 on Colab T4 — Kaggle remains exact-BF16 home). Dec-12
+back to float32 on Colab T4 — Kaggle remains exact-BF16 home; hand-rolled
+Colab inference attempts failed (garbage/errors, processor inputs) —
+Kaggle frontier loader stays the proven eval path). Dec-12
 Kaggle queue unchanged. FolderPlan CPU pilot (2026-12-11): PASS 400/400
 verified (F1 scaffold 240 + F2 maintenance 160, 39s CPU generation),
 0 ambiguous specs, 0 contamination collisions vs Tier-22 splits — sector

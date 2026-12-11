@@ -66,6 +66,15 @@ Verified state on this machine (2026-12-11 evening):
   this T4 session detected no BF16 support and fell back to float32
   training (xformers/flash-linear-attention unavailable → torch fallback),
   so this is a mechanics rehearsal only; Kaggle remains the exact-BF16 home.
+- **Colab inference smoke FAILED via hand-rolled loaders (2026-12-11,
+  3 attempts):** Transformers `AutoModelForCausalLM` path produced garbage
+  generation (some weights offloaded to CPU/meta in the Colab runtime);
+  Unsloth processor path needs typed content parts and full processor
+  inputs (e.g. `mm_token_type_ids`) — hand-rolled `generate` calls errored
+  or generated garbage. The Kaggle `frontier_lite.py` loader/generation
+  path is the proven one; if Colab eval is ever needed, port that code
+  path verbatim instead of hand-rolling generation. Training mechanics
+  (above) are proven on Colab; eval generation is not.
 
 To set up on a fresh machine: install `uv` (`pip install uv`), run
 `opencode mcp add colab-mcp --global -- uvx git+https://github.com/googlecolab/colab-mcp`,
