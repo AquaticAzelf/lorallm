@@ -342,8 +342,11 @@ mechanics rehearsal (10 steps loss 1.836→0.312, peak 9.79GB; Unsloth fell
 back to float32 on Colab T4 — Kaggle remains exact-BF16 home; Colab
 inference initially garbled from leftover training model VRAM, FIXED by
 freeing all models/trainer + copying frontier generate_texts exactly →
-sane generation). Dec-12
-Kaggle queue unchanged. Benchmark decision (operator 2026-12-11): hybrid —
+sane generation). Frontier rerun LAUNCHED 2026-12-12 07:24 local
+(`uxie2000/lorallm-v9-4b-frontier-control-rerun` — title slug, not the
+metadata `control2` id; RUNNING at launch, patched-loader dataset READY,
+non-thinking only as pushed). Dec-12
+Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
 full-size non-gated suite once on the final winner for reporting (GPQA
 excluded, gated); full-for-every-checkpoint rejected on quota math
