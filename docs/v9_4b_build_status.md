@@ -345,7 +345,9 @@ freeing all models/trainer + copying frontier generate_texts exactly →
 sane generation). Frontier rerun LAUNCHED 2026-12-12 07:24 local
 (`uxie2000/lorallm-v9-4b-frontier-control-rerun` — title slug, not the
 metadata `control2` id; RUNNING at launch, patched-loader dataset READY,
-non-thinking only as pushed). Dec-12
+non-thinking only as pushed). r64 ranking also LAUNCHED 2026-12-12 07:54
+local concurrently at operator direction while the operator was out
+(both kernels RUNNING at launch check). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
 full-size non-gated suite once on the final winner for reporting (GPQA
