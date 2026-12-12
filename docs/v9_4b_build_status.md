@@ -347,7 +347,13 @@ sane generation). Frontier rerun LAUNCHED 2026-12-12 07:24 local
 metadata `control2` id; RUNNING at launch, patched-loader dataset READY,
 non-thinking only as pushed). r64 ranking also LAUNCHED 2026-12-12 07:54
 local concurrently at operator direction while the operator was out
-(both kernels RUNNING at launch check). Dec-12
+(both kernels RUNNING at launch check). Both COMPLETE 2026-12-12:
+frontier rerun VALID (adapter loaded; total 221/643 = 0.344 vs stock
+217/643 = 0.337; BFCL 0.82 vs 0.64, GSM8K 0.05 parse-collapse at 6/60
+parsed — `####` final-line format regression, rest flat) and r64
+ranking (tie ckpt-200 = ckpt-1750 at 0.5341 limit-8 weighted; full
+winner ckpt-200 eval 0.659/general 0.385/probe 0.917/tool_valid 0.225 —
+no proven r64 win vs r16). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
 full-size non-gated suite once on the final winner for reporting (GPQA
