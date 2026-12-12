@@ -39,6 +39,7 @@ TRANSFORMS = (
     ("14000", str(MASKED_EXAMPLES)),
     ("1750", str(MASKED_STEPS)),
     ("13,100 rendered rows", f"{RENDERED_ROWS:,} rendered rows"),
+    ("13100", str(RENDERED_ROWS)),
     ("(v9_4b r16 control)", "(v9_4b tier4-data arm)"),
 )
 

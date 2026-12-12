@@ -353,8 +353,11 @@ frontier rerun VALID (adapter loaded; total 221/643 = 0.344 vs stock
 parsed — `####` final-line format regression, rest flat) and r64
 ranking (tie ckpt-200 = ckpt-1750 at 0.5341 limit-8 weighted; full
 winner ckpt-200 eval 0.659/general 0.385/probe 0.917/tool_valid 0.225 —
-no proven r64 win vs r16). Tier-5 training LAUNCHED 2026-12-12 ~15:47
-local (`uxie2000/lorallm-v9-4b-masked-tier5`, QUEUED at launch; r16
+no proven r64 win vs r16). Tier-5 v1 failed fast after queue wait on a
+stale executable row-count pin (`13100` instead of Tier-5 `15117`); fixed
+the Tier-4/Tier-5 arm builders + tests, regenerated both notebooks, and
+Tier-5 v2 was RUNNING at 2026-12-13 00:16 local
+(`uxie2000/lorallm-v9-4b-masked-tier5`; r16
 fresh from base, 2,086 steps, dataset READY). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),

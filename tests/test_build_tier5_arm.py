@@ -26,9 +26,11 @@ def test_tier5_arm_notebook_transforms():
     )
     assert f"kaggle_full_{ARM_NAME}" in text
     assert "data/final_tier5/train.jsonl" in text
+    assert "require(len(records) == 15117" in text
+    assert "len(rendered_texts) == 15117" in text
     assert "== 16677" in text
     assert "MAX_STEPS == 2086" in text
-    for stale in ("2074", "16583", "data/final_tier4/"):
+    for stale in ("2074", "16583", "15023", "data/final_tier4/"):
         assert stale not in text, stale
 
 

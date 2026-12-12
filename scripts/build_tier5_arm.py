@@ -39,6 +39,7 @@ TRANSFORMS = (
     ("16583", str(MASKED_EXAMPLES)),
     ("2074", str(MASKED_STEPS)),
     ("15,023 rendered rows", f"{RENDERED_ROWS:,} rendered rows"),
+    ("15023", str(RENDERED_ROWS)),
     ("(v9_4b tier4-data arm)", "(v9_4b tier5-data arm)"),
 )
 

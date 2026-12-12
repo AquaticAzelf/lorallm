@@ -35,7 +35,8 @@ the local OpenCode agent to a Colab notebook open in the operator's browser.
 The operator's Google login never leaves their browser. The agent can then
 read cells, add cells, and run cells in that notebook, and read outputs.
 
-Verified state on this machine (2026-12-11 evening):
+Verified state on this machine (2026-12-11 evening; bridge later disabled
+by operator direction on 2026-12-13 — see note below):
 
 - Global OpenCode config (`~/.config/opencode/opencode.json`, i.e.
   `C:\Users\Azelf\.config\opencode\opencode.json` on this PC) has server
@@ -89,6 +90,9 @@ then in the global config entry add `"protocol": "legacy"` and the timeouts
 above. OpenCode watches config and reloads live — no restart needed.
 Check with `opencode mcp list`. To switch the bridge off: set
 `"disabled": true` on the entry (or delete it) — nothing in this repo breaks.
+**Operator direction 2026-12-13:** bridge disabled in the global config
+(`"disabled": true`) for now so unused MCP errors do not appear; re-enable
+only when Colab work is actually scheduled.
 
 Security note: `uvx git+...` fetches the bridge code from GitHub when the
 server starts (official `googlecolab` repo, per the README the operator
