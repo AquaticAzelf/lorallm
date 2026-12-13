@@ -359,7 +359,9 @@ the Tier-4/Tier-5 arm builders + tests, regenerated both notebooks, and
 Tier-5 v2 was RUNNING at 2026-12-13 00:16 local
 (`uxie2000/lorallm-v9-4b-masked-tier5`; v2 COMPLETE 2026-12-13 ok:true,
 checkpoints 200/1600/1800/2000/2086; ranking inputs staged and ranking
-kernel RUNNING 2026-12-13; r16
+kernel COMPLETE 2026-12-13: winner checkpoint-1800 (eval 0.772,
+general 0.570, probe 0.917, tool_valid 0.600, error_recovery 0.900 —
+clear wins over control); frontier-lite on winner owed; r16
 fresh from base, 2,086 steps, dataset READY). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
