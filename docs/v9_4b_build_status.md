@@ -358,7 +358,8 @@ stale executable row-count pin (`13100` instead of Tier-5 `15117`); fixed
 the Tier-4/Tier-5 arm builders + tests, regenerated both notebooks, and
 Tier-5 v2 was RUNNING at 2026-12-13 00:16 local
 (`uxie2000/lorallm-v9-4b-masked-tier5`; v2 COMPLETE 2026-12-13 ok:true,
-checkpoints 200/1600/1800/2000/2086; r16
+checkpoints 200/1600/1800/2000/2086; ranking inputs staged and ranking
+kernel RUNNING 2026-12-13; r16
 fresh from base, 2,086 steps, dataset READY). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
