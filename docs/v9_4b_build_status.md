@@ -361,8 +361,10 @@ Tier-5 v2 was RUNNING at 2026-12-13 00:16 local
 checkpoints 200/1600/1800/2000/2086; ranking inputs staged and ranking
 kernel COMPLETE 2026-12-13: winner checkpoint-1800 (eval 0.772,
 general 0.570, probe 0.917, tool_valid 0.600, error_recovery 0.900 —
-clear wins over control); frontier-lite kernel on ckpt-1800 RUNNING
-2026-12-13; r16
+clear wins over control); frontier-lite on ckpt-1800 COMPLETE VALID
+2026-12-13: total 259/643 = 0.403 vs control 0.344 vs stock 0.337
+(BFCL 0.93, GSM8K 0.65@45/60 parsed — format fixed, MMLU-Pro 0.35
+parse-down, IFBench flat) — Tier-5 best on both rulers; r16
 fresh from base, 2,086 steps, dataset READY). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
