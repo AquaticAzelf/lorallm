@@ -364,7 +364,11 @@ general 0.570, probe 0.917, tool_valid 0.600, error_recovery 0.900 —
 clear wins over control); frontier-lite on ckpt-1800 COMPLETE VALID
 2026-12-13: total 259/643 = 0.403 vs control 0.344 vs stock 0.337
 (BFCL 0.93, GSM8K 0.65@45/60 parsed — format fixed, MMLU-Pro 0.35
-parse-down, IFBench flat) — Tier-5 best on both rulers; r16
+parse-down, IFBench flat) — Tier-5 best on both rulers. Tier-6b built
+(Tier-6 long-context 160 + 423 verified MCQ/strict extras from Tier-5
+measurements; 15,700 rows, validator PASS, audit 0), arm derived +
+static-validated, dataset staged, training kernel QUEUED 2026-12-13
+(2,158 steps); r16
 fresh from base, 2,086 steps, dataset READY). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
