@@ -65,3 +65,35 @@ outputs, pre-4B static-validation reports, and pre-4B superpowers
 plans/specs except the three current design docs and the selfmod plan.
 Kept: current handoff, this summary, 4B build status, code review, current
 specs, 4B static reports (regenerable via `scripts/validate_notebook.py`).
+
+## Condensed 2026-12-11 research/audit set (heavy compression 2026-12-14)
+
+Originals deleted (git history): `neuron_self_modification_research`,
+`verification_audit`, `final_brainstorm_monitoring`,
+`whole_structure_research_and_video_summary`, `project_summary`,
+`code_review_2026-12-09` (C1 loss-masking finding already above),
+`folderplan_pilot_report` (pilot code lives in repo).
+
+- **Neuron self-modification:** viral claim = Fan et al. Qwen3.5-27B
+  self-edit (arXiv:2611.21885) + Takehi GPT-6→0.8B. Edits were
+  decay-bias/projection/norm-scale, NOT neurons; gains = loop/
+  truncation repair (thinking-off recovers 82–93%); Fan's Qwen3.5-4B
+  broke itself (0%) and withdrew. Literal self-editing NO at 4B.
+  Parked descendants: Triad Tournament breeding, N1 spectral grafting
+  (#1 cheap screen vs general_ability), N2 LayerDial, N3 copy-move,
+  de-SFT surgery, per-head decay ascent. Spike: `scripts/neuron_edit.py`
+  (compile-checked only). All behind Tier decisions.
+- **Verification audit (pre-Dec-12):** 9 PASS / 1 FAIL (stale doc lines,
+  fixed). Grammar coupled-rule fix, frontier rerun/r64 readiness,
+  Tier-5 pins all verified then.
+- **Failure-mode brainstorm:** 16 ranked failure modes + monitoring
+  checklist (quota math before launch, adapter-load guards, golden
+  prompts). Standing rule: verify outputs before believing them.
+- **Folder structure:** ~65% (unconfirmed) the 2026 folder-as-
+  architecture movement (ICM arXiv:2603.16021). Trainable only as
+  in-weights FolderPlan F1–F4 skill; CPU pilot PASS 400/400 verified
+  (F1 scaffold 240 + F2 maintenance 160), training slot parked.
+  Video section was mic garble ($0 spent, stripped).
+- **Right-path assessment (2026-12-11):** direction sound; main risk =
+  measurement debt (Tier-22 built ahead of Tier-5 measurement). Core
+  path unchanged since; see handoff for current numbers.
