@@ -41,8 +41,8 @@ def tasks() -> list[dict]:
     for i in range(8):
         a, b, c = rng.randint(12, 90), rng.randint(3, 15), rng.randint(2, 9)
         start = rng.randint(40, 200)
-        # start*b - a*c + start = ?
-        ans = start * b - a * c + 7
+        # start boxes + delivery (b times start) - removals (a in each of c batches) + 7 repaired
+        ans = start + start * b - a * c + 7
         T.append({"id": f"messy_arith_{i}", "category": "multi_step_math",
                   "prompt": (f"A warehouse starts the day with {start} boxes. A truck delivers {b} times that many boxes. "
                              f"Then workers remove {a} boxes in each of {c} batches during the day. "

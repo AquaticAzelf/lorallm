@@ -153,7 +153,8 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
 - Results recap: control frontier VALID 221/643; r64 tie, no win; Tier-5 ckpt-1800
   eval .772/general .570/tool_valid .600/error_recovery .900 + frontier 259/643;
   Tier-6b ckpt-2158 eval .641/general .445/tool_valid .675/error_recovery .325.
-  Messy-check (generality guard) QUEUED on Kaggle. Benchmark rule: lite paired for
+  Messy-check DONE locally (3050): Tier-5 27/30, Tier-6b 26/30 — generality
+  holds; frontier on Tier-6b winner owed. Benchmark rule: lite paired for
   decisions, full-size once on winner (GPQA excluded gated).
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
