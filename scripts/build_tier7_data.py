@@ -1,52 +1,36 @@
 #!/usr/bin/env python3
-"""Build the Tier-7 dataset: final_tier6 + multi-turn + multilingual rows.
+"""Build Tier-7: final_tier5 + longctx_v1 (160) + tier7 recovery (300) + half tier6b extras.
 
-Reads data/final_tier6/train.jsonl plus data/multiturn_v1.jsonl
-(programmatic multi-turn memory conversations), data/seed_multilingual_es.jsonl
-and data/seed_multilingual_zh.jsonl (assistant-authored Spanish/Chinese
-general + tool rows), drops extra rows whose normalized first prompt
-collides with base train or an already-accepted extra row, stamps a
-``tool`` field on tools-section rows missing one, and writes
-data/final_tier7/ with held-out sets copied from final_tier6. Config
-counts/slices are recomputed into configs/dataset_tier7.json so
-scripts/validate_v8.py --config configs/dataset_tier7.json --data-dir
-data/final_tier7 passes and the contamination audit vs merged train
-exits 0. Tier-7 arm derivation is queued until Tier-5 results land.
+Rationale (2026-12-14 diagnosis): Tier-6b regressed error_recovery .900->.325
+and general .570->.445 — dilution + format competition, not knowledge loss.
+Tier-7 keeps Tier-5's proven base, adds long-context (messy long-doc 5/5 in
+both), varied-wording error-recovery repair rows, and half-strength MCQ/
+strict drills (150+120). Fresh arm from Tier-5 derivation pattern.
 
-    python scripts/build_tier7_data.py
+Validator + contamination audit must pass afterwards (separate commands).
 """
-
-from __future__ import annotations
-
-import json
-import sys
+import json, sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+from scripts.masked_dataset import expand_rendered_texts  # noqa
+from scripts.validate_v8 import normalize, parse_messages  # noqa
 
-from scripts.masked_dataset import expand_rendered_texts  # noqa: E402
-from scripts.validate_v8 import normalize, parse_messages  # noqa: E402
+BASE = ROOT / "data" / "final_tier5"
+OUT = ROOT / "data" / "final_tier7b"
+CFG_IN = ROOT / "configs" / "dataset_tier5.json"
+CFG_OUT = ROOT / "configs" / "dataset_tier7b.json"
 
-BASE_DIR = ROOT / "data" / "final_tier6"
-OUT_DIR = ROOT / "data" / "final_tier7"
-CONFIG_OUT = ROOT / "configs" / "dataset_tier7.json"
-CONFIG_IN = ROOT / "configs" / "dataset_tier6.json"
-EXTRA_FILES = ("multiturn_v1.jsonl", "seed_multilingual_es.jsonl",
-               "seed_multilingual_zh.jsonl")
+def read(p):
+    return [json.loads(l) for l in Path(p).read_text(encoding="utf-8").splitlines() if l.strip()]
 
-
-def _read(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def _first_prompt(row: dict) -> str:
+def first_prompt(row):
     return normalize(parse_messages(row["text"])[0][1])
 
-
-def _first_envelope_tool(row: dict) -> str:
+def first_envelope_tool(row):
     for role, body in parse_messages(row["text"]):
         if role == "assistant" and body.strip().startswith("{"):
             try:
@@ -55,67 +39,58 @@ def _first_envelope_tool(row: dict) -> str:
                 return "none"
     return "none"
 
+base = read(BASE / "train.jsonl")
+seen = {first_prompt(r) for r in base}
+merged = list(base)
+skipped = 0
 
-def build() -> tuple[dict[str, list[dict]], dict, dict]:
-    base_train = _read(BASE_DIR / "train.jsonl")
-    seen_prompts = {_first_prompt(row) for row in base_train}
-    merged = list(base_train)
-    skipped = 0
-    for fname in EXTRA_FILES:
-        for row in _read(ROOT / "data" / fname):
-            prompt = _first_prompt(row)
-            if prompt in seen_prompts:
-                skipped += 1
-                continue
-            seen_prompts.add(prompt)
-            if row.get("section") == "tools" and "tool" not in row:
-                row = dict(row, tool=_first_envelope_tool(row))
-            merged.append(row)
+def add(rows, label):
+    global skipped
+    n0 = len(merged)
+    for row in rows:
+        fp = first_prompt(row)
+        if fp in seen:
+            skipped += 1
+            continue
+        seen.add(fp)
+        if row.get("section") == "tools" and "tool" not in row:
+            row = dict(row, tool=first_envelope_tool(row))
+        merged.append(row)
+    print(f"{label}: +{len(merged)-n0}")
 
-    held_out = {name: _read(BASE_DIR / f"{name}.jsonl") for name in ("eval", "general", "probe")}
+add(read(ROOT / "data" / "longctx_v1.jsonl"), "longctx")
+add(read(ROOT / "data" / "tier7_recovery_v1.jsonl"), "tier7_recovery")
+add(read(ROOT / "data" / "tier6b_mcq_v1.jsonl")[:150], "mcq_half")
+add(read(ROOT / "data" / "tier6b_strict_v1.jsonl")[:120], "strict_half")
 
-    config = json.loads(CONFIG_IN.read_text(encoding="utf-8"))
-    section_counts = Counter(row.get("section") for row in merged)
-    for section in config["sections"]:
-        config["counts"][section] = section_counts.get(section, 0)
-    config["counts"]["train"] = len(merged)
-    config["name"] = "general-4b-dataset-tier7"
-    tool_rows = [row for row in merged if row.get("section") == "tools"]
-    config["tool_slices"] = dict(sorted(Counter(row.get("tool") for row in tool_rows).items()))
-    config["tool_behavior_slices"] = dict(sorted(
-        Counter(row.get("slice") for row in tool_rows).items()))
-    config["tier7_note"] = (
-        "Tier-7 build: final_tier6 train + multiturn_v1 + multilingual "
-        f"es/zh seeds ({len(merged) - len(base_train)} extra accepted, "
-        f"{skipped} prompt-collisions skipped). "
-        "Held-out sets copied from final_tier6 unchanged."
-    )
+held = {n: read(BASE / f"{n}.jsonl") for n in ("eval", "general", "probe")}
+config = json.loads(CFG_IN.read_text(encoding="utf-8"))
+sc = Counter(r.get("section") for r in merged)
+for s in config["sections"]:
+    config["counts"][s] = sc.get(s, 0)
+config["counts"]["train"] = len(merged)
+config["name"] = "general-4b-dataset-tier7b"
+config["tier7b_note"] = (
+    "Tier-7b build: final_tier5 train + longctx_v1 (160) + tier7_recovery_v1 "
+    "(300 varied error-recovery) + tier6b_mcq_v1[:150] + tier6b_strict_v1[:120] "
+    f"({len(merged)-len(base)} extra accepted, {skipped} collisions skipped). "
+    "Repair tier from Tier-6b diagnosis (error_recovery dilution). "
+    "Held-out sets copied from final_tier5 unchanged."
+)
+tool_rows = [r for r in merged if r.get("section") == "tools"]
+config["tool_slices"] = dict(sorted(Counter(r.get("tool") for r in tool_rows).items()))
+config["tool_behavior_slices"] = dict(sorted(Counter(r.get("slice") for r in tool_rows).items()))
 
-    rows = {"train": merged, **held_out}
-    stats = {
-        "base_train": len(base_train),
-        "extra_accepted": len(merged) - len(base_train),
-        "extra_skipped_collisions": skipped,
-        "masked_examples": len(expand_rendered_texts([r["text"] for r in merged])),
-    }
-    stats["masked_steps"] = -(-stats["masked_examples"] // 16) * 2
-    return rows, config, stats
-
-
-def main() -> None:
-    rows, config, stats = build()
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for name in ("train", "eval", "general", "probe"):
-        path = OUT_DIR / f"{name}.jsonl"
-        with path.open("w", encoding="utf-8", newline="\n") as handle:
-            for row in rows[name]:
-                handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
-        print(f"wrote {path.relative_to(ROOT)}: {len(rows[name])} rows")
-    CONFIG_OUT.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n",
-                          encoding="utf-8", newline="\n")
-    print(f"wrote {CONFIG_OUT.relative_to(ROOT)}")
-    print(json.dumps(stats, indent=2))
-
-
-if __name__ == "__main__":
-    main()
+OUT.mkdir(parents=True, exist_ok=True)
+for name, rows in (("train", merged), *held.items()):
+    p = OUT / f"{name}.jsonl"
+    with p.open("w", encoding="utf-8", newline="\n") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    print(f"wrote {p.relative_to(ROOT)}: {len(rows)} rows")
+CFG_OUT.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+masked = len(expand_rendered_texts([r["text"] for r in merged]))
+print(f"wrote {CFG_OUT.relative_to(ROOT)}")
+print(json.dumps({"base": len(base), "total": len(merged), "extra": len(merged)-len(base),
+                  "skipped": skipped, "masked_examples": masked,
+                  "masked_steps": -(-masked // 16) * 2}, indent=2))
