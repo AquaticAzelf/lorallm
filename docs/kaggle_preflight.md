@@ -89,7 +89,7 @@ paths above. Notebook staging (not submitted) is in
   by `scripts/build_full_notebook.py`; `--check` fails on drift. Submission is
   forbidden while this notebook is absent or its static gate is not green.
 - `scripts/validate_notebook.py` — local static validator with `preflight` and
-  `full` profiles; writes `docs/kaggle_preflight_static_report.json` and
+  `full` profiles; writes `docs/kaggle_preflight_static_report.json (deleted in compression; regenerate via scripts/validate_notebook.py)` and
   `docs/kaggle_full_static_report.json` respectively.
 - `scripts/check_input_layout.py` — local mirror of the notebook `INPUT_ROOT`.
 - `scripts/run_smoke_local.py` — executable 200-step local smoke path; fails
@@ -101,7 +101,7 @@ validators after any edit and record the new hashes):
 
 | Notebook | SHA-256 | Report |
 | --- | --- | --- |
-| `notebooks/kaggle_preflight.ipynb` | `fe51d9e47c889c34f98075a6cf41898c28de1f7556c7a4bedf6ca4cc063013d3` | `docs/kaggle_preflight_static_report.json` |
+| `notebooks/kaggle_preflight.ipynb` | `fe51d9e47c889c34f98075a6cf41898c28de1f7556c7a4bedf6ca4cc063013d3` | `docs/kaggle_preflight_static_report.json (deleted in compression; regenerate via scripts/validate_notebook.py)` |
 | `notebooks/kaggle_full.ipynb` | `eea2f019a6d304fc2809cef0f4c1c0a5f443cdfced5a55a4eeba995eabc22340` | `docs/kaggle_full_static_report.json` |
 
 Always read the exact hash from the report before queueing; the table above is

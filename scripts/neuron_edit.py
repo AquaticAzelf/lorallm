@@ -3,7 +3,7 @@
 
 NOT part of the shipping pipeline. Does not import or alter merge_adapter.py;
 it borrows its streaming shard-writer pattern. Main-agent review required
-before any real use. See docs/neuron_self_modification_research_2026-12-11.md §9.
+before any real use. See docs/history_summary.md (neuron spike condensed; full text in git history) §9.
 
 Edit-spec JSON format (v0):
 {
@@ -186,7 +186,7 @@ def census_by_activation(*args, **kwargs):  # SPIKE STUB — see report §10 min
     """
     raise NotImplementedError(
         "census_by_activation is a spike stub: implement on Kaggle per "
-        "docs/neuron_self_modification_research_2026-12-11.md §10 (AtP prefilter "
+        "docs/history_summary.md (condensed) §10 (AtP prefilter "
         "+ activation-patching confirm). Delta-only census is `census`.")
 
 
