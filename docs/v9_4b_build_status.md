@@ -367,8 +367,9 @@ clear wins over control); frontier-lite on ckpt-1800 COMPLETE VALID
 parse-down, IFBench flat) — Tier-5 best on both rulers. Tier-6b built
 (Tier-6 long-context 160 + 423 verified MCQ/strict extras from Tier-5
 measurements; 15,700 rows, validator PASS, audit 0), arm derived +
-static-validated, dataset staged, training kernel QUEUED 2026-12-13
-(2,158 steps); r16
+static-validated, dataset staged, training v2 QUEUED then RUNNING
+2026-12-14, COMPLETE ok:true (2,158 steps); ranking kernel RUNNING;
+r16
 fresh from base, 2,086 steps, dataset READY). Dec-12
 Kaggle queue otherwise unchanged. Benchmark decision (operator 2026-12-11): hybrid —
 lite paired frontier runs for checkpoint decisions (Wilson margins),
