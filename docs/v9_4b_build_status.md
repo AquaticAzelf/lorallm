@@ -157,7 +157,9 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   holds. Tier-6b frontier VALID 231/643=.359 (GSM8K .117@9/60 parsed =
   format dilution; MMLU-Pro parse up). Tier-7b COMPLETE, winner ckpt-2200
   (eval .806, error_recovery 1.000, tool_valid .750); frontier RUNNING.
-  Tier-8final all-stack planned post-Dec-19 (Tier-22−97+repair rows).
+  Tier-7b frontier VALID 237/643=.369 (GSM8K 30/60 parsed, partial restore).
+  Tier-8final all-stack planned post-Dec-19 on OFFICIAL Qwen base (Tier-22
+  minus audit-bad/extras + repairs; 16,845 rows / 2,414 steps).
   Benchmark rule: lite paired for
   decisions, full-size once on winner (GPQA excluded gated).
 
