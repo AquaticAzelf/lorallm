@@ -155,8 +155,10 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   Tier-6b ckpt-2158 eval .641/general .445/tool_valid .675/error_recovery .325.
   Messy-check DONE locally (3050): Tier-5 27/30, Tier-6b 26/30 — generality
   holds. Tier-6b frontier VALID 231/643=.359 (GSM8K .117@9/60 parsed =
-  format dilution; MMLU-Pro parse up). Tier-7b repair tier RUNNING
-  2026-12-15. Benchmark rule: lite paired for
+  format dilution; MMLU-Pro parse up). Tier-7b COMPLETE, winner ckpt-2200
+  (eval .806, error_recovery 1.000, tool_valid .750); frontier RUNNING.
+  Tier-8final all-stack planned post-Dec-19 (Tier-22−97+repair rows).
+  Benchmark rule: lite paired for
   decisions, full-size once on winner (GPQA excluded gated).
 
 G3 frontier-lite (RUNNING) -> G4 masked control (`lorallm-v9-4b-masked-r16`
