@@ -115,6 +115,9 @@ V9_4B_MASKED_TIER6B_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_masked_tier
 V9_4B_MASKED_TIER7B_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_masked_tier7b.json"
 V9_4B_MASKED_TIER7B_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_masked_tier7b.ipynb"
 V9_4B_MASKED_TIER7B_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_masked_tier7b_static_report.json"
+V9_4B_MASKED_TIER8FINAL_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_masked_tier8final.json"
+V9_4B_MASKED_TIER8FINAL_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_masked_tier8final.ipynb"
+V9_4B_MASKED_TIER8FINAL_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_masked_tier8final_static_report.json"
 V9_4B_PREFLIGHT_CONFIG_PATH = ROOT / "configs" / "kaggle_full_v9_4b_preflight.json"
 V9_4B_PREFLIGHT_NOTEBOOK_PATH = ROOT / "notebooks" / "kaggle_full_v9_4b_preflight.ipynb"
 V9_4B_PREFLIGHT_REPORT_PATH = ROOT / "docs" / "kaggle_full_v9_4b_preflight_static_report.json"
@@ -427,6 +430,21 @@ PROFILES = {
             "expand_rendered_texts", "len(train_examples) == 17604",
         ),
     },
+    "v9_4b_masked_tier8final": {
+        "config": V9_4B_MASKED_TIER8FINAL_CONFIG_PATH,
+        "notebook": V9_4B_MASKED_TIER8FINAL_NOTEBOOK_PATH,
+        "report": V9_4B_MASKED_TIER8FINAL_REPORT_PATH,
+        "name": "kaggle_full_v9_4b_masked_tier8final",
+        "max_steps": 2414,
+        "warmup_steps": 50,
+        "markers": (
+            "MAX_STEPS == 2414", "warmup_steps == 50",
+            "eval_dataset=eval_dataset", "load_best_model_at_end=load_best_model_at_end",
+            "generation_gate_checkpoint_selected", "saved_checkpoints",
+            "completion_only_loss=True", "assistant_only_loss=False",
+            "expand_rendered_texts", "len(train_examples) == 19312",
+        ),
+    },
     "v9_4b_masked_tier4": {
         "config": V9_4B_MASKED_TIER4_CONFIG_PATH,
         "notebook": V9_4B_MASKED_TIER4_NOTEBOOK_PATH,
@@ -618,6 +636,7 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
             "v9_4b_masked_tier5": V9_4B_MASKED_TIER5_RECIPE_PINS,
             "v9_4b_masked_tier6b": V9_4B_MASKED_TIER5_RECIPE_PINS,
             "v9_4b_masked_tier7b": V9_4B_MASKED_TIER5_RECIPE_PINS,
+            "v9_4b_masked_tier8final": V9_4B_MASKED_TIER5_RECIPE_PINS,
             "v9_4b_masked_tier4": V9_4B_MASKED_TIER4_RECIPE_PINS,
             "v9_4b_preflight": V9_4B_PREFLIGHT_RECIPE_PINS,
             "v9_r64": V9_R64_RECIPE_PINS,
@@ -669,6 +688,8 @@ def _config_parity(cfg: dict, full: dict, smoke: dict, profile: str) -> tuple[di
         expected_train, expected_eval = "data/final_tier6b/train.jsonl", "data/final_tier6b/eval.jsonl"
     elif profile == "v9_4b_masked_tier7b":
         expected_train, expected_eval = "data/final_tier7b/train.jsonl", "data/final_tier7b/eval.jsonl"
+    elif profile == "v9_4b_masked_tier8final":
+        expected_train, expected_eval = "data/final_tier8final/train.jsonl", "data/final_tier8final/eval.jsonl"
     elif profile == "v9_4b_masked_tier4":
         expected_train, expected_eval = "data/final_tier4/train.jsonl", "data/final_tier4/eval.jsonl"
     elif profile in ("v8", "v9_r64", "v9_lr2e4", "v9_masked_r16",
