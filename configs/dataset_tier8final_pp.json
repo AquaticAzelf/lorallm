@@ -12,13 +12,13 @@
   "counts": {
     "capability": 1111,
     "eval": 320,
-    "general": 5694,
+    "general": 5756,
     "general_set": 200,
     "instruction": 1317,
     "probe": 120,
-    "reasoning": 3243,
+    "reasoning": 3298,
     "tools": 5411,
-    "train": 17756,
+    "train": 17873,
     "truthful": 980
   },
   "forbidden_sections": [

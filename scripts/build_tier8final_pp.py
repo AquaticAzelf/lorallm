@@ -57,6 +57,17 @@ merged = list(base)
 stats = Counter()
 
 def add_row(prompt, output, section, slice_, source, tool=None):
+    # bare-JSON assistant replies outside the tools envelope are validator-illegal
+    # (e.g. multiturn "output ONLY a JSON object" tasks) — drop, don't retag into tools.
+    stripped = output.strip()
+    if stripped.startswith("{") and section != "tools":
+        try:
+            parsed = json.loads(stripped)
+            if not (isinstance(parsed, dict) and set(parsed) == {"tool", "arguments"}):
+                stats["dropped_bare_json"] += 1
+                return
+        except Exception:
+            pass
     # Multi-part DeepSeek rows: envelope JSON then prose answer in one assistant
     # turn. Reformat as two assistant turns (envelope, then answer) under
     # multi_part, which the validator allows (envelope + answer turns).
