@@ -128,7 +128,8 @@ the persona limit. Old persona docs are history, not instructions.
 - 2B line frozen at tag `2b-line-freeze`; v7 persona run deleted from Kaggle.
 - **4B line is active:** control r16, r64, Tier-5/6b/7b trained+ranked+frontiered;
   Tier-5 best on frontier (259/643), Tier-7b best on custom gates (eval .806).
-  Tier-8final (all-stack, official Qwen base) RUNNING on Kaggle from 2026-12-15;
+  Tier-8final (all-stack, official Qwen base) COMPLETE ok:true on 2026-12-15
+  (2,414 steps); ranking inputs+pack staged, awaiting Dec-19 GPU quota refresh.
   Tier-8final+/++ built+staged. Run log: `docs/v9_4b_build_status.md`.
 - The Pi harness was removed at the operator's request. The model is served directly
   by llama.cpp. Full weight backup of the 4B base exists locally (9.1 GB).

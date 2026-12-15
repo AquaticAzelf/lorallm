@@ -1,6 +1,6 @@
 # v9_4b build status
 
-**Gates G0–G4 complete; Tier-8final RUNNING (see tail).**
+**Gates G0–G4 complete; Tier-8final COMPLETE ok:true (see tail).**
 
 - Operator lifted the 2B-only restriction on 2026-12-09 and picked 4B as the
   main model size.
@@ -158,8 +158,11 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   format dilution; MMLU-Pro parse up). Tier-7b COMPLETE, winner ckpt-2200
   (eval .806, error_recovery 1.000, tool_valid .750); frontier RUNNING.
   Tier-7b frontier VALID 237/643=.369 (GSM8K 30/60 parsed, partial restore).
-  Tier-8final all-stack planned post-Dec-19 on OFFICIAL Qwen base (Tier-22
-  minus audit-bad/extras + repairs; 16,845 rows / 2,414 steps).
+  Tier-8final all-stack on OFFICIAL Qwen base (Tier-22 minus audit-bad/extras +
+  repairs; 16,845 rows / 2,414 steps) TRAINED COMPLETE ok:true 2026-12-15 (finished
+  over quota; checkpoints 200/2000/2200/2400/2414). Adapters-only download, ranking
+  inputs staged + dataset READY (18 files verified) + ranking pack ready (official
+  base); push ranking kernel at 2026-12-19 refresh (quota 0.00h at completion).
   Benchmark rule: lite paired for
   decisions, full-size once on winner (GPQA excluded gated).
 
