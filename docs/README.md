@@ -6,8 +6,7 @@
 2. `../AI_Companion_Project_Brief.md` — purpose, real limits, current approach.
 3. `v9_4b_build_status.md` — live run log, gate results, kernel/dataset slugs.
 4. `superpowers/specs/2026-12-09-v9-4b-pivot-design.md` — 4B pivot, gates G0–G7.
-5. `superpowers/specs/2026-12-10-beat-nanbeige-campaign.md` — tactic tiers after G4.
-6. `superpowers/specs/2026-12-09-improvement-roadmap-design.md` — long-term improvement order.
+(Beat-Nanbeige campaign + improvement roadmap + selfmod plan: executed/superseded, condensed into `history_summary.md` 2026-12-15.)
 7. `artificial_analysis_relevance.md` — what AA actually measures (v5.0.2) vs our training; gap priorities.
 8. `colab_runbook.md` — Kaggle (primary) + Colab (secondary) platforms: MCP bridge setup/verification, limits, rules, troubleshooting.
 9. `history_summary.md` — condensed pre-4B + parked-spike history (neuron/Triad, FolderPlan, audits). Originals deleted 2026-12-14 heavy compression; recoverable from git.

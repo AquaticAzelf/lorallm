@@ -97,3 +97,9 @@ Originals deleted (git history): `neuron_self_modification_research`,
 - **Right-path assessment (2026-12-11):** direction sound; main risk =
   measurement debt (Tier-22 built ahead of Tier-5 measurement). Core
   path unchanged since; see handoff for current numbers.
+- **Superseded specs/plans (deleted 2026-12-15, condensed):** improvement
+  roadmap (sequential tiers G0–G7 — executed through Tier-8final),
+  beat-Nanbeige campaign (distill/self-improve/DPO/GRPO tactics — only
+  grammar/MTP deployment exps survived into current plan), selfmod
+  verified-loop plan (selfgen pilot executed Dec‑10, 94 rows). Decisions
+  that still bind live in handoff/build_status; originals in git history.
