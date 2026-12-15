@@ -1838,6 +1838,14 @@ def _assert_adapter_loaded(model) -> None:
             "adapter load left all lora_B at zero (identity adapter); "
             "checkpoint keys did not match the wrapped model"
         )
+    nonzero = sum(1 for s in sums if s > 0.0)
+    frac = nonzero / len(sums)
+    if frac < 0.99:
+        raise RuntimeError(
+            f"adapter load partial: only {nonzero}/{len(sums)} lora_B "
+            f"tensors nonzero ({frac:.1%}); expected >=99% — refusing to "
+            "score a partially-loaded adapter"
+        )
 
 
 def _load_with_transformers(base: str, adapter: str | None):

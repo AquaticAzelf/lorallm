@@ -126,12 +126,10 @@ the persona limit. Old persona docs are history, not instructions.
 
 - **Current handoff:** `docs/handoff_2026-12-10.md` (single source for live state).
 - 2B line frozen at tag `2b-line-freeze`; v7 persona run deleted from Kaggle.
-- **4B line is active:** masked control + r64 trained (control winner
-  checkpoint-1750: custom eval 0.631, general 0.425 vs stock floor 0.375/0.210);
-  frontier-on-control still running at last check; GPU quota exhausted until
-  2026-12-12. Run log: `docs/v9_4b_build_status.md`.
-- Tier-2 merged data (`data/final_v9_4b`, 14,090 rows incl. 990 frontier-seed
-  rows) is built and validated, ready for the next training tier after quota reset.
+- **4B line is active:** control r16, r64, Tier-5/6b/7b trained+ranked+frontiered;
+  Tier-5 best on frontier (259/643), Tier-7b best on custom gates (eval .806).
+  Tier-8final (all-stack, official Qwen base) RUNNING on Kaggle from 2026-12-15;
+  Tier-8final+/++ built+staged. Run log: `docs/v9_4b_build_status.md`.
 - The Pi harness was removed at the operator's request. The model is served directly
   by llama.cpp. Full weight backup of the 4B base exists locally (9.1 GB).
 

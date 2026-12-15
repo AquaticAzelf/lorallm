@@ -7,14 +7,13 @@
 3. `v9_4b_build_status.md` — live run log, gate results, kernel/dataset slugs.
 4. `superpowers/specs/2026-12-09-v9-4b-pivot-design.md` — 4B pivot, gates G0–G7.
 (Beat-Nanbeige campaign + improvement roadmap + selfmod plan: executed/superseded, condensed into `history_summary.md` 2026-12-15.)
-7. `artificial_analysis_relevance.md` — what AA actually measures (v5.0.2) vs our training; gap priorities.
-8. `colab_runbook.md` — Kaggle (primary) + Colab (secondary) platforms: MCP bridge setup/verification, limits, rules, troubleshooting.
-9. `history_summary.md` — condensed pre-4B + parked-spike history (neuron/Triad, FolderPlan, audits). Originals deleted 2026-12-14 heavy compression; recoverable from git.
+5. `artificial_analysis_relevance.md` — what AA actually measures (v5.0.2) vs our training; gap priorities.
+6. `colab_runbook.md` — Kaggle (primary) + Colab (secondary) platforms: MCP bridge setup/verification, limits, rules, troubleshooting.
+7. `history_summary.md` — condensed pre-4B + parked-spike history (neuron/Triad, FolderPlan, audits). Originals deleted 2026-12-14 heavy compression; recoverable from git.
 
 ## Historical
 
-`history_summary.md` — condensed pre-4B history (persona era, teacher/
-distillation research, Pi harness, v8, freeze). Most of the pre-4B doc
+Condensed pre-4B history lives in `history_summary.md` (item 7 above). Most of the pre-4B doc
 set (old handoffs/statuses/verdicts, teacher evals, pi-harness and
 distillation docs, pre-4B specs/plans) was **deleted 2026-12-11** at the
 operator's request and is recoverable from git history / tag

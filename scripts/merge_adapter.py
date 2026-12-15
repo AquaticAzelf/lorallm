@@ -78,6 +78,13 @@ def merge(base_dir: Path, adapter_dir: Path, out_dir: Path,
     with safe_open(str(adapter_path), framework="pt") as handle:
         adapter_keys = list(handle.keys())
     pairs = _lora_pairs(adapter_keys)
+    if not pairs:
+        raise RuntimeError(
+            f"no LoRA pairs found in adapter {adapter_dir} "
+            f"({len(adapter_keys)} tensors) — refusing to write an "
+            "unmerged copy that looks like a successful merge "
+            "(review 2026-12-15)"
+        )
 
     # Plan output shards from per-tensor byte sizes (header metadata only).
     shard_files = sorted(set(weight_map.values()))

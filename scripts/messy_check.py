@@ -20,6 +20,10 @@ rng = random.Random(SEED)
 
 # ---------------------------------------------------------------- tasks
 def tasks() -> list[dict]:
+    # Reseed per call: module-global rng advances between calls, which made a
+    # second in-process grade() score against a DIFFERENT task set (review
+    # 2026-12-15: Tier-6b 7/30 in-process vs 26/30 fresh-process).
+    rng.seed(SEED)
     T = []
     # 1. Buried-fact extraction from noisy log (long-ish, 1.2k tokens)
     names = ["Priya","Marco","Anika","Jonas","Fatima","Diego","Mei","Tomasz","Lucia","Ahmed"]

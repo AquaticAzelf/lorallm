@@ -1,6 +1,6 @@
 # v9_4b build status
 
-**G1 + G2 COMPLETE (PASS). G3 NEXT.**
+**Gates G0–G4 complete; Tier-8final RUNNING (see tail).**
 
 - Operator lifted the 2B-only restriction on 2026-12-09 and picked 4B as the
   main model size.
@@ -87,7 +87,7 @@ learned, tool names invented per tool — e.g. `fetch_url_contents`,
 instead of the error sentence), general_ability eval 0.025 (fake-turn loops
 + refusal leakage on short arithmetic), multi_part 1.000 is scorer-keyword
 inflation (canned recitation) — do not celebrate it. Tier-1 r64 arm COMPLETE (`lorallm-v9-4b-masked-r64`, ok, 1,750 steps, loss
-1.824 -> 0.558; ranking not yet run — GPU quota exhausted 2026-12-10:
+1.824 -> 0.558; ranking COMPLETE 2026-12-12 (tie, no win) — GPU quota exhausted 2026-12-10:
 32.74h used of 30h, refresh 2026-12-12T00:00Z). Frontier-lite on control
 winner (`lorallm-v9-4b-frontier-control`) COMPLETE 2026-12-10 but **INVALID**:
 its scores are byte-identical to stock on all 8 benchmarks (217/643, all 40

@@ -41,7 +41,7 @@ instructions. Current state lives in `handoff_2026-12-10.md`.
 ## v8 general 2B (Dec 2026-12-08/09)
 
 - Direction change: general 2B, no persona, no role label, no harness.
-  v8 trained; independent code review (`code_review_2026-12-09.md`, kept)
+  v8 trained; independent code review (condensed below; original deleted 2026-12-14)
   found: **C1 loss-masking** — v8 docs claimed assistant-only loss but the
   actual config was full-loss; staging staleness; held-out contamination.
   Fixes produced decontaminated `data/final_v8` (audit exit 0) and the
