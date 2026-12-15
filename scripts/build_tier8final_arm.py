@@ -27,9 +27,13 @@ MASKED_EXAMPLES = 19312
 MASKED_STEPS = 2414
 RENDERED_ROWS = 16845
 
+OFFICIAL_MODEL = "Qwen/Qwen3.5-4B"
+ABLITERATED_MODEL = "huihui-ai/Huihui-Qwen3.5-4B-abliterated"
+
 TRANSFORMS = (
     (f"kaggle_full_{SOURCE_NAME}", f"kaggle_full_{ARM_NAME}"),
     ("data/final_tier5/", "data/final_tier8final/"),
+    (ABLITERATED_MODEL, OFFICIAL_MODEL),
     ("16677", str(MASKED_EXAMPLES)),
     ("2086", str(MASKED_STEPS)),
     ("15,117 rendered rows", f"{RENDERED_ROWS:,} rendered rows"),
@@ -60,6 +64,7 @@ def build_config():
     if cfg.get("dataset") != "data/final_tier5/train.jsonl" or cfg.get("max_steps") != 2086:
         raise RuntimeError("build_tier8final_arm: source config drifted")
     cfg["name"] = f"kaggle_full_{ARM_NAME}"
+    cfg["model"] = OFFICIAL_MODEL  # clean Apache redistribution (operator 2026-12-15)
     cfg["dataset"] = "data/final_tier8final/train.jsonl"
     cfg["eval_dataset"] = "data/final_tier8final/eval.jsonl"
     cfg["max_steps"] = MASKED_STEPS
