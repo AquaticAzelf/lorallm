@@ -65,6 +65,19 @@ with paired comparison; N3 20-step LoRA smoke. Pivot only if N1+N3 pass AND
 N2 shows a large paired win (non-thinking). Qwen3.5-4B path (smoke-proven)
 remains the fallback.
 
+## Candidate watch: Loyal 6GB (2026-12-16)
+
+27B ternary (Qwen3.8-27B base, TQ1_0 decoder 5.13GB + Q3_K head + Q2_K embeds =
+6.16GB GGUF), Apache-2.0, claimed 262K ctx, thinking + tool calls, first
+checkpoint (still training). Vendor-reported: BFCL v4 75.0 / IFBench 75.9 /
+tau3-bench 84.2 vs its 16-bit base 70.8/71.0/72.8 (tau2 run used weights
+expanded to BF16 — not pure GGUF runtime). Caveats: weights ALONE are 6.16GB,
+so NOT fully resident on a 6GB GPU (card admits lowering ctx / partial
+offload); needs PATCHED llama.cpp (rotated basis) — not stock b13145.
+Not trainable by us (27B ternary QAT far beyond Kaggle T4). Optional
+post-Dec-19: Kaggle T4 messy/frontier comparator (~2 GPU-h; 16GB VRAM fits
+weights+KV). Watch only; 4B plan unchanged (trainable + truly resident).
+
 ## Next (gated, in order)
 
 G3 custom-gates stock-base benchmark COMPLETE (`lorallm-v9-4b-benchmark`):
