@@ -181,7 +181,12 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   (tool_valid .800, error_recovery 1.000, honest_limits .700, identity .675,
   stop_ok .850), general .500, probe .808. vs Tier-7b (.806/.505/.750/1.000) /
   Tier-5 (.772/.570/.600/.900): tool_valid best, eval between; general_ability
-  slice .125 weak. Frontier-lite + messy pending (approved local GPU).
+  slice .125 weak. Frontier-lite VALID **293/643 = .456 BEST EVER** (BFCL .94,
+  **GSM8K .950 @60/60 parsed**, HumanEval+ .637, MMLU-Pro .328 @90/180 parsed,
+  IFBench .14, LCB .25; GPQA skipped_gated). Messy (merged Q5_K_M via llama.cpp,
+  local): **20/30** — all 8 multi_step_math failed, other categories perfect/near.
+  Caveat: messy ran on quantized GGUF vs prior bf16-HF sessions; frontier bf16
+  GSM .950 says format intact — messy-math slice is the open question.
   **Tier-8final++ training PUSHED 2026-12-20 RUNNING** (2,544 steps, official base).
   Quota 14.86h at push (refresh 2026-12-26).
   Benchmark rule: lite paired for
