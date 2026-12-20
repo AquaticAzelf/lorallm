@@ -176,6 +176,14 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   over quota; checkpoints 200/2000/2200/2400/2414). Adapters-only download, ranking
   inputs staged + dataset READY (18 files verified) + ranking pack ready (official
   base); push ranking kernel at 2026-12-19 refresh (quota 0.00h at completion).
+- **Tier-8final ranking COMPLETE 2026-12-20:** winner **checkpoint-2400** (screen:
+  2400 .642 > 2414/2200 .636 > 2000 .585 > 200 .574); full: eval **.744**
+  (tool_valid .800, error_recovery 1.000, honest_limits .700, identity .675,
+  stop_ok .850), general .500, probe .808. vs Tier-7b (.806/.505/.750/1.000) /
+  Tier-5 (.772/.570/.600/.900): tool_valid best, eval between; general_ability
+  slice .125 weak. Frontier-lite + messy pending (approved local GPU).
+  **Tier-8final++ training PUSHED 2026-12-20 RUNNING** (2,544 steps, official base).
+  Quota 14.86h at push (refresh 2026-12-26).
   Benchmark rule: lite paired for
   decisions, full-size once on winner (GPQA excluded gated).
 
