@@ -176,6 +176,13 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   over quota; checkpoints 200/2000/2200/2400/2414). Adapters-only download, ranking
   inputs staged + dataset READY (18 files verified) + ranking pack ready (official
   base); push ranking kernel at 2026-12-19 refresh (quota 0.00h at completion).
+- **Tier-8final++ ranking COMPLETE 2026-12-21:** winner **checkpoint-2544**
+  (screen tie .625 with 2400; then 2200/2000 .614, 200 .500); full: eval **.781**
+  (tool_valid .750, error_recovery 1.000, general_ability .250, honest_limits
+  .525, identity .750, stop_ok 1.000), general .480, probe .875. vs Tier-8final
+  (.744/.800/.125/.700, probe .808): eval/general_ability/probe up, tool_valid
+  slightly down. Messy (decider for math hole) + frontier pending; quota 0.47h,
+  refresh 2026-12-26.
 - **Tier-8final ranking COMPLETE 2026-12-20:** winner **checkpoint-2400** (screen:
   2400 .642 > 2414/2200 .636 > 2000 .585 > 200 .574); full: eval **.744**
   (tool_valid .800, error_recovery 1.000, honest_limits .700, identity .675,
