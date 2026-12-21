@@ -183,6 +183,11 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   (.744/.800/.125/.700, probe .808): eval/general_ability/probe up, tool_valid
   slightly down. Messy (decider for math hole) + frontier pending; quota 0.47h,
   refresh 2026-12-26.
+- **PAUSE DECISION 2026-12-21 (operator exams): Tier-8final SELECTED as best.**
+  ++ NOT promoted: tool_valid regression (.750 < .800), frontier unmeasured,
+  messy unmeasured — fails promotion rule (frontier ≥293 AND messy math fixed).
+  ++ retained on Kaggle only as documented negative result; local ++ deleted.
+  Project paused; resume via handoff Next-launches.
 - **Tier-8final ranking COMPLETE 2026-12-20:** winner **checkpoint-2400** (screen:
   2400 .642 > 2414/2200 .636 > 2000 .585 > 200 .574); full: eval **.744**
   (tool_valid .800, error_recovery 1.000, honest_limits .700, identity .675,
