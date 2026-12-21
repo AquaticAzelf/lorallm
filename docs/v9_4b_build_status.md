@@ -187,8 +187,11 @@ Deployment/teacher/creation history (condensed 2026-12-14; details in git log):
   local): **20/30** — all 8 multi_step_math failed, other categories perfect/near.
   Caveat: messy ran on quantized GGUF vs prior bf16-HF sessions; frontier bf16
   GSM .950 says format intact — messy-math slice is the open question.
-  **Tier-8final++ training PUSHED 2026-12-20 RUNNING** (2,544 steps, official base).
-  Quota 14.86h at push (refresh 2026-12-26).
+  **Tier-8final++ training COMPLETE ok:true 2026-12-21** (2,544 steps, official
+  base; checkpoints 200/2000/2200/2400/2544). Ranking inputs staged + dataset READY;
+  **++ ranking kernel PUSHED 2026-12-21 QUEUED** (quota 2.58h left, refresh Dec-26 —
+  frontier may wait for refresh). Promotion vs Tier-8final: frontier ≥293 AND messy
+  math fixed (messy is the decider).
   Benchmark rule: lite paired for
   decisions, full-size once on winner (GPQA excluded gated).
 
